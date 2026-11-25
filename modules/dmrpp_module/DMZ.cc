@@ -334,10 +334,10 @@ void DMZ::process_dataset(DMR *dmr, const xml_node &xml_root) {
         // We allow other, unrecognized attributes, so there is no 'else' jhrg 10/20/21
     }
 
-    if (dmrpp_version.empty()) {
-        // old style DMR++, set enable-kludge flag
-        DmrppRequestHandler::d_emulate_original_filter_order_behavior = true;
-    }
+    // Old style DMR++: the filter order must be rebuilt by DmrppCommon::set_filter().
+    // This is per document (per DMZ), not process-wide.
+    if (dmrpp_version.empty()) 
+        d_old_style_dmrpp = true;
     else {
         auto dmrpp = dynamic_cast<DMRpp *>(dmr);
         if (dmrpp) {
@@ -1010,6 +1010,27 @@ void DMZ::set_up_direct_io_flag_phase_2(D4Group * grp, BaseType *btp) {
     if (dc(btp)->is_disable_dio())
         return;
 
+    // We find a special case related to the use of fletcher32 filter and the deflate filter.
+    // If the fletcher32 is the last filter, we cannot do the direct IO.
+    
+     bool has_fletcher32_last_with_deflate = false;
+     if (has_deflate_filter) {
+        for (xml_attribute attr = chunks.first_attribute(); attr; attr = attr.next_attribute()) {
+            if (is_eq(attr.name(), "compressionType")) {
+                filter = attr.value();
+                // There are only three filters supported: deflate, shuffle and
+                // fletcher32. If the last character of the string is 2,
+                // we know this is the fletcher32 filter. So mark it and break.
+                if (filter[filter.size()-1]=='2') {
+                    has_fletcher32_last_with_deflate = true;
+                    break;
+                }
+            }
+        }
+    }
+    if (has_fletcher32_last_with_deflate)
+        return;
+
     // Now we need to read the first child of dmrpp:chunks to obtain the chunk sizes.
     vector<unsigned long long> chunk_dim_sizes;
     for (auto child = chunks.child("dmrpp:chunkDimensionSizes"); child; child = child.next_sibling()) {
@@ -1060,7 +1081,7 @@ void DMZ::set_up_direct_io_flag_phase_2(D4Group * grp, BaseType *btp) {
     if (!chunk_less_dim)
         return;
 
-    // Another special case is that some chunks are only filled with the fvalues. This case cannot be handled by direct IO.
+    // Another special case is that some chunks are only filled with the fvalues. This case can be conditionally supported, so need to check.
     // First calculate the number of logical chunks.
     // Also up to this step, the size of chunk_dim_sizes must be the same as the size of dim_sizes. No need to double check.
 
@@ -1072,10 +1093,13 @@ void DMZ::set_up_direct_io_flag_phase_2(D4Group * grp, BaseType *btp) {
         has_filled_chunks = true;
 
     // Filled chunks can be supported for the whole variable case. However, we also need to check if _FillValue attribute is
-    // defined in this variable.
+    // defined in this variable. This works since in fileout netCDF, NC_NOFILL is set. So for DIO, we don't need to care about
+    // the data values in those filled chunks.
     if (has_filled_chunks) {
 
         BESDEBUG(PARSER, prolog << "has_filled_chunks: " <<btp->name() << endl);
+        // To be consistent with the current dmrpp's fillvalue handling, check if the _FillValue attribute exists.
+
         if (btp->attributes()->find("_FillValue")==nullptr)
             return;
     }
@@ -1103,6 +1127,39 @@ void DMZ::set_up_direct_io_flag_phase_2(D4Group * grp, BaseType *btp) {
     t_a->set_var_storage_info(dmrpp_vs_info);
     t_a->set_dio_flag();
 }
+
+// The following commented code is for the possible future development to improve 
+// the fileout netCDF big floating-point array write performance. 
+// Ideally we should calculate the compression ratio by obtaining all qualified
+// variable's chunk sizes. However, this is redundant for the direct chunk IO case.
+// So in order not to affect the direct chunk IO performance, we will not implement 
+// this feature now. We will wait and see if there is a need and then take the proper action.
+// KY 2026-05-27
+#if 0
+void DMZ::set_big_float_vars_storage_size_ratio(D4Group *d4g) {
+
+    for (auto i = group->var_begin(), e = group->var_end(); i != e; ++i) {
+        if ((*i)->type() == dods_array_c) {
+            auto d_a = dynamic_cast<Array *>(*i);
+            set_big_float_var_storage_size_ratio(d_a);
+        }
+    }
+
+    for (auto gi = group->grp_begin(), ge = group->grp_end(); gi != ge; ++gi)
+        set_big_float_vars_storage_size_ratio((*gi));
+
+}
+
+void DMZ::set_big_float_var_storage_size_ratio(Array * d_a) {
+
+    if(d_a->var()->type() == dods_float32_c || d_a->var()->type() == dods_float64_c){
+        // We need to check if the buffer size is bigger than the required DMRPP_FLOAT_BUFFER_SIZE_IN_FONC.
+        // if yes, we need to calculate the storage size by adding all the chunk sizes. 
+
+    }
+
+}
+#endif
 
 bool DMZ::has_unlimited_dim(D4Group *group, Array *ar) {
 
@@ -1519,8 +1576,10 @@ DMZ::process_compact(BaseType *btp, const xml_node &compact) {
                     auto pad_type = array->get_fixed_length_string_pad();
                     auto str_start = reinterpret_cast<char *>(decoded.data());
                     vector<string> fls_values;
+                    auto str_size = decoded.size();
                     while (fls_values.size() < btp->length_ll()) {
-                        string aValue = DmrppArray::ingest_fixed_length_string(str_start, fls_length, pad_type);
+                        auto left_buf_size = str_size - fls_values.size()*fls_length;
+                        string aValue = array->ingest_fixed_length_string(str_start, left_buf_size, fls_length, pad_type);
                         fls_values.emplace_back(aValue);
                         str_start += fls_length;
                     }
@@ -1611,6 +1670,71 @@ void DMZ::process_vlsa(libdap::BaseType *btp, const pugi::xml_node &vlsa_element
     array->set_value(entries, (int) entries.size());
     array->set_read_p(true);
 }
+
+void DMZ::process_vlsa_subset(libdap::BaseType *btp, const pugi::xml_node &vlsa_element) {
+    if (btp->type() != dods_array_c) {
+        throw BESInternalError(prolog + "Received an unexpected " + btp->type_name() +
+                               " Expected an instance of DmrppArray!", __FILE__, __LINE__);
+    }
+    auto *array = dynamic_cast<DmrppArray *>(btp);
+    if (!array) {
+        throw BESInternalError("Internal state error. "
+                               "Object claims to be array but is not.", __FILE__, __LINE__);
+    }
+    if (array->var()->type() != dods_str_c && array->var()->type() != dods_url_c) {
+        throw BESInternalError(prolog + "Internal state error. "
+                               "Expected array of dods_str_c, got " +
+                               array->var()->type_name(), __FILE__, __LINE__);
+    }
+
+    // Read the whole array data.
+    vector<string> entries;
+    vlsa::read(vlsa_element, entries);
+
+    // Now we need to do the subset and provide the right values.
+    vector<string> entries_subset;
+    vector<unsigned long long> da_dims = array->get_shape(false);
+    vector<unsigned long long> subset_pos;
+    handle_subset_vl_str(array,array->dim_begin(),subset_pos, entries,entries_subset);
+
+    array->set_is_vlsa(true);
+    array->set_value(entries_subset, (int) entries_subset.size());
+    array->set_read_p(true);
+}
+void DMZ::handle_subset_vl_str(DmrppArray *da, libdap::Array::Dim_iter dim_iter, 
+                               vector<unsigned long long> &subset_pos,
+                               vector<string> &whole_str_array, vector<string> &subset_str_array) {
+    // Obtain the number of elements in each dimension 
+    vector<unsigned long long> da_dims = da->get_shape(false);
+
+    // Obtain the start, stop and stride for this each dimension
+    uint64_t start = da->dimension_start_ll(dim_iter, true);
+    uint64_t stop = da->dimension_stop_ll(dim_iter, true);
+    uint64_t stride = da->dimension_stride_ll(dim_iter, true);
+
+    dim_iter++;
+
+    for (uint64_t myDimIndex = start; myDimIndex <= stop; myDimIndex += stride) {
+        // Is it the last dimension?
+        if (dim_iter != da->dim_end()) {
+            // Nope! Then we recurse to the last dimension to read stuff
+            subset_pos.push_back(myDimIndex);
+
+            // The recursive function will fill in the subset_pos until the dim_end().
+            handle_subset_vl_str(da, dim_iter, subset_pos, whole_str_array, subset_str_array);
+            subset_pos.pop_back();
+        }
+        else {
+            // We are at the last (innermost) dimension, so it's time to copy values.
+            subset_pos.push_back(myDimIndex);
+            unsigned long long  sourceIndex = INDEX_nD_TO_1D(da_dims, subset_pos);
+            subset_pos.pop_back();
+            subset_str_array.push_back(whole_str_array[sourceIndex]);
+        }
+    }
+}
+
+
 
 void
 DMZ::process_missing_data(BaseType *btp, const xml_node &missing_data) {
@@ -2018,7 +2142,7 @@ static void add_fill_value_information(DmrppCommon *dc, const string &value_stri
 
      for (xml_attribute attr = chunks.first_attribute(); attr; attr = attr.next_attribute()) {
          if (is_eq(attr.name(), "compressionType")) {
-             dc(btp)->set_filter(attr.value());
+             dc(btp)->set_filter(attr.value(), d_old_style_dmrpp);
          }
          else if (is_eq(attr.name(), "deflateLevel")) {
              string def_lev_str = attr.value();
@@ -2119,23 +2243,26 @@ static void add_fill_value_information(DmrppCommon *dc, const string &value_stri
          }
      }
      if (block_count > 0) {
-         if (block_count == 1)
-             throw BESInternalError(" The number of linked block is 1, but it should be > 1.", __FILE__, __LINE__);
-         if (block_count > 1) {
-             // set using linked block
-             dc(btp)->set_using_linked_block();
-             // reset the count to 0 to process the blocks.
-             block_count = 0;
-             for (auto chunk = chunks.child("dmrpp:block"); chunk; chunk = chunk.next_sibling()) {
-                 if (is_eq(chunk.name(), "dmrpp:block")) {
-                     process_block(dc(btp), chunk, block_count);
-                     BESDEBUG(PARSER,
-                              prolog << "This count of linked block of this variable is: " << block_count << endl);
-                     block_count++;
-                 }
-             }
-             dc(btp)->set_total_linked_blocks(block_count);
-         }
+
+        // set using linked block
+        // When building the dmrpp file, we treate one linked block case as a chunk.So the number of linked blocks
+        // is supposed to be greater than 1. 
+        // However, for a special case when two adjacent linked blocks can be merged to one block, we
+        // forgot making the merged block as a chunk. This is fixed. However, there are existing dmrpp files
+        // that contain one merged linked block already. So we also support the case when the number of linked block is equal to 1. 
+        dc(btp)->set_using_linked_block();
+
+        // reset the count to 0 to process the blocks.
+        block_count = 0;
+        for (auto chunk = chunks.child("dmrpp:block"); chunk; chunk = chunk.next_sibling()) {
+            if (is_eq(chunk.name(), "dmrpp:block")) {
+                process_block(dc(btp), chunk, block_count);
+                BESDEBUG(PARSER,
+                         prolog << "This count of linked block of this variable is: " << block_count << endl);
+                block_count++;
+            }
+            dc(btp)->set_total_linked_blocks(block_count);
+        }
      }
      else if (is_multi_lb_chunks) {
          queue<vector<pair<unsigned long long, unsigned long long> > > mb_index_queue;
@@ -2442,7 +2569,16 @@ void DMZ::load_chunks(BaseType *btp) {
     auto vlsa_element = var_node.child(DMRPP_VLSA_ELEMENT);
     if (vlsa_element) {
         vlsa_found = 1;
-        process_vlsa(btp, vlsa_element);
+        bool is_vl_str_array_subset = false;
+        if(btp->type() == dods_array_c) {
+            auto *da = dynamic_cast<DmrppArray *>(btp);
+            if (da->is_projected())
+                is_vl_str_array_subset = true;
+        }
+        if (is_vl_str_array_subset)
+            process_vlsa_subset(btp,vlsa_element);
+        else 
+            process_vlsa(btp, vlsa_element);
     }
 
     // Here we (optionally) check that exactly one of the supported types of node was found

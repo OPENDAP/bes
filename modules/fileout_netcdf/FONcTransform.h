@@ -33,6 +33,7 @@
 #ifndef FONcTransfrom_h_
 #define FONcTransfrom_h_ 1
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <map>
@@ -61,7 +62,7 @@ class BESDataHandlerInterface;
  */
 class FONcTransform: public BESObj {
 private:
-    int _ncid = 0;
+    int _ncid = -1;
     libdap::DDS *_dds = nullptr;
     libdap::DMR *_dmr = nullptr;
     BESResponseObject *d_obj = nullptr;
@@ -102,6 +103,8 @@ public:
     virtual ~FONcTransform();
     virtual void transform_dap2();
     virtual void transform_dap4();
+    virtual void set_global_dio_flag(bool flag) { global_dio_flag = flag;}
+    virtual string get_returnAs() { return _returnAs; }
 
     virtual void dump(ostream &strm) const;
 
@@ -126,12 +129,16 @@ private:
     virtual bool obtain_unlimited_dimension_info(libdap::D4Group *grp, std::vector<std::string> &unlimited_dim_names) const;
     virtual bool no_dio_dimension(libdap::D4Group *grp, libdap::Array *d_a, const vector<string> &unlimited_dimnames,libdap::Array::Dim_iter di) const;
     virtual bool no_dio_ancestor_dimension(libdap::D4Group *grp, libdap::Array *d_a,libdap::Array::Dim_iter di) const;
-#if 0
-    virtual bool check_var_unlimited_dimension(libdap::Array *t_a, const std::vector<std::string> &unlimited_dim_names);
-#endif
-
+    void close_nc_file();
     void throw_if_dap2_response_too_big(DDS *dds, const string &dap2_ce="");
     void throw_if_dap4_response_too_big(DMR *dmr, const string &dap4_ce="");
+    void throw_if_dap4_response_too_big_dio(DMR *dmr) const;
+    uint64_t dio_var_size(libdap::BaseType *var, bool adjust_for_dio) const;
+    uint64_t dio_array_of_structure_size(libdap::Array *t_a) const;
+    uint64_t dio_group_size(const libdap::D4Group *grp, bool adjust_for_dio) const;
+    void check_constraint_var_dio_flags(libdap::D4Group *grp) const;
+    std::string too_big_dio_error_msg(uint64_t max_response_size_bytes, uint64_t total_size_bytes,
+                                      bool dio_adjusted, uint64_t adjusted_size_bytes) const;
     string too_big_error_msg(
             const unsigned dap_version,
             const string &return_encoding,

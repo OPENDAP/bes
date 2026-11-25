@@ -31,7 +31,10 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
+
+#include <curl/curl.h>
 
 #include <cassert>
 #include <cmath>
@@ -62,6 +65,9 @@
 #include "byteswap_compat.h"
 #include "float_byteswap.h"
 #include "vlsa_util.h"
+#include "ThreadCount.h"
+#include "HttpNames.h" 
+#include "NgapServiceChaining.h"
 
 // Used with BESDEBUG
 #define dmrpp_3 "dmrpp:3"
@@ -90,7 +96,7 @@ namespace dmrpp {
  * @return Returns true if future::get() was called on a ready future, false otherwise.
  */
 bool get_next_future(list<std::future<bool>> &futures, atomic_uint &thread_counter, unsigned long timeout,
-                     string debug_prefix) {
+                     const string &debug_prefix) {
     bool future_finished = false;
     bool done = false;
     std::chrono::milliseconds timeout_ms(timeout);
@@ -228,12 +234,14 @@ bool one_child_chunk_thread_new(const unique_ptr<one_child_chunk_args_new> &args
  */
 static unsigned long long get_index(const vector<unsigned long long> &address_in_target,
                                     const vector<unsigned long long> &target_shape) {
+
     if (address_in_target.size() != target_shape.size()) { // ranks must be equal
         throw BESInternalError("get_index: address_in_target != target_shape", __FILE__, __LINE__);
     }
 
     auto shape_index = target_shape.rbegin();
-    auto index = address_in_target.rbegin(), index_end = address_in_target.rend();
+    auto index = address_in_target.rbegin();
+    auto index_end = address_in_target.rend();
 
     unsigned long long multiplier_var = *shape_index++;
     unsigned long long offset = *index++;
@@ -250,9 +258,6 @@ static unsigned long long get_index(const vector<unsigned long long> &address_in
     return offset;
 }
 
-/// Read data for a chunked array when the whole array is to be returned.
-/// See below for the most general case - when chunked data are constrained.
-
 /**
  * For dimension \arg k, compute the multiplier needed for the row-major array
  * offset formula. The formula is:
@@ -267,11 +272,13 @@ static unsigned long long get_index(const vector<unsigned long long> &address_in
  * @param k The dimension in question
  */
 static unsigned long long multiplier(const vector<unsigned long long> &shape, unsigned int k) {
+
     if (!(shape.size() > k + 1)) {
         throw BESInternalError("multiplier: !(shape.size() > k + 1)", __FILE__, __LINE__);
     }
 
-    vector<unsigned long long>::const_iterator i = shape.begin(), e = shape.end();
+    vector<unsigned long long>::const_iterator i = shape.begin();
+    vector<unsigned long long>::const_iterator e = shape.end();
     advance(i, k + 1);
     unsigned long long multiplier = *i++;
     while (i != e) {
@@ -288,13 +295,13 @@ static unsigned long long multiplier(const vector<unsigned long long> &shape, un
 //  = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
 DmrppArray &DmrppArray::operator=(const DmrppArray &rhs) {
+
     if (this == &rhs)
         return *this;
 
     dynamic_cast<Array &>(*this) = rhs; // run Constructor=
 
     dynamic_cast<DmrppCommon &>(*this) = rhs;
-    // Removed DmrppCommon::m_duplicate_common(rhs); jhrg 11/12/21
 
     return *this;
 }
@@ -304,6 +311,7 @@ DmrppArray &DmrppArray::operator=(const DmrppArray &rhs) {
  * @return True if the array has a projection expression, false otherwise
  */
 bool DmrppArray::is_projected() {
+
     for (Dim_iter p = dim_begin(), e = dim_end(); p != e; ++p)
         if (dimension_size_ll(p, true) != dimension_size_ll(p, false))
             return true;
@@ -318,6 +326,7 @@ bool DmrppArray::is_projected() {
  * @return The number of elements in this Array
  */
 unsigned long long DmrppArray::get_size(bool constrained) {
+
     // number of array elements in the constrained array
     unsigned long long asize = 1;
     for (Dim_iter dim = dim_begin(), end = dim_end(); dim != end; dim++) {
@@ -327,9 +336,16 @@ unsigned long long DmrppArray::get_size(bool constrained) {
     return asize;
 }
 
+
+/**
+ * @brief Return the number of elements for the buffer that can hold the constrained array regardless the stride.
+ * @return the number of elements for the buffer that can hold the constrained array.
+ * @note Essentially the returned value is the number of elements with the constrained array's start and stop numbers;
+         and the stride for every dimension is 1.
+ */
 unsigned long long DmrppArray::get_maximum_constrained_buffer_nelmts()
 {
-    // The stride here doesn't matter since we need to obtain the maximum constrained buffer. KY 2025-12-08
+
     unsigned long long asize = 1;
     for (Dim_iter dim = dim_begin(), end = dim_end(); dim != end; dim++) {
         int64_t start = dimension_start_ll(dim,true);
@@ -347,7 +363,10 @@ unsigned long long DmrppArray::get_maximum_constrained_buffer_nelmts()
  * @return A vector<int> that describes the shape of the array.
  */
 vector<unsigned long long> DmrppArray::get_shape(bool constrained) {
-    auto dim = dim_begin(), edim = dim_end();
+
+    auto dim = dim_begin();
+    auto edim = dim_end();
+
     vector<unsigned long long> shape;
 
     // For a 3d array, this method took 14ms without reserve(), 5ms with
@@ -390,6 +409,7 @@ void DmrppArray::insert_constrained_contiguous(Dim_iter dim_iter, unsigned long 
                                                vector<unsigned long long> &subset_addr,
                                                const vector<unsigned long long> &array_shape, char /*Chunk*/ *src_buf,
                                                char *dest_buf) {
+
     BESDEBUG("dmrpp", "DmrppArray::" << __func__ << "() - subsetAddress.size(): " << subset_addr.size() << endl);
 
     uint64_t start = this->dimension_start_ll(dim_iter, true);
@@ -411,16 +431,12 @@ void DmrppArray::insert_constrained_contiguous(Dim_iter dim_iter, unsigned long 
         subset_addr.pop_back();
 
         // Copy data block from start_index to stop_index
-        // TODO Replace this loop with a call to std::memcpy()
-        for (uint64_t source_index = start_index; source_index <= stop_index; source_index++) {
-            uint64_t target_byte = *target_index * bytes_per_element;
-            uint64_t source_byte = source_index * bytes_per_element;
-            // Copy a single value.
-            for (unsigned long i = 0; i < bytes_per_element; i++) {
-                dest_buf[target_byte++] = src_buf[source_byte++];
-            }
-            (*target_index)++;
-        }
+        uint64_t target_start_byte = *target_index * bytes_per_element;
+        uint64_t source_start_byte = start_index * bytes_per_element;
+        uint64_t bytes_to_copy = (stop_index-start_index+1)*bytes_per_element;
+        memcpy(dest_buf+target_start_byte,src_buf+source_start_byte,bytes_to_copy);
+        *target_index = *target_index + stop_index-start_index+1;
+        
 
     } else {
         for (uint64_t myDimIndex = start; myDimIndex <= stop; myDimIndex += stride) {
@@ -434,16 +450,13 @@ void DmrppArray::insert_constrained_contiguous(Dim_iter dim_iter, unsigned long 
             } else {
                 // We are at the last (innermost) dimension, so it's time to copy values.
                 subset_addr.push_back(myDimIndex);
-                unsigned int sourceIndex = get_index(subset_addr, array_shape);
+                unsigned long long sourceIndex = get_index(subset_addr, array_shape);
                 subset_addr.pop_back();
 
                 // Copy a single value.
                 uint64_t target_byte = *target_index * bytes_per_element;
                 uint64_t source_byte = sourceIndex * bytes_per_element;
-
-                for (unsigned int i = 0; i < bytes_per_element; i++) {
-                    dest_buf[target_byte++] = src_buf[source_byte++];
-                }
+                memcpy(dest_buf+target_byte,src_buf+source_byte,bytes_per_element);
                 (*target_index)++;
             }
         }
@@ -486,7 +499,6 @@ void DmrppArray::read_contiguous() {
 
     BESDEBUG(dmrpp_3, prolog << "Before is_filter " << endl);
 
-    // Check if this is a DAP structure we can handle
     // Now that the_one_chunk has been read, we do what is necessary...
     if (!is_filters_empty() && !get_one_chunk_fill_value()) {
         the_one_chunk->filter_chunk(get_filters(), get_chunk_size_in_elements(), bytes_per_element);
@@ -643,13 +655,378 @@ void DmrppArray::read_one_chunk_dio() {
     // This is the chunk for this variable.
     auto the_one_chunk = get_immutable_chunks()[0];
 
-    // For this version, we just read the whole chunk all at once.
+    // We just need to read the whole chunk all at once regardless the subset or not. KY 2026-10-15
     the_one_chunk->read_chunk_dio();
     reserve_value_capacity_ll_byte(get_var_chunks_storage_size());
     const char *source_buffer = the_one_chunk->get_rbuf();
     char *target_buffer = get_buf();
     memcpy(target_buffer, source_buffer, the_one_chunk->get_size());
 }
+
+// This struct includes all the necessary components to use curl_multi to handle the data transfer in parallel.
+// super_chunk is the pointer to the super chunk that we need to fill in the data from either S3 or a local file system. 
+// super_chunk_internal is the internal chunk that the callback function chunk_write_data needs to use to read the data.
+// dmrpp_easy_handle is a customized object that a libcurl easy handle and other information. See CurlHandlePool.h for details.
+// It transfers the super_chunk for curl to read the data.
+// The second parameter of unique_ptr<dmrpp_easy_handle, void(*)(dmrpp_easy_handle*)> is a custom-deleter with a lamda to release the handle.
+// retry is a counter to count how many times we need to retry the data transfer when an error occurs. 
+struct MyCurlMultiTransfer {
+    shared_ptr<SuperChunk> super_chunk;
+    unique_ptr<Chunk> super_chunk_internal;      
+    unique_ptr<dmrpp_easy_handle, void(*)(dmrpp_easy_handle*)> easy_handle{nullptr, [](dmrpp_easy_handle *h){ CurlHandlePool::release_handle(h); }};
+    unsigned int retry = 0;               
+    long last_http_code = 0;    // HTTP status of the most recent attempt; 0 if none
+};
+
+// In this function, we will set up all the necessary information in the super chunk before handing over to curl.
+static unique_ptr<MyCurlMultiTransfer> prepare_super_chunk_transfer(const shared_ptr<SuperChunk> &sc) {
+
+    if (sc->get_d_is_read())
+        return nullptr;
+
+    auto tf = make_unique<MyCurlMultiTransfer>();
+    tf->super_chunk = sc;
+
+    sc->set_read_buffer(sc->get_size());
+
+    if (sc->get_non_contiguous_chunk_flag())  
+         sc->map_non_contiguous_chunks_to_buffer();
+    else 
+         sc->map_chunks_to_buffer();
+
+    tf->super_chunk_internal = make_unique<Chunk>(sc->get_data_url(), "NOT_USED", sc->get_size(), sc->get_offset());
+    tf->super_chunk_internal->set_read_buffer(sc->get_read_buffer(), sc->get_size(),0, false);
+    auto *curl_handle = DmrppRequestHandler::curl_handle_pool->get_easy_handle(tf->super_chunk_internal.get());
+    if (!curl_handle)
+        throw BESInternalError(prolog + "No more libcurl handles.", __FILE__, __LINE__);
+    tf->easy_handle.reset(curl_handle);
+         
+    return tf;
+}
+
+// There may be 0.1% S3 failure rate, so we need to retry to see if we can obtain the data for a SuperChunk.
+enum class ParallelTransferStatus { PT_SUCCESS, PT_RETRYABLE, PT_FAILURE };
+
+// The maxinum number to retry is 3. According to our experience, this is enough.
+static constexpr unsigned int MAX_ATTEMPTS = 3;
+static constexpr std::chrono::microseconds INITIAL_RETRY_BACKOFF{250000}; // 0.25s
+
+// Follow eval_curl_easy_perform_code() + eval_http_get_response() from CurlUtils.cc to check the retry results.
+// The HTTP status of the response, if any, is returned in http_code.
+static ParallelTransferStatus PT_result(CURL *easy, const shared_ptr<http::url> &data_url, CURLcode curl_code,
+                                       long &http_code) {
+    http_code = 0;
+
+    // HTTP/HTTPS gets retried. 
+    if (data_url->protocol() != HTTPS_PROTOCOL && data_url->protocol() != HTTP_PROTOCOL)
+        return curl_code == CURLE_OK ? ParallelTransferStatus::PT_SUCCESS : ParallelTransferStatus::PT_FAILURE;
+
+    // mirrors eval_curl_easy_perform_code(): every non-OK curl-level
+    // code is treated as retryable there. 
+    if (curl_code != CURLE_OK)
+        return ParallelTransferStatus::PT_RETRYABLE;
+
+    if (curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, &http_code) != CURLE_OK)
+        return ParallelTransferStatus::PT_FAILURE; // couldn't even read the response code back
+
+    if (http_code == 200 || http_code == 206)
+        return ParallelTransferStatus::PT_SUCCESS;
+
+    switch (http_code) {
+        case 400: case 401: case 402: case 403: case 404: case 408:
+            return ParallelTransferStatus::PT_FAILURE;
+        case 422: case 500: case 502: case 503: case 504:
+            // May need to check if the url is listed as retryable url.
+            return ParallelTransferStatus::PT_RETRYABLE;
+        default:
+            return ParallelTransferStatus::PT_FAILURE;
+    }
+}
+
+// Throw a BESInternalError for a failed SuperChunk transfer. For an NGAP request that failed
+// with a 50x response, mark the error as a Service Chaining Error.
+static void throw_super_chunk_transfer_error(const string &msg, long http_code) {
+    BESInternalError e(http_code == 0 ? msg : msg + " Last HTTP status: " + std::to_string(http_code),
+                       __FILE__, __LINE__);
+    if (ngap::is_ngap_request() && ngap::is_http_5xx(http_code)) {
+        // msg already starts with the caller's prolog
+        ngap::add_service_chaining_message(e, "",
+                                           "attempting to acquire granule data from a remote source.\n"
+                                           "This could be a problem with accessing the data granule at its "
+                                           "resident location (typically S3).");
+    }
+    throw e;
+}
+
+// After obtaining the data, we need to finish the other necessary steps like decompressing the received data before going back to the variable array level.
+template <typename SendOffFn>
+static void finish_super_chunk_transfer(MyCurlMultiTransfer &transfer, SendOffFn send_off) {
+
+    auto &sc = transfer.super_chunk;
+    if (sc->get_size() != transfer.super_chunk_internal->get_bytes_read()) {
+        ostringstream oss;
+        oss << prolog << "Wrong number of bytes read for SuperChunk " << sc->id()
+            << "; read: " << transfer.super_chunk_internal->get_bytes_read() << ", expected: " << sc->get_size();
+        throw BESInternalError(oss.str(), __FILE__, __LINE__);
+    }
+    send_off(sc);
+
+}
+// unique_ptr<MyCurlMultiTransfer> has the super chunk information that needs to retry.
+// It will be put to the event loop again with other super chunks.
+// time_to_retry records the time for this super chunk to retry. This is because we
+// may have several super chunks that need to retry. We may need to keep the time_to_retry
+// so that we can use the earliest time_to_retry to wake up curl_multi_poll.
+struct RetryCandidate {
+    unique_ptr<MyCurlMultiTransfer> tf;
+    chrono::steady_clock::time_point time_to_retry;
+};
+
+
+// Pass the parameter dio because for dio read the filled chunks won't be called.
+template <typename SendOffFn>
+void read_super_chunks_concurrent_curl_multi(queue<shared_ptr<SuperChunk>> &super_chunks,
+                                       SendOffFn sof, bool dio) {
+
+    // Obtain the maximum number of transfer to use curl_multi for the parallel data transfer.
+    const unsigned long max_threads = DmrppRequestHandler::d_max_transfer_threads; 
+
+    CURLM *curl_multi = curl_multi_init();
+    if (!curl_multi)
+        throw BESInternalError("curl_multi_init() failed.", __FILE__, __LINE__);
+
+    // We need to remember the curl handle and the corresponding super chunk etc information.
+    unordered_map<CURL *, unique_ptr<MyCurlMultiTransfer>> multi_transfer_maps;
+    multi_transfer_maps.reserve(max_threads);
+    vector<RetryCandidate> retries;
+
+    // A lamda to remove the curl_handle and clean up curl_multi after finishing the parallel transfers for the super chunks.
+    auto cleanup = [&]() {
+        for (auto &handle : multi_transfer_maps)
+            curl_multi_remove_handle(curl_multi, handle.first);
+        multi_transfer_maps.clear();
+        retries.clear();
+        curl_multi_cleanup(curl_multi);
+    };
+
+    try {
+        int still_running = 0;
+        while (!super_chunks.empty() || !multi_transfer_maps.empty() || !retries.empty()) {
+  
+            // Mark the current time
+            auto time_now = chrono::steady_clock::now();
+  
+            //Check retries 
+            for (auto it = retries.begin(); it != retries.end(); ) {
+                if (multi_transfer_maps.size() >= max_threads)
+                    break;
+                if (it->time_to_retry <= time_now) {
+                    CURL *curl_handle = it->tf->easy_handle->get_curl_handle(); 
+                    CURLMcode mc = curl_multi_add_handle(curl_multi, curl_handle);
+                    if (mc != CURLM_OK)
+                        throw BESInternalError(prolog + "curl_multi_add_handle() failed: " +
+                                                curl_multi_strerror(mc), __FILE__, __LINE__);
+      
+                    multi_transfer_maps.emplace(curl_handle, std::move(it->tf));
+  
+                    it = retries.erase(it);
+                } 
+                else {
+                    ++it;
+                }
+            }
+  
+            // Add handles with curl_multi.
+            while (multi_transfer_maps.size() < max_threads && !super_chunks.empty()) {
+  
+                auto sc = super_chunks.front();
+                super_chunks.pop();
+  
+                // For the non-dio case, if there is a filled chunk, we need to handle the filled values in the memory,not from curl.
+                if(!dio && sc->get_uses_fill_value()) {
+                      sc->read_fill_value_chunk();
+                      sof(sc);
+                      continue;
+                }
+
+                auto transfer = prepare_super_chunk_transfer(sc);
+  
+                CURL *curl_handle = transfer->easy_handle->get_curl_handle(); 
+  
+                CURLMcode mc = curl_multi_add_handle(curl_multi, curl_handle);
+                if (mc != CURLM_OK)
+                    throw BESInternalError(prolog + "curl_multi_add_handle() failed: " +
+                                            curl_multi_strerror(mc), __FILE__, __LINE__);
+      
+                multi_transfer_maps.emplace(curl_handle, std::move(transfer));
+            }
+  
+            // The actual data transfer is initiated. 
+            CURLMcode mc = curl_multi_perform(curl_multi, &still_running);
+            if (mc != CURLM_OK)
+                throw BESInternalError(prolog + "curl_multi_perform() failed: " +
+                                        curl_multi_strerror(mc), __FILE__, __LINE__);
+  
+            // Sleep until there's something to do
+            if (still_running > 0 || !retries.empty()) {
+  
+                int wait_ms = 1000;
+                if (!retries.empty()) {
+                        // Compute timeout for curl_multi_poll to wait. 
+                        auto earliest = min_element(retries.begin(), retries.end(),
+                            [](const RetryCandidate &a, const RetryCandidate &b) { return a.time_to_retry < b.time_to_retry; });
+                        auto earliest_retry_time = chrono::duration_cast<chrono::milliseconds>(earliest->time_to_retry - time_now).count();
+                        // If the earliest_retry_time is too long(>1 second), we still want the curl_multi_poll to response in 1 second.
+                        // Also the earliest_retry_time may be negative, so we want to make sure the wait_ms is at least 0.
+                        wait_ms = static_cast<int>(max<long long>(0, min<long long>(earliest_retry_time, 1000)));
+                }
+    
+                // When retry is needed, we need to wake up the event loop without waiting for a socket activity.
+                int numfds = 0;
+#if LIBCURL_VERSION_NUM >= 0x074200  
+                mc = curl_multi_poll(curl_multi, nullptr, 0, wait_ms, &numfds);
+#else
+                mc = curl_multi_wait(curl_multi, nullptr, 0, wait_ms, &numfds);
+#endif
+                if (mc != CURLM_OK)
+                      throw BESInternalError(prolog + "curl_multi_poll() failed: " +
+                                            curl_multi_strerror(mc), __FILE__, __LINE__);
+            }
+  
+            // Wrap up
+            int msgs_left = 0;
+            CURLMsg *msg = nullptr;
+            while ((msg = curl_multi_info_read(curl_multi, &msgs_left)) != nullptr) {
+
+                if (msg->msg != CURLMSG_DONE)
+                    continue;
+  
+                CURL *easy = msg->easy_handle;
+                auto it = multi_transfer_maps.find(easy);
+                if (it == multi_transfer_maps.end())
+                    continue;
+  
+                CURLcode result = msg->data.result;
+                curl_multi_remove_handle(curl_multi, easy);
+  
+                unique_ptr<MyCurlMultiTransfer> transfer = std::move(it->second);
+                multi_transfer_maps.erase(it); 
+
+                // Obtain the transfer status to see if we need to retry.
+                ParallelTransferStatus pt_status = PT_result(easy, transfer->super_chunk->get_data_url(), result,
+                                                             transfer->last_http_code);
+  
+                switch (pt_status) {
+                    case ParallelTransferStatus::PT_SUCCESS:
+                        // May itself throw (bytes-read mismatch) -- let it
+                        // propagate to the outer catch, same as before.
+                        finish_super_chunk_transfer(*transfer, sof);
+                        break;
+                    case ParallelTransferStatus::PT_RETRYABLE: {
+                        ++transfer->retry;
+                        stringstream retry_msg;
+                        retry_msg <<"Attempt to retry the parallel data transfer, retry "<<transfer->retry <<" times."<<endl;
+                        INFO_LOG(retry_msg.str());
+                        if (transfer->retry >= MAX_ATTEMPTS) {
+                            string extra_err_msg;
+                            if (transfer->super_chunk_internal->get_is_retryable_s3_error())
+                                extra_err_msg = " Last error: " + transfer->super_chunk_internal->get_retryable_s3_error_message();
+                            throw_super_chunk_transfer_error(prolog + "Made " + std::to_string(transfer->retry) +
+                                                             " failed attempts to retrieve SuperChunk " +
+                                                             transfer->super_chunk->id() + ". Giving up." + extra_err_msg,
+                                                             transfer->last_http_code);
+                        }
+                        // reset the bytes read before this handle is re-used, and clear any
+                        // transient object-store error recorded by chunk_write_data() so a
+                        // stale message from this attempt doesn't linger onto the next one.
+                        transfer->super_chunk_internal->set_bytes_read(0);
+                        transfer->super_chunk_internal->clear_retryable_s3_error();
+
+                        auto retry_interval = INITIAL_RETRY_BACKOFF * (1u << (transfer->retry - 1)); // 0.25s, 0.5s, ...
+
+                        // Now we assign the value for the time_to_try in RetryCandidate.
+                        retries.push_back({std::move(transfer), time_now + retry_interval});
+                        break;
+                    }
+                    case ParallelTransferStatus::PT_FAILURE:
+                        throw_super_chunk_transfer_error(prolog + "Data transfer error for SuperChunk " +
+                                                         transfer->super_chunk->id() + ".",
+                                                         transfer->last_http_code);
+                }
+            }
+        }
+    } catch (...) {
+        cleanup();
+        throw;
+    }
+
+    cleanup();
+    
+}
+
+// This is an improved version to use threads for parallel data transfer. Leave it for now until we see curl_multi work robustly in the operational environment.
+#if 0
+template <typename SendOffFn>
+void read_super_chunks_concurrent_internal(queue<shared_ptr<SuperChunk>> &super_chunks,
+                                       SendOffFn sof) {
+    auto &thread_store = transfer_thread_count();
+
+    list<future<bool>> futures;
+    try {
+        while (!super_chunks.empty() || !futures.empty()) {
+            while (!super_chunks.empty()) {
+                auto super_chunk = super_chunks.front();
+                bool started = thread_store.start_future(futures, [super_chunk, sof]() -> bool {
+                    sof(super_chunk);
+                    return true;
+                });
+                if (!started)
+                    break; // The store is full; wait for a free spot.
+
+                super_chunks.pop();
+            }
+
+            if (!futures.empty())
+                thread_store.wait_for_one(futures, std::chrono::milliseconds(DMRPP_WAIT_FOR_FUTURE_MS));
+        }
+    } catch (...) {
+        // Before exception, clean up all the running threads.
+        thread_store.release_all_threads(futures);
+        throw;
+    }
+}
+#endif
+
+void read_super_chunks_concurrent(queue<shared_ptr<SuperChunk>> &super_chunks) {
+    read_super_chunks_concurrent_curl_multi(super_chunks,[](const shared_ptr<SuperChunk> &sc) { sc->read_curl_multi(); },
+                                           false);
+}
+
+void read_super_chunks_unconstrained_concurrent(queue<shared_ptr<SuperChunk>> &super_chunks) {
+    read_super_chunks_concurrent_curl_multi(super_chunks,[](const shared_ptr<SuperChunk> &sc) { sc->read_unconstrained_curl_multi(); },
+                                           false);
+}
+
+void read_super_chunks_dio_concurrent(queue<shared_ptr<SuperChunk>> &super_chunks) {
+    read_super_chunks_concurrent_curl_multi(super_chunks,[](const shared_ptr<SuperChunk> &sc) { sc->read_dio_curl_multi(); },
+                                           true);
+}
+
+
+// This is an improved version to use threads for parallel data transfer. Leave it for now until we see curl_multi work robustly in the operational environment.
+#if 0
+void read_super_chunks_concurrent(queue<shared_ptr<SuperChunk>> &super_chunks) {
+    read_super_chunks_concurrent_internal(super_chunks,[](const shared_ptr<SuperChunk> &sc) { sc->read(); });
+}
+
+void read_super_chunks_unconstrained_concurrent(queue<shared_ptr<SuperChunk>> &super_chunks) {
+    read_super_chunks_concurrent_internal(super_chunks,[](const shared_ptr<SuperChunk> &sc) { sc->read_unconstrained(); });
+}
+
+void read_super_chunks_dio_concurrent(queue<shared_ptr<SuperChunk>> &super_chunks) {
+    read_super_chunks_concurrent_internal(super_chunks, [](const shared_ptr<SuperChunk> &sc) { sc->read_dio(); });
+}
+#endif
 
 /**
  * @brief Insert a chunk into an unconstrained Array
@@ -731,177 +1108,49 @@ void DmrppArray::insert_chunk_unconstrained_dio(shared_ptr<Chunk> chunk) {
 }
 
 /**
- * @brief Read data for an unconstrained chunked array
- *
- * Read data for an array when those data are split across multiple
- * chunks. This is virtually always HDF5 data, but it could be any
- * format. This method contains optimizations for the case when the
- * entire array will be read. It's faster than the code that can
- * process a constraint because that code includes a step where the
- * chunks needed are computed and then only those chunks are read.
- * This code always reads all the chunks.
+ * Populate a Queue with SuperChunks that will transfer all of the data for this Array.
+ * @param super_chunks Populate this queue.
+ * @eception BESInternalError If there are fewer than two chunks or a chunk cannot be
+ * added to the queue.
  */
-void DmrppArray::read_chunks_unconstrained() {
+void DmrppArray::build_superchunk_queue(queue<shared_ptr<SuperChunk>> &super_chunks) {
     if (get_chunk_count() < 2)
         throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
 
-    // Find all the required chunks to read. I used a queue to preserve the chunk order, which
-    // made using a debugger easier. However, order does not matter, AFAIK.
-
     unsigned long long sc_count = 0;
-    stringstream sc_id;
-    sc_id << name() << "-" << sc_count++;
-    queue<shared_ptr<SuperChunk>> super_chunks;
-    auto current_super_chunk = std::make_shared<SuperChunk>(sc_id.str(), this);
+    string sc_id = name() + "-";
+
+    // Initialize queue with the first superchunk
+    string temp_sc_id = sc_id + to_string(sc_count);
+    auto current_super_chunk = make_shared<SuperChunk>(SuperChunk(temp_sc_id, this));
+    sc_count++;
     super_chunks.push(current_super_chunk);
 
     // Make the SuperChunks using all the chunks.
-    for (const auto &chunk : get_immutable_chunks()) {
-        bool added = current_super_chunk->add_chunk(chunk);
-        if (!added) {
-            sc_id.str(std::string());
-            sc_id << name() << "-" << sc_count++;
-            current_super_chunk = std::make_shared<SuperChunk>(sc_id.str(), this);
-            super_chunks.push(current_super_chunk);
-            if (!current_super_chunk->add_chunk(chunk)) {
-                stringstream msg;
-                msg << prolog << "Failed to add Chunk to new SuperChunk. chunk: " << chunk->to_string();
-                throw BESInternalError(msg.str(), __FILE__, __LINE__);
-            }
-        }
-    }
-
-    reserve_value_capacity_ll(get_size());
-    if (is_readable_struct) {
-        d_structure_array_buf.resize(this->length_ll() * bytes_per_element);
-    }
-
-    // The size in element of each of the array's dimensions
-    const vector<unsigned long long> array_shape = get_shape(true);
-    // The size, in elements, of each of the chunk's dimensions
-    const vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
-
-#if DMRPP_ENABLE_THREAD_TIMERS
-    BES_STOPWATCH_START(dmrpp_3, prolog + "Serial SuperChunk Processing.");
-#endif
-    while (!super_chunks.empty()) {
-        auto super_chunk = super_chunks.front();
-        super_chunks.pop();
-        BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl);
-        super_chunk->read_unconstrained();
-    }
-
-    if (is_readable_struct)
-        read_array_of_structure(d_structure_array_buf);
-    set_read_p(true);
-}
-
-// The direct chunk IO routine of read chunks., mostly copy from the general IO handling routines.
-void DmrppArray::read_chunks_dio_unconstrained() {
-
-    if (get_chunk_count() < 2)
-        throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
-
-    // Find all the required chunks to read. I used a queue to preserve the chunk order, which
-    // made using a debugger easier. However, order does not matter, AFAIK.
-
-    unsigned long long sc_count = 0;
-    stringstream sc_id;
-    sc_id << name() << "-" << sc_count++;
-    queue<shared_ptr<SuperChunk>> super_chunks;
-    auto current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-    super_chunks.push(current_super_chunk);
-
-    // Make the SuperChunks using all the chunks.
-    for (const auto &chunk : get_immutable_chunks()) {
-        bool added = current_super_chunk->add_chunk(chunk);
-        if (!added) {
-            sc_id.str(std::string());
-            sc_id << name() << "-" << sc_count++;
-            current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-            super_chunks.push(current_super_chunk);
-            if (!current_super_chunk->add_chunk(chunk)) {
-                stringstream msg;
-                msg << prolog << "Failed to add Chunk to new SuperChunk. chunk: " << chunk->to_string();
-                throw BESInternalError(msg.str(), __FILE__, __LINE__);
-            }
-        }
-    }
-
-    // Change to the total storage buffer size to just the compressed buffer size.
-    reserve_value_capacity_ll_byte(get_var_chunks_storage_size());
-
-    // The size in element of each of the array's dimensions
-    const vector<unsigned long long> array_shape = get_shape(true);
-    // The size, in elements, of each of the chunk's dimensions
-    const vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
-
-#if DMRPP_ENABLE_THREAD_TIMERS
-    BES_STOPWATCH_START(dmrpp_3, prolog + "Serial SuperChunk Processing.");
-#endif
-    while (!super_chunks.empty()) {
-        auto super_chunk = super_chunks.front();
-        super_chunks.pop();
-        BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl);
-
-        // Call direct IO routine
-        super_chunk->read_unconstrained_dio();
-    }
-    set_read_p(true);
-}
-
-//The direct chunk IO routine of read chunks with the buffer chunk, mostly copy from the general IO handling routines.
-void DmrppArray::read_buffer_chunks_dio_unconstrained()
-{
-
-    if (get_chunk_count() < 2)
-        throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
-
-    // We need to pre-calculate the buffer_end_position for each buffer chunk to find the optimial buffer size.
-    unsigned long long buffer_offset = 0;
-
-    // The maximum buffer size is set to the current variable size. 
-    // This seems an issue for a highly compressed variable. However, it is not since we are
-    // going to calculate the optimal buffer size. The optimal buffer size will be confined within the file size.
-    unsigned long long max_buffer_size = bytes_per_element * this->get_size(false);
-
-    vector<unsigned long long> buf_end_pos_vec;
-
-    // 1. Since the chunks may be filled, we need to find the first non-filled chunk and make the chunk offset
-    //    as the first buffer offset. The current implementation seems to indicate that the first chunk is always a 
-    //    chunk that stores the real data. So this "for loop" is not expensive.
     for (const auto &chunk: get_immutable_chunks()) {
-        if (chunk->get_offset() != 0) {
-            buffer_offset =  chunk->get_offset();
-            break;
+        bool added = current_super_chunk->add_chunk(chunk);
+        if (!added) {
+            temp_sc_id = sc_id + to_string(sc_count);
+            current_super_chunk = make_shared<SuperChunk>(SuperChunk(temp_sc_id, this));
+            sc_count++;
+            super_chunks.push(current_super_chunk);
+            if (!current_super_chunk->add_chunk(chunk)) {
+                string msg = prolog + "Failed to add Chunk to new SuperChunk. chunk: " + chunk->to_string();
+                throw BESInternalError(msg, __FILE__, __LINE__);
+            }
         }
     }
+}
 
-    auto chunks = this->get_chunks();
-    // 2. We need to know the chunk index of the last non-filled chunk to fill in the last real data buffer chunk position.
-    //    We search from the last element since mostly it is at the end of the chunks.
-    unsigned long long last_unfilled_chunk_index = 0;
-    for (unsigned long long i = (chunks.size()-1);i>0;i--) {
-        if (chunks[i]->get_offset()!=0) {
-            last_unfilled_chunk_index = i;
-            break;
-        }
-    }
+void DmrppArray::build_bufferchunk_queue(queue<shared_ptr<SuperChunk>> &super_chunks) {
 
-    BESDEBUG(MODULE, prolog <<" NEW BUFFER maximum buffer size: "<<max_buffer_size<<endl);
-    BESDEBUG(MODULE, prolog <<" NEW BUFFER buffer_offset: "<<buffer_offset<<endl);
-
-    // This vector won't be needed for our case but since we are using a common method, just pass in.
-    vector<bool> subset_chunks_needed;
-
-    // Calculate the buffer end position for the whole array.
-    obtain_buffer_end_pos_vec(subset_chunks_needed,max_buffer_size, buffer_offset, last_unfilled_chunk_index, buf_end_pos_vec);
+    if (get_chunk_count() < 2)
+        throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
 
     unsigned long long sc_count=0;
     stringstream sc_id;
     sc_count++;
     sc_id << name() << "-" << sc_count;
-    queue<shared_ptr<SuperChunk>> super_chunks;
     auto current_super_chunk = std::make_shared<SuperChunk>(sc_id.str(), this) ;
 
     // Set the non-contiguous chunk flag
@@ -909,7 +1158,7 @@ void DmrppArray::read_buffer_chunks_dio_unconstrained()
     super_chunks.push(current_super_chunk);
 
     unsigned long long buf_end_pos_counter = 0;
-    for (const auto & chunk:chunks) {
+    for (const auto & chunk:get_immutable_chunks()) {
        bool added = current_super_chunk->add_chunk_non_contiguous(chunk,buf_end_pos_vec[buf_end_pos_counter]);
        if(!added){
            sc_id.str(std::string()); // clears stringstream.
@@ -930,15 +1179,315 @@ void DmrppArray::read_buffer_chunks_dio_unconstrained()
            }
        }
     }
+}
 
+
+/**
+ * Populate a queue with SuperChunks that transfer only the chunks needed by the current
+ * constraint (subset_chunks_needed must already be set).
+ */
+void DmrppArray::build_subset_superchunk_queue(queue<shared_ptr<SuperChunk>> &super_chunks) {
+
+    if (get_chunk_count() < 2)
+        throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
+
+    if (subset_chunks_needed.empty())
+        throw BESInternalError(string("build_subset_superchunk_queue: Expected subset selected chunks for variable ") + name(), __FILE__, __LINE__);
+
+    unsigned long long sc_count = 0;
+    stringstream sc_id;
+    sc_id << name() << "-" << sc_count;
+    auto current_super_chunk = std::make_shared<SuperChunk>(sc_id.str(), this);
+    super_chunks.push(current_super_chunk);
+
+    auto chunks = this->get_chunks();
+    for (unsigned long long i = 0; i < chunks.size(); i++) {
+        if (subset_chunks_needed[i]) {
+            bool added = current_super_chunk->add_chunk(chunks[i]);
+            if (!added) {
+                sc_id.str(std::string()); // clears stringstream.
+                sc_count++;
+                sc_id << name() << "-" << sc_count;
+                current_super_chunk = std::make_shared<SuperChunk>(sc_id.str(), this);
+                super_chunks.push(current_super_chunk);
+                if (!current_super_chunk->add_chunk(chunks[i])) {
+                    stringstream msg;
+                    msg << prolog << "Failed to add chunk to new superchunk. chunk: " << (chunks[i])->to_string();
+                    throw BESInternalError(msg.str(), __FILE__, __LINE__);
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Populate a queue with buffer chunks (non-contiguous SuperChunks) for the chunks needed by
+ * the current constraint. subset_chunks_needed and buf_end_pos_vec must already be set.
+ */
+void DmrppArray::build_subset_bufferchunk_queue(queue<shared_ptr<SuperChunk>> &super_chunks) {
+
+    if (get_chunk_count() < 2)
+        throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
+
+    if (subset_chunks_needed.empty())
+        throw BESInternalError(string("build_subset_bufferchunk_queue: Expected subset selected chunks for variable ") + name(), __FILE__, __LINE__);
+
+    unsigned long long sc_count = 0;
+    stringstream sc_id;
+    sc_count++;
+    sc_id << name() << "-" << sc_count;
+    auto current_super_chunk = std::make_shared<SuperChunk>(sc_id.str(), this);
+
+    // Set the non-contiguous chunk flag
+    current_super_chunk->set_non_contiguous_chunk_flag(true);
+    super_chunks.push(current_super_chunk);
+
+    unsigned long long buf_end_pos_counter = 0;
+    auto chunks = this->get_chunks();
+    for (unsigned long long i = 0; i < chunks.size(); i++) {
+        if (subset_chunks_needed[i]) {
+            bool added = current_super_chunk->add_chunk_non_contiguous(chunks[i], buf_end_pos_vec[buf_end_pos_counter]);
+            if (!added) {
+                sc_id.str(std::string()); // clears stringstream.
+                sc_count++;
+                sc_id << name() << "-" << sc_count;
+                current_super_chunk = std::make_shared<SuperChunk>(sc_id.str(), this);
+
+                // We need to mark that this superchunk includes non-contiguous chunks.
+                current_super_chunk->set_non_contiguous_chunk_flag(true);
+                super_chunks.push(current_super_chunk);
+                buf_end_pos_counter++;
+                if (!current_super_chunk->add_chunk_non_contiguous(chunks[i], buf_end_pos_vec[buf_end_pos_counter])) {
+                    stringstream msg;
+                    msg << prolog << "Failed to add chunk to new superchunk. chunk: " << (chunks[i])->to_string();
+                    throw BESInternalError(msg.str(), __FILE__, __LINE__);
+                }
+            }
+        }
+    }
+}
+
+// The *_reuse_queue() methods build the member queues once, in use_buffer_chunk_internal_more(),
+// so that the read routine selected by read() can take them over instead of rebuilding them.
+// The buffer chunk versions also run the buffer set-up (buffer_offset, last_unfilled_chunk_index
+// and buf_end_pos_vec). obtain_buffer_end_pos_vec() appends to buf_end_pos_vec and moves
+// buffer_offset, so it must run only once per read; a read routine that reuses a buffer chunk
+// queue therefore skips the set-up as well.
+void DmrppArray::build_superchunk_reuse_queue() {
+    if (super_chunks_reuse.empty())
+        build_superchunk_queue(super_chunks_reuse);
+}
+
+void DmrppArray::build_bufferchunk_reuse_queue() {
+    if (buffer_chunks_reuse.empty()) {
+        set_up_buffer_chunk();
+        obtain_buffer_end_pos_vec();
+        build_bufferchunk_queue(buffer_chunks_reuse);
+    }
+}
+
+void DmrppArray::build_subset_superchunk_reuse_queue() {
+    if (subset_super_chunks_reuse.empty()) {
+        obtain_subset_chunks_needed();   // no-op if already set (e.g. the direct IO case)
+        build_subset_superchunk_queue(subset_super_chunks_reuse);
+    }
+}
+
+void DmrppArray::build_subset_bufferchunk_reuse_queue() {
+    if (subset_buffer_chunks_reuse.empty()) {
+        obtain_subset_chunks_needed();   // no-op if already set (e.g. the direct IO case)
+        set_up_subset_buffer_chunk();
+        obtain_buffer_end_pos_vec();
+        build_subset_bufferchunk_queue(subset_buffer_chunks_reuse);
+    }
+}
+
+// Release all the reused SuperChunk queues (and the read buffers they own). Called when read() finishes.
+void DmrppArray::clear_reuse_queues() {
+    queue<shared_ptr<SuperChunk>>().swap(super_chunks_reuse);
+    queue<shared_ptr<SuperChunk>>().swap(buffer_chunks_reuse);
+    queue<shared_ptr<SuperChunk>>().swap(subset_super_chunks_reuse);
+    queue<shared_ptr<SuperChunk>>().swap(subset_buffer_chunks_reuse);
+}
+
+// Count the SuperChunks that build_superchunk_queue() (or build_subset_superchunk_queue() when
+// is_subset is true) would create, without creating them. use_buffer_chunk_internal_more() only needs
+// this number to choose between the super chunk and the buffer chunk, so we avoid allocating SuperChunk
+// objects and calling Chunk::get_data_url() (a signed/effective URL cache lookup) for every chunk.
+// The grouping follows SuperChunk::add_chunk(): a chunk joins the current SuperChunk when it starts
+// where the previous chunk ends; a fill-value chunk always gets its own SuperChunk.
+// NOTE: SuperChunk::is_contiguous() also requires the same data URL. Here we assume all chunks of a
+// variable are in the same file, so only the offsets are compared.
+// Fill-value chunks (Chunk::get_uses_fill_value() is true) are only created at run time by
+// DMZ::process_fill_value_chunks(), which also calls set_processing_fv_chunks(). So when
+// get_processing_fv_chunks() is false (the common case) there are no fill-value chunks and the
+// per-chunk fill-value check is skipped. When it is true, each fill-value chunk is its own SuperChunk
+// and, to match the original counting, is not counted (nothing is transferred for it). KY 2026-10-12
+unsigned long long DmrppArray::count_super_chunks(bool is_subset) const {
+
+    const auto &chunks = get_immutable_chunks();
+    if (is_subset && subset_chunks_needed.size() != chunks.size())
+        throw BESInternalError(string("count_super_chunks: Expected subset selected chunks for variable ") + name(), __FILE__, __LINE__);
+
+    unsigned long long num_super_chunks = 0;
+    unsigned long long next_offset = 0;
+
+    // True when the current SuperChunk holds real data, so a contiguous chunk can be added to it.
+    bool sc_not_first = false;
+
+    if (!get_processing_fv_chunks()) {
+        // No fill-value chunks.
+        for (size_t i = 0; i < chunks.size(); i++) {
+            if (is_subset && !subset_chunks_needed[i])
+                continue;
+            const auto &chunk = chunks[i];
+            if (!sc_not_first || chunk->get_offset() != next_offset)
+                num_super_chunks++;
+            sc_not_first = true;
+            next_offset = chunk->get_offset() + chunk->get_size();
+        }
+    }
+    else {
+        for (size_t i = 0; i < chunks.size(); i++) {
+            if (is_subset && !subset_chunks_needed[i])
+                continue;
+            const auto &chunk = chunks[i];
+            if (chunk->get_uses_fill_value()) {
+                // Its own SuperChunk, not counted; the next real-data chunk starts a new SuperChunk.
+                sc_not_first = false;
+                continue;
+            }
+            if (!sc_not_first || chunk->get_offset() != next_offset)
+                num_super_chunks++;
+            sc_not_first = true;
+            next_offset = chunk->get_offset() + chunk->get_size();
+        }
+    }
+    return num_super_chunks;
+}
+
+/**
+ * @brief Read data for an unconstrained chunked array
+ *
+ * Read data for an array when those data are split across multiple
+ * chunks. This is virtually always HDF5 data, but it could be any
+ * format. This method contains optimizations for the case when the
+ * entire array will be read. It's faster than the code that can
+ * process a constraint because that code includes a step where the
+ * chunks needed are computed and then only those chunks are read.
+ * This code always reads all the chunks.
+ */
+void DmrppArray::read_chunks_unconstrained() {
+    if (get_chunk_count() < 2)
+        throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
+
+    queue<shared_ptr<SuperChunk>> super_chunks;
+    // Reuse the queue built in use_buffer_chunk_internal_more() if there is one.
+    if (!super_chunks_reuse.empty())
+        super_chunks.swap(super_chunks_reuse);
+    else
+        build_superchunk_queue(super_chunks);
+    reserve_value_capacity_ll(get_size());
+    if (is_readable_struct) {
+        d_structure_array_buf.resize(this->length_ll() * bytes_per_element);
+    }
+
+    // The size in element of each of the array's dimensions
+    const vector<unsigned long long> array_shape = get_shape(true);
+    // The size, in elements, of each of the chunk's dimensions
+    const vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
+
+     if (!DmrppRequestHandler::d_use_transfer_threads || super_chunks.size() == 1) {
+#if DMRPP_ENABLE_THREAD_TIMERS
+    BES_STOPWATCH_START(dmrpp_3, prolog + "Serial SuperChunk Processing.");
+#endif
+        while (!super_chunks.empty()) {
+            auto super_chunk = super_chunks.front();
+            super_chunks.pop();
+            BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl);
+            super_chunk->read_unconstrained();
+        }
+    }
+    else {
+        read_super_chunks_unconstrained_concurrent(super_chunks);
+    }
+
+    if (is_readable_struct)
+        read_array_of_structure(d_structure_array_buf);
+    set_read_p(true);
+}
+
+// The direct chunk IO routine of read chunks., mostly copy from the general IO handling routines.
+void DmrppArray::read_chunks_dio_unconstrained() {
+
+    if (get_chunk_count() < 2)
+        throw BESInternalError(string("Expected more than one chunk for variable ") + name(), __FILE__, __LINE__);
+
+    queue<shared_ptr<SuperChunk>> super_chunks;
+    // Reuse the queue built in use_buffer_chunk_internal_more() if there is one.
+    if (!super_chunks_reuse.empty())
+        super_chunks.swap(super_chunks_reuse);
+    else
+        build_superchunk_queue(super_chunks);
+
+    // Change to the total storage buffer size to just the compressed buffer size.
+    reserve_value_capacity_ll_byte(get_var_chunks_storage_size());
+
+    // The size in element of each of the array's dimensions
+    const vector<unsigned long long> array_shape = get_shape(true);
+    // The size, in elements, of each of the chunk's dimensions
+    const vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
+
+    if (!DmrppRequestHandler::d_use_transfer_threads || super_chunks.size() == 1) {
+
+#if DMRPP_ENABLE_THREAD_TIMERS
+    BES_STOPWATCH_START(dmrpp_3, prolog + "Serial SuperChunk Processing.");
+#endif
+        while (!super_chunks.empty()) {
+            auto super_chunk = super_chunks.front();
+            super_chunks.pop();
+            BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl);
+    
+            // Call direct IO routine
+            super_chunk->read_dio();
+        }
+    }
+    else 
+        read_super_chunks_dio_concurrent(super_chunks);
+            
+    set_read_p(true);
+}
+
+//The direct chunk IO routine of read chunks with the buffer chunk, mostly copy from the general IO handling routines.
+void DmrppArray::read_buffer_chunks_dio_unconstrained()
+{
+
+    if (get_chunk_count() < 2)
+        throw BESInternalError(string("Expected more than one chunk for variable ") + name(), __FILE__, __LINE__);
+
+    queue<shared_ptr<SuperChunk>> super_chunks;
+    // Reuse the queue built in use_buffer_chunk_internal_more() if there is one. In that case the
+    // buffer set-up was already done, so it must not be repeated.
+    if (!buffer_chunks_reuse.empty())
+        super_chunks.swap(buffer_chunks_reuse);
+    else {
+        set_up_buffer_chunk();
+        // Calculate the buffer end position for the whole array.
+        obtain_buffer_end_pos_vec();
+        build_bufferchunk_queue(super_chunks);
+    }
     // Change to the total storage buffer size to just the compressed buffer size. 
     reserve_value_capacity_ll_byte(get_var_chunks_storage_size());
 
-    while(!super_chunks.empty()) {
-        auto super_chunk = super_chunks.front();
-        super_chunks.pop();
-        super_chunk->read_unconstrained_dio();
+    if (!DmrppRequestHandler::d_use_transfer_threads || super_chunks.size() == 1) {
+        while(!super_chunks.empty()) {
+            auto super_chunk = super_chunks.front();
+            super_chunks.pop();
+            super_chunk->read_dio();
+        }
     }
+    else 
+        read_super_chunks_dio_concurrent(super_chunks);
 
     set_read_p(true);
 }
@@ -951,9 +1500,8 @@ void DmrppArray::read_buffer_chunks_dio_unconstrained()
 void DmrppArray::read_linked_blocks() {
 
     unsigned int num_linked_blocks = this->get_total_linked_blocks();
-    if (num_linked_blocks < 2)
-        throw BESInternalError("The number of linked blocks must be >1 to read the data.", __FILE__, __LINE__);
 
+    // the number of linked blocks can be 1.
     vector<unsigned long long> accumulated_lengths;
     accumulated_lengths.resize(num_linked_blocks);
     vector<unsigned long long> individual_lengths;
@@ -1037,40 +1585,6 @@ void DmrppArray::read_linked_blocks() {
 
     set_read_p(true);
 
-    // Leave the following commented code for the time being since we may add this feature in the future. KY 2024-03-20
-#if 0
-    // The size in element of each of the array's dimensions
-    const vector<unsigned long long> array_shape = get_shape(true);
-
-    // The size, in elements, of each of the chunk's dimensions
-    const vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
-
-    BESDEBUG(dmrpp_3, prolog << "d_use_transfer_threads: " << (DmrppRequestHandler::d_use_transfer_threads ? "true" : "false") << endl);
-    BESDEBUG(dmrpp_3, prolog << "d_max_transfer_threads: " << DmrppRequestHandler::d_max_transfer_threads << endl);
-
-    if (!DmrppRequestHandler::d_use_transfer_threads) {  // Serial transfers
-#if DMRPP_ENABLE_THREAD_TIMERS
-        BES_STOPWATCH_START(dmrpp_3, prolog + "Serial SuperChunk Processing.");
-#endif
-        while(!super_chunks.empty()) {
-            auto super_chunk = super_chunks.front();
-            super_chunks.pop();
-            BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl );
-
-            // Call direct IO routine
-            super_chunk->read_unconstrained_dio();
-        }
-    }
-    else {      // Parallel transfers
-#if DMRPP_ENABLE_THREAD_TIMERS
-        string timer_name = prolog + "Concurrent SuperChunk Processing. d_max_transfer_threads: " + to_string(DmrppRequestHandler::d_max_transfer_threads);
-        BES_STOPWATCH_START(dmrpp_3, timer_name);
-#endif
-        // Call direct IO routine for parallel transfers
-        read_super_chunks_unconstrained_concurrent_dio(super_chunks, this);
-    }
-    set_read_p(true);
-#endif
 }
 
 void DmrppArray::read_linked_blocks_constrained() {
@@ -1406,6 +1920,9 @@ unsigned long long DmrppArray::inflate_simple(char **destp, unsigned long long d
                 memcpy((void *)new_outbuf, (void *)outbuf, outbuf_size);
                 delete[] outbuf;
                 outbuf = new_outbuf;
+                // The caller's buffer is gone; keep *destp current so a later throw doesn't leave the
+                // caller holding a freed pointer.
+                *destp = outbuf;
 
                 /* Update pointers to buffer for next set of uncompressed data */
                 z_strm.next_out = (unsigned char *)outbuf + z_strm.total_out;
@@ -1438,7 +1955,7 @@ unsigned long long DmrppArray::inflate_simple(char **destp, unsigned long long d
  * @param chunk_origin The chunk's position in the array for this given dimension
  * @return The first _element_ of the chunk to transfer.
  */
-unsigned long long DmrppArray::get_chunk_start(const dimension &thisDim, unsigned long long chunk_origin) {
+unsigned long long DmrppArray::get_chunk_start(const dimension &thisDim, unsigned long long chunk_origin) const {
     // What's the first element that we are going to access for this dimension of the chunk?
     unsigned long long first_element_offset = 0; // start with 0
     if ((unsigned long long)(thisDim.start) < chunk_origin) {
@@ -1457,85 +1974,6 @@ unsigned long long DmrppArray::get_chunk_start(const dimension &thisDim, unsigne
     }
 
     return first_element_offset;
-}
-
-/**
- * @brief Look at all the chunks and mark those that should be read.
- *
- * This method is used by read_chunks_parallel() to determine which
- * of the chunks that make up this array should be read, decompressed
- * and inserted into the array. The assumption is that the array is
- * subset in some way, so not all of the chunks need to be read.
- *
- * This method works in elements, not bytes.
- *
- * This method calls itself, completing to computation when \arg dim
- * has gone from 0 to the rank (rank-1, actually) of the array. As it does this, the
- * vector `target_element_address` is built up for the given chunk.
- * When \arg dim is the array's rank, `target_element_address` will
- * have a value for all but the rightmost dimension.
- *
- * @param dim Starting with 0, compute values for this dimension of the array
- * @param target_element_address Initially empty, this becomes the location
- * in the array where data should be written.
- * @param chunk This is the chunk.
- */
-shared_ptr<Chunk> DmrppArray::find_needed_chunks(unsigned int dim, vector<unsigned long long> *target_element_address,
-                                                 shared_ptr<Chunk> chunk) {
-    BESDEBUG(dmrpp_3, prolog << " BEGIN, dim: " << dim << endl);
-
-    // The size, in elements, of each of the chunk's dimensions.
-    const vector<unsigned long long> &chunk_shape = get_chunk_dimension_sizes();
-
-    // The chunk's origin point a.k.a. its "position in array".
-    const vector<unsigned long long> &chunk_origin = chunk->get_position_in_array();
-
-    dimension thisDim = this->get_dimension(dim);
-
-    // Do we even want this chunk?
-    // The original code has the off by 1 bug because the start,stop are the dimension index number. KY 2026-2-23
-    if ((unsigned long long)thisDim.start >= (chunk_origin[dim] + chunk_shape[dim]) ||
-        (unsigned long long)thisDim.stop < chunk_origin[dim]) {
-        return nullptr; // No. No, we do not. Skip this chunk.
-    }
-
-    // What's the first element that we are going to access for this dimension of the chunk?
-    unsigned long long chunk_start = get_chunk_start(thisDim, chunk_origin[dim]);
-
-    // Is the next point to be sent in this chunk at all? If no, return.
-    if (chunk_start > chunk_shape[dim]) {
-        return nullptr;
-    }
-
-    // Now we figure out the correct last element, based on the subset expression
-    unsigned long long end_element = chunk_origin[dim] + chunk_shape[dim] - 1;
-    if ((unsigned long long)thisDim.stop < end_element) {
-        end_element = thisDim.stop;
-    }
-
-    unsigned long long chunk_end = end_element - chunk_origin[dim];
-
-    unsigned int last_dim = chunk_shape.size() - 1;
-    if (dim == last_dim) {
-        // The last chunk may be a filled chunk, chunk->to_string() has an issue to  print the chunk info. So comment it out.
-        //BESDEBUG(dmrpp_3, prolog << " END, This is the last_dim. chunk: " << chunk->to_string() << endl);
-        return chunk;
-    } else {
-        // Not the last dimension, so we continue to proceed down the Recursion Branch.
-        for (unsigned long long chunk_index = chunk_start; chunk_index <= chunk_end; chunk_index += thisDim.stride) {
-            (*target_element_address)[dim] = (chunk_index + chunk_origin[dim] - thisDim.start) / thisDim.stride;
-
-            // Re-entry here:
-            auto needed = find_needed_chunks(dim + 1, target_element_address, chunk);
-            if (needed) {
-                BESDEBUG(dmrpp_3, prolog << " END, Found chunk: " << needed->to_string() << endl);
-                return needed;
-            }
-        }
-    }
-    BESDEBUG(dmrpp_3, prolog << " END, dim: " << dim << endl);
-
-    return nullptr;
 }
 
 bool DmrppArray::find_needed_chunks_simple(std::shared_ptr<Chunk> chunk, const std::vector<unsigned long long> & chunk_shape, 
@@ -1668,7 +2106,7 @@ void DmrppArray::insert_chunk(unsigned int dim, vector<unsigned long long> *targ
 
     unsigned int last_dim = chunk_shape.size() - 1;
     if (dim == last_dim) {
-        char *source_buffer = chunk->get_rbuf();
+        const char *source_buffer = chunk->get_rbuf();
         unsigned int elem_width = bytes_per_element;
 
         if (thisDim.stride == 1) {
@@ -1729,49 +2167,14 @@ void DmrppArray::read_chunks() {
     if (get_chunk_count() < 2)
         throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
 
-    // Find all the required chunks to read. I used a queue to preserve the chunk order, which
-    // made using a debugger easier. However, order does not matter, AFAIK.
-    unsigned long long sc_count = 0;
-    stringstream sc_id;
-    sc_id << name() << "-" << sc_count++;
     queue<shared_ptr<SuperChunk>> super_chunks;
-    auto current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-    super_chunks.push(current_super_chunk);
 
-    // TODO We know that non-contiguous chunks may be forward or backward in the file from
-    //  the current offset. When an add_chunk() call fails, prior to making a new SuperChunk
-    //  we might want try adding the rejected Chunk to the other existing SuperChunks to see
-    //  if it's contiguous there.
-    // Find the required Chunks and put them into SuperChunks.
-    bool found_needed_chunks = false;
-    vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
-    vector<unsigned long long> var_start;
-    vector<unsigned long long> var_stop;
-    vector<unsigned long long> var_stride;
-    int num_dims = obtain_subset_dims(var_start,var_stop,var_stride);
-    for (const auto &chunk : get_immutable_chunks()) {
-        
-        bool needed = find_needed_chunks_simple(chunk,chunk_shape,var_start,var_stride,var_stop,num_dims);
-        if (needed) {
-            found_needed_chunks = true;
-            bool added = current_super_chunk->add_chunk(chunk);
-            if (!added) {
-                sc_id.str(std::string()); // Clears stringstream.
-                sc_id << name() << "-" << sc_count++;
-                current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-                super_chunks.push(current_super_chunk);
-                if (!current_super_chunk->add_chunk(chunk)) {
-                    stringstream msg;
-                    msg << prolog << "Failed to add Chunk to new SuperChunk. chunk: " << chunk->to_string();
-                    throw BESInternalError(msg.str(), __FILE__, __LINE__);
-                }
-            }
-        }
-    }
-    BESDEBUG(dmrpp_3, prolog << "found_needed_chunks: " << (found_needed_chunks ? "true" : "false") << endl);
-    if (!found_needed_chunks) { // Ouch! Something went horribly wrong...
-        throw BESInternalError("ERROR - Failed to locate any chunks that correspond to the requested data.", __FILE__,
-                               __LINE__);
+    // Reuse the queue built in use_buffer_chunk_internal_more() if there is one.
+    if (!subset_super_chunks_reuse.empty())
+        super_chunks.swap(subset_super_chunks_reuse);
+    else {
+        obtain_subset_chunks_needed();
+        build_subset_superchunk_queue(super_chunks);
     }
 
     reserve_value_capacity_ll(get_size(true));
@@ -1786,14 +2189,19 @@ void DmrppArray::read_chunks() {
 
     // This version is the 'serial' version of the code. It reads a chunk, inserts it,
     // reads the next one, and so on.
+    if (!DmrppRequestHandler::d_use_transfer_threads || super_chunks.size() == 1) { 
 #if DMRPP_ENABLE_THREAD_TIMERS
     BES_STOPWATCH_START(dmrpp_3, prolog + "Serial SuperChunk Processing.");
 #endif
-    while (!super_chunks.empty()) {
-        auto super_chunk = super_chunks.front();
-        super_chunks.pop();
-        BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl);
-        super_chunk->read();
+        while (!super_chunks.empty()) {
+            auto super_chunk = super_chunks.front();
+            super_chunks.pop();
+            BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl);
+            super_chunk->read();
+        }
+    }
+    else {
+        read_super_chunks_concurrent(super_chunks);
     }
 
     if (is_readable_struct)
@@ -1803,55 +2211,39 @@ void DmrppArray::read_chunks() {
 
 void DmrppArray::read_chunks_dio_constrained() {
     if (get_chunk_count() < 2)
-        throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
-
-    // Find all the required chunks to read.
-    unsigned long long sc_count = 0;
-    stringstream sc_id;
-    sc_id << name() << "-" << sc_count++;
-    queue<shared_ptr<SuperChunk>> super_chunks;
-    auto current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-    super_chunks.push(current_super_chunk);
+        throw BESInternalError(string("Expected more than one chunk for variable ") + name(), __FILE__, __LINE__);
 
     // Since for the dio subset case, we have already figured out the needed chunks for the subset;
     // we don't want to do this again. kY 2026-02-16
-    unsigned long long chunk_counter = 0;
-    for (const auto &chunk : get_immutable_chunks()) {
-        if (dio_subset_chunks_needed[chunk_counter]) {
-            bool added = current_super_chunk->add_chunk(chunk);
-            if (!added) {
-                sc_id.str(std::string()); // Clears stringstream.
-                sc_id << name() << "-" << sc_count++;
-                current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-                super_chunks.push(current_super_chunk);
-                if (!current_super_chunk->add_chunk(chunk)) {
-                    stringstream msg;
-                    msg << prolog << "Failed to add Chunk to new SuperChunk. chunk: " << chunk->to_string();
-                    throw BESInternalError(msg.str(), __FILE__, __LINE__);
-                }
-            }
-        }
-        chunk_counter++;
-    }
+    if (subset_chunks_needed.empty()) 
+        throw BESInternalError(string("read_chunks_dio_constrained: Expected subset selected chunks for variable ") + name(), __FILE__, __LINE__);
 
+    queue<shared_ptr<SuperChunk>> super_chunks;
+    // Reuse the queue built in use_buffer_chunk_internal_more() if there is one.
+    if (!subset_super_chunks_reuse.empty())
+        super_chunks.swap(subset_super_chunks_reuse);
+    else
+        build_subset_superchunk_queue(super_chunks);
+
+    // Note for the constrained dio case, the storage size was re-calculated for the selected chunks only. 
     BESDEBUG(dmrpp_3, prolog <<"subset dio chunk storage size: "<<get_var_chunks_storage_size()<<endl);
     reserve_value_capacity_ll(get_var_chunks_storage_size());
 
-    // Use the same approach as the non-direct chunk IO code for parallel transfer for now.
-    // We use the direct chunk IO for the unconstrained case underneath. The parallel transfer part 
-    // is the same as the non-direct chunk IO code.
 
+    if (!DmrppRequestHandler::d_use_transfer_threads || super_chunks.size() == 1) {
 #if DMRPP_ENABLE_THREAD_TIMERS
     BES_STOPWATCH_START(dmrpp_3, prolog + "Serial SuperChunk Processing.");
 #endif
-    while (!super_chunks.empty()) {
-        auto super_chunk = super_chunks.front();
-        super_chunks.pop();
-        BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl);
-        // For the direct IO, the unconstrained and constrained cases are the same.
-        // TODO: will change the read_unconstrained_dio() to a more meaningful name.
-        super_chunk->read_unconstrained_dio();
+        while (!super_chunks.empty()) {
+            auto super_chunk = super_chunks.front();
+            super_chunks.pop();
+            BESDEBUG(dmrpp_3, prolog << super_chunk->to_string(true) << endl);
+            // For the direct IO, the unconstrained and constrained cases are the same.
+            super_chunk->read_dio();
+        }
     }
+    else 
+        read_super_chunks_dio_concurrent(super_chunks);
     set_read_p(true);
 }
 
@@ -1862,99 +2254,33 @@ void DmrppArray::read_buffer_chunks() {
     if (get_chunk_count() < 2)
         throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
 
-    // We need to pre-calculate the buffer_end_position for each buffer chunk to find the optimial buffer size.
-    unsigned long long buffer_offset = 0;
-
-    // The maximum buffer size is limited to the current constrained domain.
-    unsigned long long max_buffer_size = bytes_per_element * this->get_maximum_constrained_buffer_nelmts();
-
-    // TODO: Sometimes the constraint size is too small and the constraint is across quite a few chunks. We may need
-    // to enlarge the max_buffer_size to 4K or even 1M. 
-
-    vector<unsigned long long> buf_end_pos_vec;
-    bool find_first_non_filled_chunk = true;
-    vector<bool> chunks_needed;
-    vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
-    vector<unsigned long long> var_start;
-    vector<unsigned long long> var_stop;
-    vector<unsigned long long> var_stride;
-    int num_dims = obtain_subset_dims(var_start,var_stop,var_stride);
-
-    // 1. We have to start somewhere, so we will search the first non_filled buffer offset.
-    //    We also obtain the needed chunks info. 
-    for (const auto &chunk: get_immutable_chunks()) {
-        bool needed = find_needed_chunks_simple(chunk,chunk_shape,var_start,var_stride,var_stop,num_dims);
-        if (needed) {
-            chunks_needed.push_back(true);
-        }
-        else
-            chunks_needed.push_back(false);
-        if (needed && find_first_non_filled_chunk){
-            if (chunk->get_offset()!=0) {
-                buffer_offset =  chunk->get_offset();
-                find_first_non_filled_chunk = false;
-            }
-        }
-    }
- 
-    auto chunks = this->get_chunks();
-
-    // 2. We need to know the chunk index of the last non-filled chunk to fill in the last buffer chunk position.
-    unsigned long long last_unfilled_chunk_index = 0;
-    for (unsigned long long i = (chunks.size()-1);i>0;i--) {
-        if (chunks_needed[i] && chunks[i]->get_offset()!=0) {
-            last_unfilled_chunk_index = i;
-            break;
-        }
-    }
-    BESDEBUG(MODULE, prolog <<" NEW BUFFER maximum buffer size: "<<max_buffer_size<<endl);
-    BESDEBUG(MODULE, prolog <<" NEW BUFFER buffer_offset: "<<buffer_offset<<endl);
-
-    obtain_buffer_end_pos_vec(chunks_needed,max_buffer_size, buffer_offset, last_unfilled_chunk_index, buf_end_pos_vec);
-
-    unsigned long long sc_count = 0;
-    stringstream sc_id;
-    sc_count++;
-    sc_id << name() << "-" << sc_count;
     queue<shared_ptr<SuperChunk>> super_chunks;
-    auto current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
 
-    // Set the non-contiguous chunk flag
-    current_super_chunk->set_non_contiguous_chunk_flag(true);
-    super_chunks.push(current_super_chunk);
+    // Reuse the queue built in use_buffer_chunk_internal_more() if there is one. In that case the
+    // buffer set-up was already done, so it must not be repeated.
+    if (!subset_buffer_chunks_reuse.empty())
+        super_chunks.swap(subset_buffer_chunks_reuse);
+    else {
+        obtain_subset_chunks_needed();
+        set_up_subset_buffer_chunk();
 
-    unsigned long long buf_end_pos_counter = 0;
-    for (unsigned long long i = 0; i < chunks.size(); i++) {
-        if (chunks_needed[i]){
-            bool added = current_super_chunk->add_chunk_non_contiguous(chunks[i],buf_end_pos_vec[buf_end_pos_counter]);
-            if(!added){
-                sc_id.str(std::string()); // clears stringstream.
-                sc_count++;
-                sc_id << name() << "-" << sc_count;
-                current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-
-                // We need to mark that this superchunk includes non-contiguous chunks.
-                current_super_chunk->set_non_contiguous_chunk_flag(true);
-                super_chunks.push(current_super_chunk);
-                buf_end_pos_counter++;
-                if(!current_super_chunk->add_chunk_non_contiguous(chunks[i],buf_end_pos_vec[buf_end_pos_counter])){
-                    stringstream msg ;
-                    msg << prolog << "Failed to add chunk to new superchunk. chunk: " << (chunks[i])->to_string();
-                    throw BESInternalError(msg.str(), __FILE__, __LINE__);
-
-                }
-            }
-        }
+        // Calculate the buffer sizes. The buffer size may be different for each buffer.
+        obtain_buffer_end_pos_vec();
+        build_subset_bufferchunk_queue(super_chunks);
     }
 
     reserve_value_capacity_ll(get_size(true));
 
-    while (!super_chunks.empty()) {
-        auto super_chunk = super_chunks.front();
-        super_chunks.pop();
-        super_chunk->read();
+    if (!DmrppRequestHandler::d_use_transfer_threads || super_chunks.size() == 1) {
+        while (!super_chunks.empty()) {
+            auto super_chunk = super_chunks.front();
+            super_chunks.pop();
+            super_chunk->read();
+        }
     }
-
+    else {
+        read_super_chunks_concurrent(super_chunks);
+    }
     set_read_p(true);
 }
 
@@ -1964,87 +2290,33 @@ void DmrppArray::read_buffer_chunks_dio_constrained() {
     if (get_chunk_count() < 2)
         throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
 
-    // We need to pre-calculate the buffer_end_position for each buffer chunk to find the optimial buffer size.
-    unsigned long long buffer_offset = 0;
+    if (subset_chunks_needed.empty())
+        throw BESInternalError(string("read_buffer_chunks_dio_constrained: Expected subset selected chunks for variable ") + name(), __FILE__, __LINE__);
 
-    // The maximum buffer size is limited to the current constrained domain.
-    unsigned long long max_buffer_size = bytes_per_element * this->get_maximum_constrained_buffer_nelmts();
-
-    // TODO: Sometimes the constraint size is too small and the constraint is across quite a few chunks. We may need
-    // to enlarge the max_buffer_size to 4K or even 1M. 
-
-    vector<unsigned long long> buf_end_pos_vec;
-    bool find_first_non_filled_chunk = true;
-    unsigned long long chunk_counter = 0;
-
-    // 1. We have to start somewhere, so we will search the first non_filled buffer offset.
-    for (const auto &chunk: get_immutable_chunks()) {
-        if (dio_subset_chunks_needed[chunk_counter] && find_first_non_filled_chunk){
-            if (chunk->get_offset()!=0) {
-                buffer_offset =  chunk->get_offset();
-                find_first_non_filled_chunk = false;
-            }
-        }
-        chunk_counter++;
-    }
- 
-    auto chunks = this->get_chunks();
-
-    // 2. We need to know the chunk index of the last non-filled chunk to fill in the last buffer chunk position.
-    unsigned long long last_unfilled_chunk_index = 0;
-    for (unsigned long long i = (chunks.size()-1);i>0;i--) {
-        if (dio_subset_chunks_needed[i] && chunks[i]->get_offset()!=0) {
-            last_unfilled_chunk_index = i;
-            break;
-        }
-    }
-    BESDEBUG(MODULE, prolog <<" NEW BUFFER maximum buffer size: "<<max_buffer_size<<endl);
-    BESDEBUG(MODULE, prolog <<" NEW BUFFER buffer_offset: "<<buffer_offset<<endl);
-
-    obtain_buffer_end_pos_vec(dio_subset_chunks_needed,max_buffer_size, buffer_offset, last_unfilled_chunk_index, buf_end_pos_vec);
-
-    unsigned long long sc_count = 0;
-    stringstream sc_id;
-    sc_count++;
-    sc_id << name() << "-" << sc_count;
     queue<shared_ptr<SuperChunk>> super_chunks;
-    auto current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-
-    // Set the non-contiguous chunk flag
-    current_super_chunk->set_non_contiguous_chunk_flag(true);
-    super_chunks.push(current_super_chunk);
-
-    unsigned long long buf_end_pos_counter = 0;
-    for (unsigned long long i = 0; i < chunks.size(); i++) {
-        if (dio_subset_chunks_needed[i]){
-            bool added = current_super_chunk->add_chunk_non_contiguous(chunks[i],buf_end_pos_vec[buf_end_pos_counter]);
-            if(!added){
-                sc_id.str(std::string()); // clears stringstream.
-                sc_count++;
-                sc_id << name() << "-" << sc_count;
-                current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(), this));
-
-                // We need to mark that this superchunk includes non-contiguous chunks.
-                current_super_chunk->set_non_contiguous_chunk_flag(true);
-                super_chunks.push(current_super_chunk);
-                buf_end_pos_counter++;
-                if(!current_super_chunk->add_chunk_non_contiguous(chunks[i],buf_end_pos_vec[buf_end_pos_counter])){
-                    stringstream msg ;
-                    msg << prolog << "Failed to add chunk to new superchunk. chunk: " << (chunks[i])->to_string();
-                    throw BESInternalError(msg.str(), __FILE__, __LINE__);
-
-                }
-            }
-        }
+    // Reuse the queue built in use_buffer_chunk_internal_more() if there is one. In that case the
+    // buffer set-up was already done, so it must not be repeated.
+    if (!subset_buffer_chunks_reuse.empty())
+        super_chunks.swap(subset_buffer_chunks_reuse);
+    else {
+        set_up_subset_buffer_chunk();
+        // Calculate the buffer sizes. The buffer size may be different for each buffer.
+        obtain_buffer_end_pos_vec();
+        build_subset_bufferchunk_queue(super_chunks);
     }
 
     reserve_value_capacity_ll(get_var_chunks_storage_size());
 
-    while (!super_chunks.empty()) {
-        auto super_chunk = super_chunks.front();
-        super_chunks.pop();
-        // For the direct IO, the unconstrained and constrained cases are the same. 
-        super_chunk->read_unconstrained_dio();
+    if (!DmrppRequestHandler::d_use_transfer_threads || super_chunks.size() == 1) {
+        while (!super_chunks.empty()) {
+            auto super_chunk = super_chunks.front();
+            super_chunks.pop();
+            // For the direct IO, the unconstrained and constrained cases are the same. 
+            super_chunk->read_dio();
+        }
+    }
+    else {
+        read_super_chunks_dio_concurrent(super_chunks);
     }
 
     set_read_p(true);
@@ -2206,39 +2478,14 @@ void DmrppArray::set_send_p(bool state) {
     Array::set_send_p(state);
 }
 
-/**
- * @brief Process String Array so long as it has only one element
- *
- * This method is pretty limited, but this is a common case and the DMR++
- * will need more information for the Dmrpp handler to support the general
- * case of an N-dimensional array.
- */
-void DmrppArray::read_contiguous_string() {
-    BES_STOPWATCH_START(MODULE, prolog + "Timing array name: " + name());
-
-    // This is the original chunk for this 'contiguous' variable.
-    auto the_one_chunk = get_immutable_chunks()[0];
-
-    // Read the the_one_chunk as is. This is the non-parallel I/O case
-    the_one_chunk->read_chunk();
-
-    // Now that the_one_chunk has been read, we do what is necessary...
-    if (!is_filters_empty() && !get_one_chunk_fill_value()) {
-        the_one_chunk->filter_chunk(get_filters(), get_chunk_size_in_elements(), var()->width_ll());
+string DmrppArray::ingest_fixed_length_string(const char *buf, unsigned long long buf_size, const unsigned long long fixed_str_len,
+                                              string_pad_type pad_type) const{
+    if (fixed_str_len > buf_size) { 
+        string msg = "The ingestion of a DAP string array " + name() + " has a buffer overflow.\n"; 
+        msg +=" The buffer size: " + to_string(buf_size)+'\n';
+        msg +=" The string length: " + to_string(fixed_str_len)+'\n';
+        throw BESInternalError(msg, __FILE__, __LINE__);
     }
-
-    // FIXME This part will only work if the array contains a single element. See below.
-    //  jhrg 3/3/22
-    vector<string> ss; // Prepare for the general case
-    string s(reinterpret_cast<char *>(the_one_chunk->get_rbuf()));
-    ss.push_back(s);
-    set_value(ss, ss.size());
-
-    set_read_p(true);
-}
-
-string DmrppArray::ingest_fixed_length_string(const char *buf, const unsigned long long fixed_str_len,
-                                              string_pad_type pad_type) {
     string value;
     unsigned long long str_len = 0;
     switch (pad_type) {
@@ -2270,7 +2517,7 @@ string DmrppArray::ingest_fixed_length_string(const char *buf, const unsigned lo
     return value;
 }
 
-string dims_to_string(const vector<unsigned long long> dims) {
+string dims_to_string(const vector<unsigned long long> &dims) {
     stringstream ss;
     for (auto dim : dims) {
         ss << "[" << dim << "]";
@@ -2305,177 +2552,6 @@ std::string array_to_str(DmrppArray a, const string &banner) {
     return msg.str();
 }
 
-#define HEX(x) std::setw(2) << std::setfill('0') << std::hex << (int)(x)
-
-std::string show_string_buff(char *buff, unsigned long long num_bytes, unsigned long long fixed_string_len) {
-    stringstream ss;
-    for (unsigned long long i = 0; i < num_bytes; i += fixed_string_len) {
-        char *str_ptr = buff + i;
-        if (i) {
-            ss << ", ";
-        }
-        ss << "{";
-        for (unsigned long long j = 0; j < fixed_string_len; j++) {
-            char this_char = *(str_ptr + j);
-            if (j) {
-                ss << ", ";
-            }
-            if (this_char > 32 && this_char < 126) {
-                ss << this_char;
-            } else {
-                ss << "0x" << std::hex << HEX(this_char) << std::dec;
-            }
-        }
-        ss << "}";
-    }
-    return ss.str();
-}
-
-/**
- * Takes the passed array and construsts a DmrppArray of bytes
- * the should be able to read all of the data for the array into the
- * memory biffer correctly. This kind of "recast" is of little use
- * for nominal atomic types, but is very useful for things like
- * arrays of fixed length strings.
- * @param array
- * @return A DmrppArray of Byte that can be used to read the data
- * represented by the passed array.
- */
-DmrppArray *get_as_byte_array(DmrppArray &array) {
-
-    Type var_type;
-    var_type = array.prototype()->type();
-
-    auto *byte_array_proxy = dynamic_cast<DmrppArray *>(array.ptr_duplicate());
-    if (!byte_array_proxy) {
-        throw BESInternalFatalError(prolog + "Server encountered internal state ambiguity. "
-                                             "Expected valid DmrppArray pointer. Exiting.",
-                                    __FILE__, __LINE__);
-    }
-
-    unsigned long long item_size = 0;
-    if ((var_type == dods_str_c || var_type == dods_url_c)) {
-        if (array.is_flsa()) {
-            BESDEBUG(MODULE, prolog << "Processing Fixed Length String Array data." << endl);
-            item_size = byte_array_proxy->get_fixed_string_length();
-            BESDEBUG(MODULE, prolog << "get_fixed_string_length(): " << item_size << endl);
-        } else {
-            // VLSA would have a size of one byte??
-            item_size = 1;
-        }
-    } else {
-        item_size = byte_array_proxy->prototype()->width();
-    }
-
-    unsigned long long total_bytes = byte_array_proxy->length() * item_size;
-    BESDEBUG(MODULE, prolog << "total_bytes: " << total_bytes << endl);
-
-    BESDEBUG(MODULE, prolog << array_to_str(*byte_array_proxy, "Source DmrppArray"));
-
-    // Replace prototype
-    auto *tmp_proto = new libdap::Byte(byte_array_proxy->prototype()->name());
-    byte_array_proxy->set_prototype(tmp_proto);
-
-    // bytes_per_element should be updated since the proto is updated.
-    byte_array_proxy->set_bytes_per_element(byte_array_proxy->prototype()->width());
-    tmp_proto->set_parent(byte_array_proxy);
-
-    // Fiddle Chunk dimension sizes
-    auto cdim_sizes = byte_array_proxy->get_chunk_dimension_sizes();
-    if (!cdim_sizes.empty()) {
-        BESDEBUG(MODULE, prolog << "original chunk_dimension_sizes.back(): " << dims_to_string(cdim_sizes) << endl);
-
-        auto new_last_cdim_size = cdim_sizes.back() * item_size;
-        cdim_sizes.pop_back();
-        cdim_sizes.emplace_back(new_last_cdim_size);
-        BESDEBUG(MODULE, prolog << "New chunk_dimension_sizes" << dims_to_string(cdim_sizes) << endl);
-
-        byte_array_proxy->set_chunk_dimension_sizes(cdim_sizes);
-        BESDEBUG(MODULE, prolog << "Updated chunk_dimension_sizes"
-                                << dims_to_string(byte_array_proxy->get_chunk_dimension_sizes()) << endl);
-    }
-
-    // Fiddle Each chunk's chunk_position_in_array to reflect the change in array element count
-    unsigned long long chunk_index = 0;
-    for (const auto &chunk : byte_array_proxy->get_immutable_chunks()) {
-        auto cpia = chunk->get_position_in_array();
-        if (!cpia.empty()) {
-            auto new_position = cpia.back() * item_size;
-            cpia.pop_back();
-            cpia.emplace_back(new_position);
-            BESDEBUG(MODULE, prolog << "Chunk[" << chunk_index << "] new chunk_position_in_array"
-                                    << dims_to_string(cpia) << endl);
-            chunk->set_position_in_array(cpia);
-            BESDEBUG(MODULE, prolog << "Chunk[" << chunk_index << "] UPDATED chunk_position_in_array"
-                                    << dims_to_string(chunk->get_position_in_array()) << endl);
-        }
-        chunk_index++;
-    }
-
-    auto t_last_dim = byte_array_proxy->dim_end() - 1;
-
-    BESDEBUG(MODULE, prolog << "Orig last_dim->size: " << t_last_dim->size << endl);
-
-    t_last_dim->size = t_last_dim->size * item_size;
-    BESDEBUG(MODULE, prolog << "New last_dim->size: " << t_last_dim->size << endl);
-
-    t_last_dim->c_size = t_last_dim->size;
-    BESDEBUG(MODULE, prolog << "New last_dim->c_size: " << t_last_dim->c_size << endl);
-
-    t_last_dim->start = 0;
-    BESDEBUG(MODULE, prolog << "New last_dim->start: " << t_last_dim->start << endl);
-
-    t_last_dim->stop = t_last_dim->size - 1;
-    BESDEBUG(MODULE, prolog << "New last_dim->stop: " << t_last_dim->stop << endl);
-
-    t_last_dim->stride = 1;
-    BESDEBUG(MODULE, prolog << "New last_dim->stride: " << t_last_dim->stride << endl);
-
-    byte_array_proxy->set_length(total_bytes);
-    t_last_dim = byte_array_proxy->dim_end() - 1;
-    BESDEBUG(MODULE, prolog << "Updated last_dim->size: " << t_last_dim->size << endl);
-
-    BESDEBUG(MODULE, prolog << array_to_str(*byte_array_proxy, "New DmrppArray of Byte"));
-
-    return byte_array_proxy;
-}
-
-/**
- * Reads the string data for the fixed length string array flsa from the
- * data buffer of the data array into which it was read.
- * @param flsa
- * @param data
- */
-void ingest_flsa_data(DmrppArray &flsa, DmrppArray &data) {
-    if (flsa.is_flsa()) {
-        BESDEBUG(MODULE, prolog << "Ingesting Fixed Length String Array Data." << endl);
-        auto fstr_len = flsa.get_fixed_string_length();
-        BESDEBUG(MODULE, prolog << "flsa.get_fixed_string_length(): " << fstr_len << endl);
-
-        auto pad_type = flsa.get_fixed_length_string_pad();
-        BESDEBUG(MODULE, prolog << "flsa.get_fixed_length_string_pad_str(): " << flsa.get_fixed_length_string_pad_str()
-                                << endl);
-
-        auto buff = data.get_buf();
-        BESDEBUG(MODULE, prolog << "data.get_buf(): " << (void *)buff << endl);
-        if (buff == nullptr) {
-            throw BESInternalError("Failed to acquire byte buffer from which to read string array data.", __FILE__,
-                                   __LINE__);
-        }
-        unsigned long long num_bytes = data.length();
-        BESDEBUG(MODULE, prolog << "Buffer contains: " << show_string_buff(buff, num_bytes, fstr_len) << endl);
-
-        auto begin = buff;
-        char *end = buff + num_bytes;
-        while (begin < end) {
-            string value = DmrppArray::ingest_fixed_length_string(begin, fstr_len, pad_type);
-            flsa.get_str().push_back(value);
-            BESDEBUG(MODULE, prolog << "Added String: '" << value << "'" << endl);
-            begin += fstr_len;
-        }
-    }
-}
-
 /**
  * @brief Read data for the array
  *
@@ -2489,7 +2565,15 @@ void ingest_flsa_data(DmrppArray &flsa, DmrppArray &data) {
  */
 
 bool DmrppArray::read() {
-    Type var_type = this->var()->type();
+
+    // The SuperChunk queues built in use_buffer_chunk_internal_more() are kept as members so the read
+    // routine can reuse them. Release whatever is left (e.g. the queue for the path not taken)
+    // when read() exits, including when an exception is thrown.
+    struct ReuseQueueGuard {
+        DmrppArray *array;
+        ~ReuseQueueGuard() { array->clear_reuse_queues(); }
+    } reuse_queue_guard{this};
+
     // If the chunks are not loaded, load them now. NB: load_chunks()
     // reads data for HDF5 COMPACT storage, so read_p() will be true
     // (but it does not read any other data). Thus, call load_chunks()
@@ -2498,9 +2582,11 @@ bool DmrppArray::read() {
     if (!get_chunks_loaded())
         load_chunks(this);
 
-    // It's important to note that w.r.t. the compact data layout the DMZ parser reads the values into the
-    // DmrppArray at the time it is parsed and the read flag is then set. Thus, the compact layout solution
-    // does not explicitly appear in this method as it is handled by the parser.
+    // It's important to note that for some data patterns the DMZ parser reads the values into the
+    // DmrppArray at the time it is parsed and the read flag is then set. Thus, these data patterns
+    // do not explicitly appear in this method as it is handled by the parser.
+    // Currently these data patterns include the compact data layout, the variable-length string, the variable-length float/int,
+    // the structure that contains strings and the missing data that the original HDF file doesn't provide(e.g. HDF-EOS latitude and longitude).
     if (read_p())
         return true;
 
@@ -2529,119 +2615,90 @@ bool DmrppArray::read() {
             bytes_per_element = this->var()->width_ll();
     }
 
-    DmrppArray *array_to_read = this;
-    if ((var_type == dods_str_c || var_type == dods_url_c)) {
-        if (is_flsa()) {
-            // For fixed length string we use a proxy array of Byte to retrieve the data.
-            array_to_read = get_as_byte_array(*this);
-        }
+    Type var_type = this->var()->type();
+    if ((var_type == dods_str_c || var_type == dods_url_c) && is_flsa()) 
+        return read_string_array();
+
+    // Sonar cloud marks the following log vulnerable to injection attacks. So comment out for the time being.
+#if 0
+    if (BESDebug::IsSet(MODULE)) {
+        string msg = array_to_str(*this, "Reading Data From DmrppArray");
+        BESDEBUG(MODULE, prolog << msg << endl);
     }
-    try {
-        if (BESDebug::IsSet(MODULE)) {
-            string msg = array_to_str(*array_to_read, "Reading Data From DmrppArray");
-            BESDEBUG(MODULE, prolog << msg << endl);
+#endif
+    // Single chunk and 'contiguous' are the same for this code.
+    if (get_chunk_count() == 1) {
+        BESDEBUG(MODULE, prolog << "Reading data from a single contiguous chunk." << endl);
+        if (get_dio_flag())
+            read_one_chunk_dio();
+        else {
+            //Check if the chunk size is greater than the array size.
+            if (get_chunk_size_in_elements()>get_size(false))
+                read_one_bigger_chunk();
+            else 
+                read_contiguous(); // Throws on various errors
         }
-        // Single chunk and 'contiguous' are the same for this code.
-        if (array_to_read->get_chunk_count() == 1) {
-            BESDEBUG(MODULE, prolog << "Reading data from a single contiguous chunk." << endl);
-            // KENT: here we need to add the handling of direct chunk IO for one chunk.
-            if (this->get_dio_flag())
-                array_to_read->read_one_chunk_dio();
-            else {
-                //Check if the chunk size is greater than the array size.
-                if (array_to_read->get_chunk_size_in_elements()>array_to_read->get_size(false))
-                    array_to_read->read_one_bigger_chunk();
-                else 
-                    array_to_read->read_contiguous(); // Throws on various errors
+    } else {                                  // Handle the more complex case where the data is chunked.
+        if (get_using_linked_block()) {
+            BESDEBUG(MODULE, prolog << "Reading data linked blocks" << endl);
+            if (!is_projected()) {
+                read_linked_blocks();
+            } else {
+                read_linked_blocks_constrained();
             }
-        } else {                                  // Handle the more complex case where the data is chunked.
-            if (get_using_linked_block()) {
-                BESDEBUG(MODULE, prolog << "Reading data linked blocks" << endl);
-                if (!array_to_read->is_projected()) {
-                    array_to_read->read_linked_blocks();
-                } else {
-                    array_to_read->read_linked_blocks_constrained();
+        } else if (is_multi_linked_blocks_chunk()) {
+            if (!is_projected()) {
+                read_chunks_with_linked_blocks();
+            } else {
+                read_chunks_with_linked_blocks_constrained();
+            }
+        } else {
+            bool buffer_chunk_case = use_buffer_chunk();
+
+            if (!is_projected()) {
+
+                BESDEBUG(MODULE, prolog << "Reading data from chunks, unconstrained." << endl);
+
+                // Here we need to consider the direct chunk IO.
+                if (this->get_dio_flag()) {
+                    BESDEBUG(MODULE, prolog << "Using direct IO" << endl);
+                    if (buffer_chunk_case && DmrppRequestHandler::use_buffer_chunk) 
+                        read_buffer_chunks_dio_unconstrained();
+                    else 
+                        read_chunks_dio_unconstrained();
                 }
-            } else if (is_multi_linked_blocks_chunk()) {
-                if (!array_to_read->is_projected()) {
-                    array_to_read->read_chunks_with_linked_blocks();
-                } else {
-                    array_to_read->read_chunks_with_linked_blocks_constrained();
+                // Also buffer chunks for the non-contiguous chunk case.
+                else if(buffer_chunk_case && DmrppRequestHandler::use_buffer_chunk) { 
+                    BESDEBUG(MODULE, prolog << "Using buffer chunk" << endl);
+                    read_buffer_chunks_unconstrained();
+                }
+                else {
+                    BESDEBUG(MODULE, prolog << "Using general approach" << endl);
+                    read_chunks_unconstrained();
                 }
             } else {
-                bool buffer_chunk_case = array_to_read->use_buffer_chunk();
-
-                if (!array_to_read->is_projected()) {
-
-                    BESDEBUG(MODULE, prolog << "Reading data from chunks, unconstrained." << endl);
-
-                    // Here we need to consider the direct chunk IO.
-                    if (this->get_dio_flag()) {
-                        BESDEBUG(MODULE, prolog << "Using direct IO" << endl);
-                        if (buffer_chunk_case && DmrppRequestHandler::use_buffer_chunk) 
-                            array_to_read->read_buffer_chunks_dio_unconstrained();
-                        else 
-                            array_to_read->read_chunks_dio_unconstrained();
-                    }
-                    // Also buffer chunks for the non-contiguous chunk case.
-                    else if(buffer_chunk_case && DmrppRequestHandler::use_buffer_chunk) { 
-                        BESDEBUG(MODULE, prolog << "Using buffer chunk" << endl);
-                        array_to_read->read_buffer_chunks_unconstrained();
-                    }
-                    else {
-                        BESDEBUG(MODULE, prolog << "Using general approach" << endl);
-                        array_to_read->read_chunks_unconstrained();
-                    }
-                } else {
-                    BESDEBUG(MODULE, prolog << "Reading data from chunks, constrained." << endl);
-                    if (this->get_dio_flag()) {
-                        BESDEBUG(MODULE, prolog << "Using direct IO, constrained" << endl);
-                        if (buffer_chunk_case && DmrppRequestHandler::use_buffer_chunk)
-                            array_to_read->read_buffer_chunks_dio_constrained();
-                        else
-                            array_to_read->read_chunks_dio_constrained();
-                    }
-                    // Also buffer chunks for the non-contiguous chunk case.
-                    else if (buffer_chunk_case && DmrppRequestHandler::use_buffer_chunk)  {
-                        BESDEBUG(MODULE, prolog << "Using buffer chunk" << endl);
-                        array_to_read->read_buffer_chunks();
-                    }
-                    else { 
-                        BESDEBUG(MODULE, prolog << "Using general approach" << endl);
-                        array_to_read->read_chunks();
-                    }
+                BESDEBUG(MODULE, prolog << "Reading data from chunks, constrained." << endl);
+                if (this->get_dio_flag()) {
+                    BESDEBUG(MODULE, prolog << "Using direct IO, constrained" << endl);
+                    if (buffer_chunk_case && DmrppRequestHandler::use_buffer_chunk)
+                        read_buffer_chunks_dio_constrained();
+                    else
+                        read_chunks_dio_constrained();
+                }
+                // Also buffer chunks for the non-contiguous chunk case.
+                else if (buffer_chunk_case && DmrppRequestHandler::use_buffer_chunk)  {
+                    BESDEBUG(MODULE, prolog << "Using buffer chunk" << endl);
+                    read_buffer_chunks();
+                }
+                else { 
+                    BESDEBUG(MODULE, prolog << "Using general approach" << endl);
+                    read_chunks();
                 }
             }
         }
-
-        if ((var_type == dods_str_c || var_type == dods_url_c)) {
-            BESDEBUG(MODULE, prolog << "Processing Array of Strings." << endl);
-            if (array_to_read == this) {
-                throw BESInternalFatalError(prolog + "Server encountered internal state conflict. "
-                                                     "Expected byte transport array. Exiting.",
-                                            __FILE__, __LINE__);
-            }
-
-            if (is_flsa()) {
-                ingest_flsa_data(*this, *array_to_read);
-            } else {
-                BESDEBUG(MODULE, prolog << "Processing Variable Length String Array data. SKIPPING..." << endl);
-                throw BESInternalError("Arrays of variable length strings are not yet supported.", __FILE__, __LINE__);
-            }
-        }
-        if (array_to_read && array_to_read != this) {
-            delete array_to_read;
-            array_to_read = nullptr;
-        }
-
-    } catch (...) {
-        if (array_to_read && array_to_read != this) {
-            delete array_to_read;
-            array_to_read = nullptr;
-        }
-        throw;
     }
 
+    // Need to convert BE to LE
     if (this->twiddle_bytes()) {
 
         int64_t num = this->length_ll();
@@ -2659,7 +2716,6 @@ bool DmrppArray::read() {
         case dods_int32_c:
         case dods_uint32_c: {
             auto *local = reinterpret_cast<dods_uint32 *>(this->get_buf());
-            ;
             while (num--) {
                 *local = bswap_32(*local);
                 local++;
@@ -2669,7 +2725,6 @@ bool DmrppArray::read() {
         case dods_int64_c:
         case dods_uint64_c: {
             auto *local = reinterpret_cast<dods_uint64 *>(this->get_buf());
-            ;
             while (num--) {
                 *local = bswap_64(*local);
                 local++;
@@ -2689,13 +2744,15 @@ bool DmrppArray::read() {
         }
     }
 
+    if (get_chunk_count() ==1 || get_using_linked_block() || is_multi_linked_blocks_chunk())
+        release_chunk_read_buffer();
     return true;
 }
 
 unsigned long long DmrppArray::set_fixed_string_length(const string &length_str) {
     try {
         d_fixed_str_length = stoull(length_str);
-    } catch (std::invalid_argument e) {
+    } catch (std::invalid_argument &e) {
         stringstream err_msg;
         err_msg << "The value of the length string could not be parsed. Message: " << e.what();
         throw BESInternalError(err_msg.str(), __FILE__, __LINE__);
@@ -2782,7 +2839,7 @@ void DmrppArray::set_ons_string(const vector<ons> &ons_pairs) {
  * @param ons_str
  * @param vlen_str_addrs
  */
-void DmrppArray::get_ons_objs(vector<ons> &ons_pairs) {
+void DmrppArray::get_ons_objs(vector<ons> &ons_pairs) const{
     const string comma(",");
     size_t last = 0;
     size_t next = 0;
@@ -3031,7 +3088,6 @@ void DmrppArray::print_dap4(XMLWriter &xml, bool constrained /*false*/) {
             throw InternalErr(__FILE__, __LINE__, "Could not write attribute for name");
     }
 
-    // Hack job... Copied from D4Enum::print_xml_writer. jhrg 11/12/13
     if (var()->type() == dods_enum_c) {
         D4Enum *e = static_cast<D4Enum *>(var());
         string path = e->enumeration()->name();
@@ -3131,85 +3187,6 @@ unsigned int DmrppArray::buf2val(void **val) {
     }
 }
 
-// Check if direct chunk IO can be used.
-bool DmrppArray::use_direct_io_opt() {
-
-    bool ret_value = false;
-    bool is_integer_le_float = false;
-
-    if (DmrppRequestHandler::is_netcdf4_enhanced_response && this->is_filters_empty() == false) {
-        Type t = this->var()->type();
-        if (libdap::is_simple_type(t) && t != dods_str_c && t != dods_url_c && t != dods_enum_c && t != dods_opaque_c) {
-            is_integer_le_float = true;
-            if (is_integer_type(t) && this->get_byte_order() == "BE")
-                is_integer_le_float = false;
-        }
-    }
-
-    bool no_constraint = false;
-
-    // Check if it requires a subset of this variable.
-    if (is_integer_le_float) {
-        no_constraint = true;
-        if (this->is_projected())
-            no_constraint = false;
-    }
-
-    bool has_deflate_filter = false;
-
-    // Check if having the deflate filters.
-    if (no_constraint) {
-        string filters_string = this->get_filters();
-        if (filters_string.find("deflate") != string::npos)
-            has_deflate_filter = true;
-    }
-
-    bool is_data_all_fvalues = false;
-    // This is the check for a rare case: the variable data just contains the filled values.
-    // If this var's storage size is 0. Then it should be filled with the filled values.
-    if (has_deflate_filter && this->get_uses_fill_value() && this->get_var_chunks_storage_size() == 0)
-        is_data_all_fvalues = true;
-
-    bool has_dio_filters = false;
-
-    // If the deflate level is not provided, we cannot do the direct IO.
-    if (has_deflate_filter && !is_data_all_fvalues) {
-        if (this->get_deflate_levels().empty() == false)
-            has_dio_filters = true;
-    }
-
-    // Check if the chunk size is greater than the dimension size for any dimension.
-    // If this is the case, we will not use the direct chunk IO since netCDF-4 doesn't allow this.
-    // TODO later, if the dimension is unlimited, this restriction can be lifted. Current dmrpp doesn't store the
-    // unlimited dimension information.
-
-    if (has_dio_filters && this->get_processing_fv_chunks() == false) {
-
-        vector<unsigned long long> chunk_dim_sizes = this->get_chunk_dimension_sizes();
-        vector<unsigned long long> dim_sizes;
-        Dim_iter p = dim_begin();
-        while (p != dim_end()) {
-            dim_sizes.push_back((unsigned long long)dimension_size_ll(p));
-            p++;
-        }
-
-        bool chunk_less_dim = true;
-        if (chunk_dim_sizes.size() == dim_sizes.size()) {
-            for (unsigned int i = 0; i < dim_sizes.size(); i++) {
-                if (chunk_dim_sizes[i] > dim_sizes[i]) {
-                    chunk_less_dim = false;
-                    break;
-                }
-            }
-        } else
-            chunk_less_dim = false;
-
-        ret_value = chunk_less_dim;
-    }
-
-    return ret_value;
-}
-
 // Read the data from the supported array of structure
 void DmrppArray::read_array_of_structure(vector<char> &values) {
 
@@ -3287,17 +3264,107 @@ void DmrppArray::read_buffer_chunks_unconstrained() {
     if (get_chunk_count() < 2)
         throw BESInternalError(string("Expected chunks for variable ") + name(), __FILE__, __LINE__);
 
-    // We need to pre-calculate the buffer_end_position for each buffer chunk to find the optimial buffer size.
-    unsigned long long buffer_offset = 0;
+    queue<shared_ptr<SuperChunk>> super_chunks;
+    // Reuse the queue built in use_buffer_chunk_internal_more() if there is one. In that case the
+    // buffer set-up was already done, so it must not be repeated.
+    if (!buffer_chunks_reuse.empty())
+        super_chunks.swap(buffer_chunks_reuse);
+    else {
+        set_up_buffer_chunk();
+        // Calculate the buffer end position for the whole array.
+        obtain_buffer_end_pos_vec();
+        build_bufferchunk_queue(super_chunks);
+    }
 
+    reserve_value_capacity_ll(get_size());
+
+    if (!DmrppRequestHandler::d_use_transfer_threads || super_chunks.size() == 1) {
+        while (!super_chunks.empty()) {
+            auto super_chunk = super_chunks.front();
+            super_chunks.pop();
+            super_chunk->read_unconstrained();
+        }
+    }
+    else {
+        read_super_chunks_unconstrained_concurrent(super_chunks);
+    }
+
+    set_read_p(true);
+}
+
+void DmrppArray::obtain_subset_chunks_needed() {
+
+    if (subset_chunks_needed.empty()) {
+        vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
+        vector<unsigned long long> var_start;
+        vector<unsigned long long> var_stop;
+        vector<unsigned long long> var_stride;
+        int num_dims = obtain_subset_dims(var_start,var_stop,var_stride);
+    
+        for (const auto &chunk: get_immutable_chunks()) {
+            bool needed = find_needed_chunks_simple(chunk,chunk_shape,var_start,var_stride,var_stop,num_dims); 
+            if (needed) {          
+                subset_chunks_needed.push_back(true);
+            }
+            else
+                subset_chunks_needed.push_back(false);
+        }
+    }
+    if (subset_chunks_needed.empty())
+        throw BESInternalError(string("No subset can be found for variable ") + name(), __FILE__, __LINE__);
+
+}
+
+void DmrppArray::set_up_subset_buffer_chunk() {
+
+    if (subset_buffer_chunk_set_up)
+        return;
+    bool find_first_non_filled_chunk = true;
+
+    if (subset_chunks_needed.empty())  
+        throw BESInternalError(string("set_up_subset_buffer_chunk: Expected subset selected chunks for variable ") + name(), __FILE__, __LINE__);
+
+    // Set up max_buffer_size
+    if (max_buffer_size == 0) 
+        max_buffer_size = bytes_per_element * this->get_maximum_constrained_buffer_nelmts();
+
+    auto chunks = this->get_chunks();
+
+    // the buffer_offset(the first buffer offset)
+    for (unsigned long long i = 0; i < chunks.size(); i++) {
+        if (subset_chunks_needed[i] && find_first_non_filled_chunk){
+            if (chunks[i]->get_offset()!=0) {
+                buffer_offset =  chunks[i]->get_offset();
+                find_first_non_filled_chunk = false;
+            }
+        }
+    }
+    
+    // The chunk index of the last non-filled chunk to fill in the last real data buffer chunk position.
+    if (!is_last_unfilled_chunk_index_checked) {
+        for (unsigned long long i = (chunks.size()-1);i>0;i--) {
+            if (subset_chunks_needed[i] && chunks[i]->get_offset()!=0) {
+                last_unfilled_chunk_index = i;
+                is_last_unfilled_chunk_index_checked = true;
+                break;
+            }
+        }
+    }
+
+    subset_buffer_chunk_set_up = true;
+}
+
+void DmrppArray::set_up_buffer_chunk() {
+
+    if (buffer_chunk_set_up)
+        return;
+ 
     // The maximum buffer size is set to the current variable size. 
     // This seems an issue for a highly compressed variable. However, it is not since we are
     // going to calculate the optimal buffer size. It will be confined within the file size.
-    unsigned long long max_buffer_size = bytes_per_element * this->get_size(false);
+    max_buffer_size = bytes_per_element * this->get_size(false);
 
-    vector<unsigned long long> buf_end_pos_vec;
-
-    // 1. Since the chunks may be filled, we need to find the first non-filled chunk and make the chunk offset
+    // Since the chunks may be filled, we need to find the first non-filled chunk and make the chunk offset
     // as the first buffer offset. The current implementation seems to indicate that the first chunk is always a 
     // chunk that stores the real data. 
     for (const auto &chunk: get_immutable_chunks()) {
@@ -3307,75 +3374,48 @@ void DmrppArray::read_buffer_chunks_unconstrained() {
         }
     }
 
-    auto chunks = this->get_chunks();
-    // 2. We need to know the chunk index of the last non-filled chunk to fill in the last real data buffer chunk position.
-    unsigned long long last_unfilled_chunk_index = 0;
-    for (unsigned long long i = (chunks.size()-1);i>0;i--) {
-        if (chunks[i]->get_offset()!=0) {
-            last_unfilled_chunk_index = i;
-            break;
-        }
-    }
+    const auto &chunks = this->get_immutable_chunks();
 
-    BESDEBUG(MODULE, prolog <<" NEW BUFFER maximum buffer size: "<<max_buffer_size<<endl);
-    BESDEBUG(MODULE, prolog <<" NEW BUFFER buffer_offset: "<<buffer_offset<<endl);
+    if (is_last_unfilled_chunk_index_checked == false) {
 
-    // Just pass the vector. 
-    vector<bool> subset_chunks_needed;
-
-    obtain_buffer_end_pos_vec(subset_chunks_needed,max_buffer_size, buffer_offset, last_unfilled_chunk_index, buf_end_pos_vec);
-
-    unsigned long long sc_count = 0;
-    stringstream sc_id;
-    sc_count++;
-    sc_id << name() << "-" << sc_count;
-    queue<shared_ptr<SuperChunk>> super_chunks;
-    auto current_super_chunk = std::make_shared<SuperChunk>(sc_id.str(), this);
-
-    // Set the non-contiguous chunk flag
-    current_super_chunk->set_non_contiguous_chunk_flag(true);
-    super_chunks.push(current_super_chunk);
-
-    unsigned long long buf_end_pos_counter = 0;
-    for (const auto & chunk:chunks) {
-        bool added = current_super_chunk->add_chunk_non_contiguous(chunk,buf_end_pos_vec[buf_end_pos_counter]);
-        if(!added){
-            sc_id.str(std::string()); // clears stringstream.
-            sc_count++;
-            sc_id << name() << "-" << sc_count;
-            current_super_chunk = shared_ptr<SuperChunk>(new SuperChunk(sc_id.str(),this));
-
-            // We need to mark that this superchunk includes non-contiguous chunks.
-            current_super_chunk->set_non_contiguous_chunk_flag(true);
-            super_chunks.push(current_super_chunk);
-
-            buf_end_pos_counter++;
-            //if(!current_super_chunk->add_chunk_non_contiguous(chunks[i],buf_end_pos_vec[buf_end_pos_counter])){
-            if(!current_super_chunk->add_chunk_non_contiguous(chunk, buf_end_pos_vec[buf_end_pos_counter])){
-                stringstream msg ;
-                //msg << prolog << "Failed to add chunk to new superchunk. chunk: " << (chunks[i])->to_string();
-                msg << prolog << "Failed to add chunk to new superchunk. chunk: " << chunk->to_string();
-                throw BESInternalError(msg.str(), __FILE__, __LINE__);
-
+        // We need to know the chunk index of the last non-filled chunk to fill in the last real data buffer chunk position.
+        for (unsigned long long i = (chunks.size()-1);i>0;i--) {
+            if (chunks[i]->get_offset()!=0) {
+                last_unfilled_chunk_index = i;
+                is_last_unfilled_chunk_index_checked = true;
+                break;
             }
         }
     }
 
-    reserve_value_capacity_ll(get_size());
-
-    while (!super_chunks.empty()) {
-        auto super_chunk = super_chunks.front();
-        super_chunks.pop();
-        super_chunk->read_unconstrained();
-    }
-
-    set_read_p(true);
+    buffer_chunk_set_up = true;
 }
-
 bool DmrppArray::use_buffer_chunk() {
 
+
+    // We mostly will use the parallel data transfer, now we find the short cut case.
+    // If the number of chunks is smaller than the number of parallel threads, just use the super chunk;
+    // since one data transfer will be carried for both the buffer chunk and the super chunk cases and
+    // we know the total buffer size will always be greater than the super chunk size; so just use the super chunk.
+    // We set the number of transfers we expect to really run in parallel under operational load as the expected_transfer_threads.
+    // This number is the minimum of DmrppRequestHandler::d_decision_transfer_threads and d_max_transfer_threads.
+    // The transfers themselves still use d_max_transfer_threads.
+    unsigned int expected_transfer_threads = min(DmrppRequestHandler::d_decision_transfer_threads, DmrppRequestHandler::d_max_transfer_threads);
+    
+    if (DmrppRequestHandler::d_use_transfer_threads && get_chunk_count() <= expected_transfer_threads) {
+#if 0
+cerr<<"Variable "<< this->FQN() <<" use super chunk - number of chunks less than number of chunks: "<< get_chunk_count() <<endl;
+#endif
+        return false;
+}
+
     bool ret_value = false;
-    auto chunks = this->get_chunks();
+    const auto &chunks = this->get_immutable_chunks();
+
+#if 0
+    // Array size 
+    // const unsigned long long ARRAY_SIZE_MARK = 268435456;
+#endif
 
     // Since we find quite a few cases that the chunks are not adjacent in the middle, this causes the expensive 
     // cloud access several times even with super chunks. So we will try to use the buffer chunk for those cases too. KY 2025-11-20
@@ -3393,13 +3433,195 @@ bool DmrppArray::use_buffer_chunk() {
         }
     }
 
+    // When the total buffer size is much bigger than the total super chunk size, 
+    // the super chunk, especially when combined with the parallel data transfer; may achieve better performance.
+    // So here we still need to check if we should use super chunk.
+    // Another case is when the total buffer chunk size is the same as the total super chunk size, we should use super chunk.
+    if (ret_value) 
+        ret_value = use_buffer_chunk_internal();
     return ret_value;
 }
 
-void DmrppArray::obtain_buffer_end_pos_vec(const vector<bool>& subset_chunks_needed, unsigned long long max_buffer_size, unsigned long long buffer_offset,
-                                           unsigned long long last_unfilled_chunk_index, vector<unsigned long long> & buf_end_pos_vec) const {
+bool DmrppArray::use_buffer_chunk_internal() {
+
+    bool ret_value = true;
+
+    // Here we need to consider the array subset.
+    bool is_subset = is_projected();
+  
+    ret_value = use_buffer_chunk_internal_more(is_subset);
+    
+    return ret_value;
+
+}
+
+// 
+bool DmrppArray::use_buffer_chunk_internal_more(bool is_subset) {
+
+    // Set by DMRPP.DecisionSmallSize (default 2MB).
+    const unsigned long long lower_threshold_trans_size = DmrppRequestHandler::d_decision_small_size;
+
+    unsigned long long selected_data_size = get_size(is_subset)*bytes_per_element;
+
+    // If the array (or subset) size is too small, we can safely choose the buffer chunk.
+    // The default value is 2MB; it is based on our performance evaluation results.
+    if (selected_data_size < lower_threshold_trans_size) 
+        return true;
+    
+    // Build the buffer chunk queue once. It is kept as a class member and the buffer chunk read
+    // routine chosen in read() takes it over, so it is not rebuilt there. It is only inspected
+    // (sizes) here, never read.
+    // The super chunk queue is NOT built here: we only need the number of super chunks, which
+    // count_super_chunks() obtains in one cheap pass. If the super chunk is chosen, the super chunk
+    // read routine builds its queue itself (super_chunks_reuse/subset_super_chunks_reuse stay empty).
+    // The buffer chunk is chosen in most timing comparisons, so building only its queue wastes the least.
+    if (is_subset) {
+        obtain_subset_chunks_needed();   // no-op if already set
+        build_subset_bufferchunk_reuse_queue();
+    }
+    else
+        build_bufferchunk_reuse_queue();
+
+    unsigned long long num_buffer_chunks = 0;
+    unsigned long long buffer_chunks_total_size = 0;
+    unsigned long long super_chunks_total_size = get_var_chunks_storage_size();
+
+    // std::queue cannot be iterated, so walk a copy (it only copies the shared_ptrs).
+    // The member queues stay intact so the read routine can reuse them.
+    const auto &buf_queue = is_subset ? subset_buffer_chunks_reuse : buffer_chunks_reuse;
+
+    // Obtain the number buffer chunks that hold real data (fill-value chunks are skipped;
+    // each one is its own SuperChunk and nothing is transferred for it), and the total number of
+    // bytes the buffer chunks transfer.
+ 
+    auto buf_copy = buf_queue;
+    if (get_processing_fv_chunks()) {
+        while (!buf_copy.empty()) {
+            if (!buf_copy.front()->get_uses_fill_value()) {
+                num_buffer_chunks++;
+                buffer_chunks_total_size += buf_copy.front()->get_size();
+            }
+            buf_copy.pop();
+        }
+    }
+    else {
+        num_buffer_chunks = buf_copy.size();
+        while (!buf_copy.empty()) {
+            buffer_chunks_total_size += buf_copy.front()->get_size();
+            buf_copy.pop();
+        }
+    }
+
+    // We use the buffer chunk  if the super chunk size is equal to the buffer chunk size since we have already built the buffer chunk queue.
+    if (buffer_chunks_total_size == super_chunks_total_size) 
+        return true;
+
+    // If the buffer size is lower than the lower threshold, just use the buffer chunk.
+    if (buffer_chunks_total_size < lower_threshold_trans_size) 
+        return true;
+    
+    // Obtain the number of SuperChunks that hold real data (fill-value chunks are skipped;
+    // each one is its own SuperChunk and nothing is transferred for it), and the total number of
+    // bytes the buffer chunks transfer.
+    unsigned long long num_super_chunks = count_super_chunks(is_subset);
+ 
+    // Now we need to estimate the data transfer time of using the super chunk and the buffer chunk.
+
+    // Bytes transferred per ms(millisecond). Set by DMRPP.DecisionBytesPerMs (default 8192, at least 1). 
+    // The parameter can be tuned in the configuration settings.
+    const unsigned long long size_unit = DmrppRequestHandler::d_decision_bytes_per_ms;
+
+    // transfer_overhead_time in ms(millisecond) per request round. Set by DMRPP.DecisionRequestOverheadMs (default 256).
+    const unsigned long long transfer_overhead_time = DmrppRequestHandler::d_decision_request_overhead_ms;
+
+    unsigned long long  buffer_chunk_est_trans_time = 0;
+    unsigned long long  super_chunk_est_trans_time = 0;
+
+    // We need to consider the parallel data transfer. 
+    // By using the parallel data transfer, using super chunk may be faster for some cases.
+    if (DmrppRequestHandler::d_use_transfer_threads) {
+
+        const unsigned int max_num_par_tasks = min(DmrppRequestHandler::d_decision_transfer_threads, DmrppRequestHandler::d_max_transfer_threads);
+        
+        if (max_num_par_tasks == 0 || size_unit == 0) 
+            throw BESInternalError(string("maximum number of parallel tasks and the bytes transferred per ms cannot be 0 for variable ") + name(), __FILE__, __LINE__);
+        if (num_buffer_chunks <= max_num_par_tasks)
+            buffer_chunk_est_trans_time = transfer_overhead_time + buffer_chunks_total_size/size_unit;
+        else 
+            buffer_chunk_est_trans_time = ((num_buffer_chunks+max_num_par_tasks-1)/max_num_par_tasks)* transfer_overhead_time + buffer_chunks_total_size/size_unit;
+
+        if (num_super_chunks <= max_num_par_tasks)
+            super_chunk_est_trans_time = transfer_overhead_time + super_chunks_total_size/size_unit;
+        else 
+            super_chunk_est_trans_time = ((num_super_chunks+max_num_par_tasks-1)/max_num_par_tasks)* transfer_overhead_time + super_chunks_total_size/size_unit;
+
+    }
+    else {
+        buffer_chunk_est_trans_time = num_buffer_chunks * transfer_overhead_time + buffer_chunks_total_size/size_unit;
+        super_chunk_est_trans_time = num_super_chunks * transfer_overhead_time + super_chunks_total_size/size_unit;
+    }
+
+// Leave the following #if 0 #endif block for the time being.         
+#if 0
+if (DmrppRequestHandler::d_use_transfer_threads) {
+
+        const unsigned int max_num_par_tasks = DmrppRequestHandler::d_decision_transfer_threads;
+cerr<<" Parallel - maximum number of tasks per data transfer: "<< DmrppRequestHandler::d_decision_transfer_threads <<endl;
+int num_data_transfer = (num_buffer_chunks <= max_num_par_tasks)?1:((num_buffer_chunks+max_num_par_tasks-1)/max_num_par_tasks);
+cerr<<" Parallel - buffer chunk - number of total data transfer: "<< num_data_transfer <<endl;
+num_data_transfer = (num_super_chunks <= max_num_par_tasks)?1:((num_super_chunks+max_num_par_tasks-1)/max_num_par_tasks);
+cerr<<" Parallel - super chunk - number of total data transfer: "<< num_data_transfer <<endl;
+cerr<<" Parallel - buffer chunk - time to transfer the data excluding the overhead: "<<  buffer_chunks_total_size/size_unit<<endl;
+cerr<<" Parallel - super chunk - time to transfer the data excluding the overhead: "<<  super_chunks_total_size/size_unit<<endl;
+cerr<<" Parallel - buffer chunk - total time to transfer the data: "<<  buffer_chunk_est_trans_time<<endl;
+cerr<<" Parallel - super chunk - total time to transfer the data: "<<  super_chunk_est_trans_time<<endl;
+
+}
+else {
+cerr<<" Sequential - buffer chunk - number of total data transfer: "<< num_buffer_chunks<<endl;
+cerr<<" Sequential - super chunk - number of total data transfer: "<< num_super_chunks<<endl;
+cerr<<" Sequential - buffer chunk - time to transfer the data excluding the overhead: "<<  buffer_chunks_total_size/size_unit<<endl;
+cerr<<" Sequential - super chunk - time to transfer the data excluding the overhead: "<<  super_chunks_total_size/size_unit<<endl;
+cerr<<" Sequential - buffer chunk - total time to transfer the data: "<<  buffer_chunk_est_trans_time<<endl;
+cerr<<" Sequential - super chunk - total time to transfer the data: "<<  super_chunk_est_trans_time<<endl;
+
+}
+
+    if (buffer_chunk_est_trans_time < super_chunk_est_trans_time) { 
+
+if (DmrppRequestHandler::d_use_transfer_threads) {
+cerr<<"Variable "<< this->FQN() <<" Parallel use buffer chunk -  total time: "<< buffer_chunk_est_trans_time << " ;super chunk total time: " << super_chunk_est_trans_time  << "; number of maximum parallel tasks: "<< DmrppRequestHandler::d_decision_transfer_threads << endl;
+}
+else 
+cerr<<"Variable "<< this->FQN() <<" Sequential use buffer chunk -  total time: "<< buffer_chunk_est_trans_time << " ;super chunk total time: " << super_chunk_est_trans_time    << endl;
+        return true;
+
+    }
+    else {
+
+if (DmrppRequestHandler::d_use_transfer_threads) {
+cerr<<"Variable "<< this->FQN() <<" Parallel use super chunk -  total time: "<<super_chunk_est_trans_time << " ;buffer chunk total time: " << buffer_chunk_est_trans_time  << "; number of maximum parallel tasks: "<< DmrppRequestHandler::d_decision_transfer_threads <<endl;
+}
+else 
+cerr<<"Variable "<< this->FQN() <<" Sequential use super chunk -  total time: "<<super_chunk_est_trans_time << " ;buffer chunk total time: " << buffer_chunk_est_trans_time  << endl;
+
+        return false;
+    }
+
+#endif
+
+    if (buffer_chunk_est_trans_time < super_chunk_est_trans_time)
+        return true;
+    else 
+        return false;
+    
+}
+
+// Obtain the optimized buffer size when using the buffer chunk.
+void DmrppArray::obtain_buffer_end_pos_vec() {
 
     bool select_whole_array = false;
+
     if (subset_chunks_needed.empty())
         select_whole_array = true;
 
@@ -3457,7 +3679,7 @@ void DmrppArray::obtain_buffer_end_pos_vec(const vector<bool>& subset_chunks_nee
                     //This is not a contiguous super chunk any more.
                     if (chunk_gap != 0) {
 
-                        // Whenever we have a gap, we need to recalculate the buffer size.
+                        // Whenever we have a gap, we need to re-calculate the buffer size.
                         if (chunk_gap > 0) {
 
                             // If the non-contiguous chunk is going forward; check if it exceeds the maximum buffer boundary.
@@ -3503,6 +3725,7 @@ void DmrppArray::obtain_buffer_end_pos_vec(const vector<bool>& subset_chunks_nee
     }
 }
 
+
 unsigned long long DmrppArray::obtain_buffer_end_pos(const vector<unsigned long long>& t_buf_end_pos_vec, unsigned long long cur_buf_end_pos) const {
 
     for (const auto &t_buf_end_pos:t_buf_end_pos_vec) {
@@ -3523,16 +3746,16 @@ void DmrppArray::add_dio_var_storage_info_constrained() {
     vector<unsigned long long> var_stop;
     vector<unsigned long long> var_stride;
     int num_dims = obtain_subset_dims(var_start,var_stop,var_stride);
-    auto chunks = this->get_chunks();
+    auto &chunks = this->get_immutable_chunks();
     for (const auto &chunk:chunks) {
         bool needed = find_needed_chunks_simple(chunk,chunk_shape,var_start,var_stride,var_stop,num_dims);
         if (needed) {
             BESDEBUG(dmrpp_3, prolog<<"this chunk is needed. chunk offset is: "<<chunk->get_offset()<<endl);
-            dio_subset_chunks_needed.push_back(true);
+            subset_chunks_needed.push_back(true);
         }
         else {
             BESDEBUG(dmrpp_3, prolog<<"this chunk is NOT needed. chunk offset is: "<<chunk->get_offset()<<endl);
-            dio_subset_chunks_needed.push_back(false);
+            subset_chunks_needed.push_back(false);
         }
     }
 
@@ -3543,7 +3766,7 @@ void DmrppArray::add_dio_var_storage_info_constrained() {
     for (unsigned long long i = 0; i < chunks.size(); i++) {
 
         // Fill in the storage info for this needed chunk.
-        if (dio_subset_chunks_needed[i]){ 
+        if (subset_chunks_needed[i]){ 
 
             BESDEBUG(PARSER, prolog << " chunk selected index: " << i <<endl);
             Array::var_chunk_info_t vci_t;
@@ -3566,7 +3789,7 @@ void DmrppArray::add_dio_var_storage_info_unconstrained() {
 
     Array::var_storage_info dmrpp_vs_info = this->get_var_storage_info();
 
-    auto chunks = this->get_chunks();
+    const auto &chunks = this->get_immutable_chunks();
 
     // Need to provide the offset of a chunk in the final data buffer.
     for (unsigned int i = 0; i < chunks.size(); i++) {
@@ -3599,6 +3822,7 @@ void DmrppArray::add_dio_var_storage_info_unconstrained() {
     this->set_var_storage_info(dmrpp_vs_info);
 
 }
+
 int DmrppArray::obtain_subset_dims(vector<unsigned long long>& var_start,vector<unsigned long long>&var_stop,vector<unsigned long long>&var_stride) {
 
     Array::Dim_iter di = dim_begin();
@@ -3614,4 +3838,433 @@ int DmrppArray::obtain_subset_dims(vector<unsigned long long>& var_start,vector<
     return this->dimensions();
 
 }
+
+bool DmrppArray::read_string_array() {
+
+    Type var_type = this->var()->type();
+    if (!(var_type == dods_str_c || var_type == dods_url_c)) {
+        throw BESInternalFatalError(prolog + " Called with non-string array.", __FILE__, __LINE__);
+    }
+
+    if (is_flsa()) {
+        if (get_chunk_count() == 1) {
+            read_contiguous_string_array();
+        }
+        else {  // Handle the more complex case where the data is chunked.
+            read_chunked_string_array();
+        }
+    }
+    else {
+        throw BESInternalFatalError(prolog + "For String arrays, only fixed-length arrays are supported at this time.",
+                                    __FILE__, __LINE__);
+    }
+
+    return true;
+}
+/**
+ * @brief Insert string data into a variable. A helper method.
+ *
+ * This recursive private method collects values from the rbuf and copies
+ * them into buf. It supports stop, stride, and start and while correct is not
+ * efficient.
+ *
+ * This method is used only for contiguous string data. It is called only by itself
+ * and read_contiguous_string_array().
+ *
+ * @param dim_iter Process offsets for this dimension.
+ * @param target_index The index where the next data element will be written.
+ * @param subset_addr The index in the source array where the next data element will be read.
+ * @param array_shape The shape of the array
+ * @param chars_per_string number of characters in a string
+ * @param pad_type         The string's pad type(space_pad, null_pad or null_term)
+ * @param chunk  The one_chunk that represents the array subset
+ */
+void DmrppArray::insert_constrained_contiguous_string(Dim_iter dim_iter,
+                                                      unsigned long long &target_index,
+                                                      vector<unsigned long long> &subset_addr,
+                                                      const vector<unsigned long long> &array_shape,
+                                                      unsigned long long chars_per_string, string_pad_type pad_type,
+                                                      shared_ptr<Chunk> the_one_chunk)
+{
+
+    uint64_t start = this->dimension_start_ll(dim_iter, true);
+    uint64_t stop = this->dimension_stop_ll(dim_iter, true);
+    uint64_t stride = this->dimension_stride_ll(dim_iter, true);
+    
+    const char *src_buf = the_one_chunk->get_rbuf();
+    dim_iter++;
+
+    // The end case for the recursion is dimIter == dim_end(); stride == 1 is an optimization
+    // See the else clause for the general case.
+    if (dim_iter == dim_end()) {
+        if (stride == 1) {
+            // For the start and stop indexes of the subset, get the matching indexes in the whole array.
+            subset_addr.push_back(start);
+            unsigned long long start_index = get_index(subset_addr, array_shape);
+            subset_addr.pop_back();
+
+            subset_addr.push_back(stop);
+            unsigned long long stop_index = get_index(subset_addr, array_shape);
+            subset_addr.pop_back();
+
+            // Copy block of strings from start_index to stop_index
+            for (uint64_t source_index = start_index; source_index <= stop_index; source_index++) {
+                uint64_t source_char = source_index * chars_per_string;
+                // Copy a single string.
+                unsigned long long left_buf_size = the_one_chunk->get_rbuf_size() - source_char;
+                (get_str())[target_index] = ingest_fixed_length_string(src_buf + source_char, left_buf_size, chars_per_string, pad_type);
+                target_index++;
+            }
+        }
+        else {
+            for (uint64_t dim_index = start; dim_index <= stop; dim_index += stride) {
+                // We are at the last (innermost) dimension, so it's time to copy values.
+                subset_addr.push_back(dim_index);
+                auto sourceIndex = get_index(subset_addr, array_shape);
+                subset_addr.pop_back();
+
+                // Copy a single value.
+                uint64_t source_char = sourceIndex * chars_per_string;
+                unsigned long long left_buf_size = the_one_chunk->get_rbuf_size() - source_char;
+                (get_str())[target_index] = ingest_fixed_length_string(src_buf + source_char, left_buf_size, chars_per_string, pad_type);
+                target_index++;
+
+            }
+        }
+    }
+    else {
+        for (uint64_t dim_index = start; dim_index <= stop; dim_index += stride) {
+            // Nope! Then we recurse to the last dimension to read stuff
+            subset_addr.push_back(dim_index);
+            insert_constrained_contiguous_string(dim_iter, target_index, subset_addr, array_shape, chars_per_string, pad_type, the_one_chunk);
+            subset_addr.pop_back();
+        }
+    }
+}
+
+
+// Get the single chunk that makes up this CONTIGUOUS variable.
+void DmrppArray::read_contiguous_string_array()
+{
+    if (get_chunk_count() != 1)
+        throw BESInternalError(string("Expected only a single chunk for the string array variable ") + name(), __FILE__, __LINE__);
+
+    // Single chunk and 'contiguous' are the same for this code.
+    BESDEBUG(MODULE, prolog << "Reading data from a single contiguous chunk for a string array." << endl);
+    if (get_dio_flag()) {
+        read_one_chunk_dio();
+    }
+    else {
+        // This is the original chunk for this 'contiguous' variable.
+        auto the_one_chunk = get_immutable_chunks()[0];
+
+        the_one_chunk->read_chunk();
+
+        if (the_one_chunk->get_rbuf() == nullptr) {
+            throw BESInternalError("Failed to read string array data.",__FILE__,__LINE__);
+        }
+
+        auto fstr_len = get_fixed_string_length();
+        auto pad_type = get_fixed_length_string_pad();
+        unsigned long long temp_array_size = get_size(false);
+        unsigned long long chunk_size_in_elements = get_chunk_size_in_elements();
+
+        bool bigger_chunk = (chunk_size_in_elements>temp_array_size);
+        // Need to see if we should handle filters.
+        if (!is_filters_empty() && !get_one_chunk_fill_value()) {
+            the_one_chunk->filter_chunk(get_filters(), chunk_size_in_elements, fstr_len);
+        }
+
+
+        vector<unsigned long long> array_shape = get_shape(false);
+        // The 'the_one_chunk' now holds the data values. Transfer it to the Array.
+        if (!is_projected()) {  // if there is no projection constraint
+            get_str().resize(temp_array_size);
+            for (unsigned long long i = 0; i < temp_array_size;i++)
+                (get_str())[i].resize(fstr_len);
+
+            // The chunk size can be bigger than the array size  when the dimension is unlimited. 
+            // We need to handle it differently. 
+            if (bigger_chunk) {
+                vector<unsigned long long> chunk_origin = the_one_chunk->get_position_in_array();
+                insert_chunk_fixed_size_str_unconstrained(0,0,0,the_one_chunk,array_shape,chunk_origin,fstr_len);
+                set_read_p(true);
+                return;
+            }
+
+            auto buffer = the_one_chunk->get_rbuf();
+            const auto buffer_end = the_one_chunk->get_rbuf() + fstr_len*temp_array_size;
+
+            unsigned long long temp_count = 0;
+            while (buffer < buffer_end) {
+                unsigned long long left_buf_size = the_one_chunk->get_rbuf_size() - temp_count*fstr_len;
+                (get_str())[temp_count] = ingest_fixed_length_string(buffer, left_buf_size, fstr_len, pad_type);
+                buffer += fstr_len;
+                temp_count++;
+            }
+        }
+        else {                  // apply the constraint
+            vector<unsigned long long> subset;
+
+            unsigned long long constrained_str_size = get_size(true);
+            // Note: we have to use resize here to allocate the memory for the vector string.
+            // reserve and emplace don't work. 
+            get_str().resize(constrained_str_size);
+            for (unsigned long long i = 0; i < constrained_str_size;i++)
+                (get_str())[i].resize(fstr_len);
+
+            if (bigger_chunk) {// Chunk size is bigger than the array size
+                vector<unsigned long long> target_element_address = the_one_chunk->get_position_in_array();
+                vector<unsigned long long> constrained_array_shape = this->get_shape(true);
+                vector<unsigned long long> chunk_source_address(this->dimensions(), 0);
+                insert_chunk_fixed_size_str(0,&target_element_address, &chunk_source_address,the_one_chunk,constrained_array_shape,fstr_len);
+            }
+            else {
+                unsigned long long target_index = 0;
+                insert_constrained_contiguous_string(dim_begin(), target_index, subset, array_shape, fstr_len, pad_type,the_one_chunk);
+            }
+        }
+
+        set_read_p(true);
+    }
+}
+
+
+void DmrppArray::read_chunked_string_array()
+{
+    if (get_chunk_count() < 2)
+        throw BESInternalError(string("Expected multiple chunks for the string array variable ") + name(), __FILE__, __LINE__);
+
+    // Single chunk and 'contiguous' are the same for this code.
+    BESDEBUG(MODULE, prolog << "Reading data from a chunked string array." << endl);
+    if (get_dio_flag()) {
+        // This call works because the 'dio' methods do not try to unpack the data and
+        // load it into the Array object *as data values*. jhrg 1/30/24
+        read_chunks_dio_unconstrained();
+    }
+    else {
+
+        if (!is_projected()) {  // if there is no projection constraint
+
+            queue<shared_ptr<SuperChunk>> super_chunks;
+            build_superchunk_queue(super_chunks);
+            vector<unsigned long long> array_shape = get_shape(false);
+            auto fstr_len = get_fixed_string_length();
+
+            // Need to use resize, reserve and emplace doesn't work.
+            get_str().resize(get_size(false));
+            for(unsigned i = 0; i <get_size(false);i++)
+                (get_str()[i]).resize(fstr_len);
+   
+            while (!super_chunks.empty()) {
+                auto super_chunk = super_chunks.front();
+                super_chunks.pop();
+    
+                super_chunk->retrieve_data();
+                auto temp_chunks = super_chunk->get_chunks();
+                for (const auto &chunk: temp_chunks) {
+                    if (!is_filters_empty())
+                        chunk->filter_chunk(get_filters(), get_chunk_size_in_elements(), fstr_len);
+                    vector<unsigned long long> chunk_origin = chunk->get_position_in_array();
+                    insert_chunk_fixed_size_str_unconstrained(0,0,0,chunk,array_shape,chunk_origin,fstr_len);
+                }
+            }
+            set_read_p(true);
+        }
+        else {                  // apply the constraint
+            // This is so complicated. It deserves its own method.
+            read_chunked_string_array_constrained();
+        }
+    }
+}
+
+void DmrppArray::read_chunked_string_array_constrained() {
+
+    unsigned long long sc_count = 0;
+    string sc_id = name() + "-";
+
+    // Initialize queue with the first superchunk
+    queue<shared_ptr<SuperChunk>> super_chunks;
+    string temp_sc_id = sc_id + to_string(sc_count);
+    auto current_super_chunk = make_shared<SuperChunk>(SuperChunk(temp_sc_id, this));
+    sc_count++;
+    super_chunks.push(current_super_chunk);
+
+    vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
+    vector<unsigned long long> var_start;
+    vector<unsigned long long> var_stop;
+    vector<unsigned long long> var_stride;
+    int num_dims = obtain_subset_dims(var_start,var_stop,var_stride);
+    for (const auto &chunk: get_immutable_chunks()) {
+        if (true == find_needed_chunks_simple(chunk,chunk_shape,var_start,var_stride,var_stop,num_dims)) {
+            bool added = current_super_chunk->add_chunk(chunk);
+            if (!added) {
+                temp_sc_id = sc_id + to_string(sc_count);
+                current_super_chunk = make_shared<SuperChunk>(SuperChunk(temp_sc_id, this));
+                sc_count++;
+                super_chunks.push(current_super_chunk);
+                if (!current_super_chunk->add_chunk(chunk)) {
+                    string msg = prolog + "Failed to add Chunk to new SuperChunk. chunk: " + chunk->to_string();
+                    throw BESInternalError(msg, __FILE__, __LINE__);
+                }
+            }
+        }
+    }
+
+    vector<unsigned long long> constrained_array_shape = this->get_shape(true);
+    vector<unsigned long long> chunk_source_address(this->dimensions(), 0);
+    auto vector_str_length = (size_t)(get_size(true));
+    get_str().resize(vector_str_length);
+    auto fstr_len= get_fixed_string_length();
+    for (size_t i = 0; i<vector_str_length; i++)
+        ((get_str())[i]).resize(fstr_len);
+
+    // Now super_chunks only includes the needed chunks. 
+    while (!super_chunks.empty()) {
+        auto super_chunk = super_chunks.front();
+        super_chunks.pop();
+        super_chunk->retrieve_data();
+        auto temp_chunks = super_chunk->get_chunks();
+        for (const auto &chunk: temp_chunks) {
+            if (!is_filters_empty())
+                chunk->filter_chunk(get_filters(), get_chunk_size_in_elements(), fstr_len);
+            vector<unsigned long long> target_element_address = chunk->get_position_in_array();
+            insert_chunk_fixed_size_str(0,&target_element_address, &chunk_source_address,chunk,constrained_array_shape,fstr_len);
+        }
+    }
+    set_read_p(true);
+}
+
+void DmrppArray::insert_chunk_fixed_size_str(unsigned int dim, vector<unsigned long long> *target_element_address,
+                              vector<unsigned long long> *chunk_element_address, shared_ptr<Chunk> chunk,
+                              const vector<unsigned long long> &constrained_array_shape,
+                              unsigned long long chars_per_string) {
+
+    // The size, in elements, of each of the chunk's dimensions.
+    const vector<unsigned long long> &chunk_shape = get_chunk_dimension_sizes();
+
+    // The chunk's origin point a.k.a. its "position in array".
+    const vector<unsigned long long> &chunk_origin = chunk->get_position_in_array();
+
+    dimension thisDim = this->get_dimension(dim);
+
+    // What's the first element that we are going to access for this dimension of the chunk?
+    unsigned long long chunk_start = get_chunk_start(thisDim, chunk_origin[dim]);
+
+    // Now we figure out the correct last element, based on the subset expression
+    unsigned long long end_element = chunk_origin[dim] + chunk_shape[dim] - 1;
+    if ((unsigned long long)thisDim.stop < end_element) {
+        end_element = thisDim.stop;
+    }
+
+    unsigned long long chunk_end = end_element - chunk_origin[dim];
+
+    auto last_dim = (unsigned int)(chunk_shape.size() - 1);
+    if (dim == last_dim) {
+        const char *source_buffer = chunk->get_rbuf();
+        auto pad_type = get_fixed_length_string_pad();
+
+        if (thisDim.stride == 1) {
+            // The start element in this array
+            unsigned long long start_element = chunk_origin[dim] + chunk_start;
+            // Compute how much we are going to copy
+            unsigned long long count = end_element - start_element + 1 ;
+
+            // Compute where we need to put it.
+            // We need to map the target index to constrained array. 
+            // The target_element_address is mapped to the constrained array.
+            
+            (*target_element_address)[dim] = (start_element - thisDim.start); // / thisDim.stride;
+            // Compute where we are going to read it from
+            (*chunk_element_address)[dim] = chunk_start;
+
+            unsigned long long target_fstr_start_index =
+                get_index(*target_element_address, constrained_array_shape);
+            unsigned long long chunk_fstr_start_index = get_index(*chunk_element_address, chunk_shape);
+
+            for (unsigned long long temp_count= 0; temp_count <count; temp_count++) { 
+                unsigned long long source_char = (chunk_fstr_start_index+temp_count) * chars_per_string;
+                unsigned long long left_buf_size = chunk->get_rbuf_size() - source_char;
+                get_str()[target_fstr_start_index+temp_count] = ingest_fixed_length_string(source_buffer+source_char,left_buf_size,chars_per_string,pad_type);
+            }
+        } else {
+            // Stride != 1
+            (*target_element_address)[dim] = (chunk_start + chunk_origin[dim] - thisDim.start) / thisDim.stride;
+
+            // Compute where we need to put it.
+            unsigned long long target_fstr_start_index =
+                               get_index(*target_element_address, constrained_array_shape);
+            unsigned long long array_temp_count = 0;
+
+            for (unsigned long long chunk_index = chunk_start; chunk_index <= chunk_end; chunk_index += thisDim.stride) {
+                // Compute where we are going to read it from
+                (*chunk_element_address)[dim] = chunk_index;
+
+                unsigned long long chunk_fstr_start_index = get_index(*chunk_element_address, chunk_shape);
+                unsigned long long source_char = chunk_fstr_start_index * chars_per_string;
+                unsigned long long left_buf_size = chunk->get_rbuf_size() - source_char;
+                get_str()[target_fstr_start_index+array_temp_count] = ingest_fixed_length_string(source_buffer+source_char,left_buf_size,chars_per_string,pad_type);
+                array_temp_count++;
+            }
+        }
+    } else {
+        // Not the last dimension, so we continue to proceed down the Recursion Branch.
+        for (unsigned long long chunk_index = chunk_start; chunk_index <= chunk_end; chunk_index += thisDim.stride) {
+            (*target_element_address)[dim] = (chunk_index + chunk_origin[dim] - thisDim.start) / thisDim.stride;
+            (*chunk_element_address)[dim] = chunk_index;
+
+            // Re-entry here:
+            insert_chunk_fixed_size_str(dim + 1, target_element_address, chunk_element_address, chunk, constrained_array_shape, chars_per_string);
+                                        
+        }
+    }
+}
+
+void DmrppArray::insert_chunk_fixed_size_str_unconstrained(unsigned int dim, unsigned long long array_offset,
+                              unsigned long long chunk_offset, shared_ptr<Chunk> chunk,
+                              const vector<unsigned long long> &array_shape,
+                              const vector<unsigned long long> &chunk_origin,unsigned long long chars_per_string)
+{
+
+    vector<unsigned long long> chunk_shape = get_chunk_dimension_sizes();
+    dimension thisDim = get_dimension(dim);
+    unsigned long long end_element = chunk_origin[dim] + chunk_shape[dim] - 1;
+    if ((unsigned long long)thisDim.stop < end_element) {
+        end_element = thisDim.stop;
+    }
+
+    unsigned long long chunk_end = end_element - chunk_origin[dim];
+
+    auto last_dim = (unsigned int)(chunk_shape.size() - 1);
+    if (dim == last_dim) {
+        const char *source_buffer = chunk->get_rbuf();
+        auto pad_type = get_fixed_length_string_pad();
+
+        // This is the last dimension's offset.
+        array_offset += chunk_origin[dim];
+        for (unsigned long long temp_count= 0; temp_count <=chunk_end; temp_count++) { 
+            unsigned long long source_char = (chunk_offset+temp_count) * chars_per_string;
+            unsigned long long left_buf_size = chunk->get_rbuf_size() - source_char;
+            string temp_str = ingest_fixed_length_string(source_buffer+source_char,left_buf_size,chars_per_string,pad_type);
+            get_str()[array_offset+temp_count]=temp_str;
+        }
+    } else {
+        // Not the last dimension, so we continue to proceed down the Recursion Branch.
+        unsigned long long mc = multiplier(chunk_shape, dim);
+        unsigned long long ma = multiplier(array_shape, dim);
+
+        // Not the last dimension, so we continue to proceed down the Recursion Branch.
+        for (unsigned long long chunk_index = 0 /*chunk_start*/; chunk_index <= chunk_end; ++chunk_index) {
+            unsigned long long next_chunk_offset = chunk_offset + (mc * chunk_index);
+            unsigned long long next_array_offset = array_offset + (ma * (chunk_index + chunk_origin[dim]));
+
+            // Re-entry here:
+            insert_chunk_fixed_size_str_unconstrained(dim + 1, next_array_offset, next_chunk_offset, chunk, array_shape, 
+                                       chunk_origin, chars_per_string);
+        }
+
+    }
+}
+
+
 } // namespace dmrpp

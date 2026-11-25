@@ -4,7 +4,7 @@ dnl Process this file with autoconf to produce a configure script.
 AC_PREREQ([2.69])
 
 dnl Update version here and below at LIB_CURRENT, ..., if needed.
-AC_INIT([bes],[3.21.1],[support@opendap.org])
+AC_INIT([bes],[3.22.1],[support@opendap.org])
 AC_CONFIG_SRCDIR([configure.ac])
 AC_CONFIG_HEADERS([config.h])
 
@@ -92,6 +92,34 @@ bes_prune_missing_L_paths()
         -L*)
             bes_dir=`echo "x$bes_arg" | sed 's/^x-L//'`
             AS_IF([test -d "$bes_dir"], [bes_pruned_L_paths="$bes_pruned_L_paths $bes_arg"])
+            ;;
+        *)
+            bes_pruned_L_paths="$bes_pruned_L_paths $bes_arg"
+            ;;
+        esac
+    done
+    echo "$bes_pruned_L_paths"
+}
+
+dnl gdal-config's --dep-libs output is baked in at GDAL's own build time and
+dnl simply records whatever -L search paths were in effect on the machine
+dnl that built it. If a Conda/Anaconda environment was active on PATH at
+dnl that time (common on macOS dev machines), that bakes in a -L pointing
+dnl into the Conda environment's lib directory. Conda ships its own,
+dnl relocatable (install_name @rpath/...) copies of common libraries such
+dnl as libxml2 and libzstd; if that directory is searched ahead of the
+dnl system/Homebrew copies, an otherwise-plain -lxml2 or -lzstd can bind to
+dnl the Conda copy instead, and the resulting module fails to dlopen at
+dnl runtime because no -rpath was ever added for that Conda directory (nor
+dnl should one be - the built module must not depend on a developer's local
+dnl Conda install). Strip any such path out of GDAL_LDFLAGS. jhrg 9/3/26
+bes_prune_conda_L_paths()
+{
+    bes_pruned_L_paths=
+    for bes_arg
+    do
+        case $bes_arg in
+        -L*conda*)
             ;;
         *)
             bes_pruned_L_paths="$bes_pruned_L_paths $bes_arg"
@@ -444,6 +472,27 @@ AC_SUBST([xmlprivatelibs])
 AC_SUBST([XML2_LIBS])
 AC_SUBST([XML2_STATIC_LIBS])
 AC_SUBST([XML2_CFLAGS])
+
+dnl XML2_LIBS above is a bare '-lxml2' with no -L of its own (same is true of
+dnl libdap's dap-config output used to set DAP_SERVER_LIBS/DAP_CLIENT_LIBS),
+dnl relying on the linker's default search path to find the system libxml2.
+dnl On macOS, modules that also link GDAL add a -L search path taken from
+dnl `gdal-config --dep-libs`; that path is baked in at GDAL's own build time
+dnl and can point at an unrelated libxml2 (e.g. a Homebrew or Anaconda copy)
+dnl if GDAL happened to be built with such an environment on PATH. If that
+dnl directory is searched before the system one, the bare -lxml2 silently
+dnl binds to the wrong, relocatable (@rpath-based) copy, and the resulting
+dnl module fails to dlopen at runtime because no matching -rpath was added
+dnl for it. Pin an explicit, high-priority -L to the real system libxml2
+dnl location so it is always found first. jhrg 9/3/26
+XML2_LDFLAGS=
+AS_CASE([$host],
+    [*darwin*],
+    [AS_IF([test -n "`which xcrun 2>/dev/null`"],
+        [macos_sdk_path=`xcrun --show-sdk-path 2>/dev/null`
+         AS_IF([test -n "$macos_sdk_path" -a -d "$macos_sdk_path/usr/lib"],
+             [XML2_LDFLAGS="-L$macos_sdk_path/usr/lib"])])])
+AC_SUBST([XML2_LDFLAGS])
 
 dnl Removed jhrg 1/30/23 SIC_VAR_SYS_ERRLIST
 
@@ -825,8 +874,8 @@ AS_IF([test -n "$with_gdal_prefix" -a $with_gdal_prefix = no],
     # Add the rpath options for shared versons of the GDAL dependencies. Note
     # that AM_LDFLAGS has the shared path info for deps/lib and deps/lib64. jhrg 4/10/26
     GDAL_LDFLAGS=""
-    AS_IF([test -n "$deps_proj_libdir"], [GDAL_LDFLAGS="$GDAL_LDFLAGS -Wl,-rpath,$deps_proj_libdir"])
-    AS_IF([test -n "$deps_proj_libdir64"], [GDAL_LDFLAGS="$GDAL_LDFLAGS -Wl,-rpath,$deps_proj_libdir64"])
+    AS_IF([test -n "$deps_proj_libdir"], [GDAL_LDFLAGS="$GDAL_LDFLAGS -L$deps_proj_libdir -Wl,-rpath,$deps_proj_libdir"])
+    AS_IF([test -n "$deps_proj_libdir64"], [GDAL_LDFLAGS="$GDAL_LDFLAGS -L$deps_proj_libdir64 -Wl,-rpath,$deps_proj_libdir64"])
  
     # Add the OS-specific shared linker syntax for the rpath option. jhrg 4/10/26
     AM_COND_IF([DARWIN],
@@ -837,6 +886,7 @@ AS_IF([test -n "$with_gdal_prefix" -a $with_gdal_prefix = no],
     # the libs of the dependencies. We need to use that to get the proj library, 
     # which is a dependency of gdal. jhrg 4/10/26
     GDAL_LDFLAGS="$GDAL_LDFLAGS $($with_gdal_prefix/bin/gdal-config --libs) $($with_gdal_prefix/bin/gdal-config --dep-libs)"
+    GDAL_LDFLAGS=`bes_prune_conda_L_paths $GDAL_LDFLAGS`
     AC_MSG_NOTICE([Set GDAL_LDFLAGS to $GDAL_LDFLAGS.])
 
     GDAL_CFLAGS="`$with_gdal_prefix/bin/gdal-config --cflags`"
@@ -858,6 +908,25 @@ AS_IF([test -n "$with_gdal_prefix" -a $with_gdal_prefix = no],
         AC_DEFINE([HAVE_GDAL], [1], [The GDAL Library is present])])])
 
 AM_CONDITIONAL([BUILD_GDAL], [test $GDAL_FOUND -eq 1])
+
+dnl GDAL link flags for programs (GeotiffToDmr and its unit tests). On macOS,
+dnl gdal-config --dep-libs can name a framework by its path, for example
+dnl .../MacOSX.sdk/System/Library/Frameworks/OpenCL.framework. libtool drops
+dnl such words when it links a library, so libgdal_module.la links, but it
+dnl passes them to ld when it links a program, and ld cannot read a framework
+dnl directory ("file cannot be mmap()ed"). Rewrite each framework path as
+dnl -framework <name>, which libtool and ld handle. Everything else is copied
+dnl as is; on Linux this is the same as GDAL_LDFLAGS.
+GDAL_PROG_LDFLAGS=""
+set -f
+for bes_gdal_word in $GDAL_LDFLAGS; do
+    case $bes_gdal_word in
+        */*.framework) bes_gdal_word="-framework `basename $bes_gdal_word .framework`" ;;
+    esac
+    GDAL_PROG_LDFLAGS="$GDAL_PROG_LDFLAGS $bes_gdal_word"
+done
+set +f
+AC_SUBST([GDAL_PROG_LDFLAGS])
 
 dnl Only look for the openjpeg2000 library if GDAL was found
 
@@ -1405,6 +1474,7 @@ AM_COND_IF([DAP_BUILTIN_MODULES],
     modules/gdal_module/Makefile
     modules/gdal_module/reader/Makefile
     modules/gdal_module/writer/Makefile
+    modules/gdal_module/unit-tests/Makefile
     modules/gdal_module/tests/Makefile
     modules/gdal_module/tests/atlocal
 

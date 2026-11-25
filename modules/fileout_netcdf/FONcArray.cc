@@ -64,18 +64,20 @@ using namespace libdap;
 
 vector<FONcDim *> FONcArray::Dimensions;
 
+// For a normal 2D array, MAX_CHUNK_SIZE is the default maximum chunk size at any dimension.
+// It is also used to tune the 1D array.
 const int MAX_CHUNK_SIZE = 1024;
 
 // Set general total maximum chunk sizes to 1M(1024x1024)
-const int GENERAL_MAX_CHUNK_SIZES = 1048576; 
+const int GENERAL_MAX_CHUNK_SIZE = 1048576; 
 
-// set normal 1-D maximum chunk sizes to 64K(64*1024)
-const int NORMAL_1D_MAX_CHUNK_SIZES = 65536;
+// Set normal 1-D maximum chunk sizes to 64K(64*1024)
+const int NORMAL_1D_MAX_CHUNK_SIZE = 65536;
 
-// normal chunk cache size (4M)
+// Normal chunk cache size (4M)
 const int NORMAL_CHUNK_CACHE_SIZE = 4194304;
 
-// maximum chunk cache size (64M)
+// Maximum chunk cache size (64M)
 const int MAXIMUM_CHUNK_CACHE_SIZE = 67108864;
 
 /** @brief Constructor for FONcArray that takes a DAP Array
@@ -178,18 +180,124 @@ void FONcArray::convert(vector<string> embed, bool _dap4, bool is_dap4_group) {
 
     d_ndims = d_a->dimensions();
     d_actual_ndims = d_ndims; //replace this with _a->dimensions(); below TODO
+
+    // For NC_CHAR, the module needs to call the intern_data().  
+    // This routine is called in the convert(). So it should not called in define().
+    // FIXME Patch for HYRAX-1334 jhrg 2/14/24
+ 
+    // Calling intern_data() here is part of the 'streaming' refactoring.
+    // For the other types, the call can go in the write() implementations,
+    // but because strings in netCDF are arrays of char, a string array
+    // must have an added dimension (so a 1d string array becomes a 2d char
+    // array). To build the netCDF file, we need to know the dimensions of
+    // the array when the file is defined, not when the data are written.
+    // To know the size of the extra dimension used to hold the chars, we
+    // need to look at all the strings and find the biggest one. Thus, in
+    // order to define the variable for the netCDF file, we need to read
+    // string data long before we actually write it out. Kind of a drag,
+    // but not the end of the world. jhrg 5/18/21
+
+    size_t char_max_last_dim_length = 0;
     if (d_array_type == NC_CHAR) {
-        // if we have an array of strings then we need to add the string length
-        // dimension, so add one more to ndims
-        d_ndims++;
+
+        if (d_is_dap4 || get_eval() == nullptr || get_dds() == nullptr)
+            d_a->intern_data();
+        else
+            d_a->intern_data(*get_eval(), *get_dds());
+
+        // get the data from the dap array
+        int array_length = d_a->length();
+        for (int i = 0; i < array_length; i++) {
+            if (d_a->get_str()[i].size() > char_max_last_dim_length) {
+                char_max_last_dim_length = d_a->get_str()[i].size();
+            }
+        }
+
+        // For the string array that the last dimension holds only one element, 
+        // we don't need to add the extra dimension, otherwise, need to add one. 
+        // KY 2026-08-05
+        if (char_max_last_dim_length >1)
+            d_ndims++;
+        else 
+            one_byte_string_array = true;
     }
 
-    // See HYRAX-805. When assigning values using [], set the size using resize
-    // not reserve. THe reserve method works to optimize push_back(), but apparently
-    // does not work with []. jhrg 8/3/18
+    // Obtain dimension sizes, chunk sizes and also dimension id for dap4. 
+    convert_dimension_info(embed);
+
+    // if this array is a string array, then add the length dimension(the last dimension).
+    if (d_array_type == NC_CHAR) {
+        if (char_max_last_dim_length >1) {
+            char_max_last_dim_length++;
+
+            vector<string> empty_embed;
+            string lendim_name;
+            if (is_dap4_group == true) {
+                // Here is a quick implementation. 
+                // We just append the DimNameNum(globally defined)
+                // and then increase the number by 1.
+                ostringstream dim_suffix_strm;
+                dim_suffix_strm << "_len" << FONcDim::DimNameNum + 1;
+                FONcDim::DimNameNum++;
+                lendim_name = d_varname + dim_suffix_strm.str();
+    
+            }
+            else
+                lendim_name = d_varname + "_len";
+    
+            FONcDim *use_dim = find_dim(empty_embed, lendim_name, char_max_last_dim_length, true);
+    
+            if (use_dim->size() < static_cast<int>(char_max_last_dim_length)) {
+                use_dim->update_size(char_max_last_dim_length);
+            }
+    
+            d_dim_sizes[d_ndims - 1] = use_dim->size();
+            d_dim_ids[d_ndims - 1] = use_dim->dimid();
+    
+            //DAP4 dimension ID is false.
+            use_d4_dim_ids.push_back(false);
+            d_dims.push_back(use_dim);
+        }
+
+        // Adding this fixes the bug reported by GSFC where arrays of strings
+        // caused the handler to throw an error stating that 'Bad chunk sizes'
+        // were used. When the dimension of the string array was extended (because
+        // strings become char arrays in netcdf3/4), the numbers of dimensions
+        // in 'chunksizes' was not bumped up. The code below in convert() that
+        // set the chunk sizes then tried to access data that had never been set.
+        // jhrg 11/25/15
+        if (char_max_last_dim_length >1)
+            d_chunksizes.push_back(char_max_last_dim_length <= MAX_CHUNK_SIZE ? char_max_last_dim_length : MAX_CHUNK_SIZE);
+    }
+
+    // If this array has a single dimension, and the name of the array
+    // and the name of that dimension are the same, then this array
+    // might be used as a map for a grid defined elsewhere.
+    // Notice: DAP4 doesn't have Grid and the d_dont_use_it=true causes some
+    // variables not written to the  netCDF-4 file with group hierarchy.
+    // So need to have the if check. KY 2021-06-21
+    if(d_is_dap4 == false) {
+        if (!FONcGrid::InGrid && d_actual_ndims == 1 && d_a->name() == d_a->dimension_name(d_a->dim_begin())) {
+            // is it already in there?
+            const FONcMap *map = FONcGrid::InMaps(d_a);
+            if (!map) {
+                // This memory is/was leaked. jhrg 8/28/13
+               auto new_map = new FONcMap(this);
+                d_grid_maps.push_back(new_map);        // save it here so we can free it later. jhrg 8/28/13
+                FONcGrid::Maps.push_back(new_map);
+            }
+            else {
+                d_dont_use_it = true;
+            }
+        }
+    }
+
+    BESDEBUG("fonc", "FONcArray::convert() - done converting array " << d_varname << endl);
+}
+void FONcArray::convert_dimension_info(const std::vector<std::string> &embed) {
+
     d_dim_ids.resize(d_ndims);
     d_dim_sizes.resize(d_ndims);
-
     
     Array::Dim_iter di = d_a->dim_begin();
     Array::Dim_iter de = d_a->dim_end();
@@ -205,12 +313,12 @@ void FONcArray::convert(vector<string> embed, bool _dap4, bool is_dap4_group) {
         // If the number of elements is >16M, we set the chunk size to 1M.
         // KY 2023-01-31
         if (d_a->dimensions() == 1) {
-            if (size < NORMAL_1D_MAX_CHUNK_SIZES)
+            if (size < NORMAL_1D_MAX_CHUNK_SIZE)
                 d_chunksizes.push_back(size <= MAX_CHUNK_SIZE ? size : MAX_CHUNK_SIZE);
-            else if ( size >= NORMAL_1D_MAX_CHUNK_SIZES && size <=GENERAL_MAX_CHUNK_SIZES*16)
-                d_chunksizes.push_back(NORMAL_1D_MAX_CHUNK_SIZES);
+            else if ( size >= NORMAL_1D_MAX_CHUNK_SIZE && size <=GENERAL_MAX_CHUNK_SIZE*16)
+                d_chunksizes.push_back(NORMAL_1D_MAX_CHUNK_SIZE);
             else 
-                d_chunksizes.push_back(GENERAL_MAX_CHUNK_SIZES);
+                d_chunksizes.push_back(GENERAL_MAX_CHUNK_SIZE);
         }
         // For the 2-D case, we keep the original way to set the chunk size as MAX_CHUNK_SIZE for each dimension.
         // This turns out to be good enough for most NASA files so far. KY 2023-01-31
@@ -232,12 +340,6 @@ void FONcArray::convert(vector<string> embed, bool _dap4, bool is_dap4_group) {
             // shared dimension. Create it only once and share the FONcDim
             int ds_num = FONcDim::DimNameNum + 1;
             while (find(d4_rds_nums.begin(), d4_rds_nums.end(), ds_num) != d4_rds_nums.end()) {
-            // Note: the following #if 0 #endif block is only for future development.
-            //       Don't delete or change it for debugging.
-#if 0
-                // This may be an optimization for rare cases. May do this when performance issue hurts
-                //d4_rds_nums_visited.push_back(ds_num);
-#endif
                 // Now the following line ensure this dimension name dimds_num(ds_num is a number)
                 // is NOT created for the dimension that doesn't have a name in DAP4.
                 ds_num++;
@@ -304,7 +406,7 @@ void FONcArray::convert(vector<string> embed, bool _dap4, bool is_dap4_group) {
  
         size_t rest_dim_stop_index = d_a->dimensions()-2;
 
-        if (two_fastest_chunk_dim_sizes <= GENERAL_MAX_CHUNK_SIZES) {
+        if (two_fastest_chunk_dim_sizes <= GENERAL_MAX_CHUNK_SIZE) {
 
             size_t total_chunk_size_so_far = two_fastest_chunk_dim_sizes;
 
@@ -313,7 +415,7 @@ void FONcArray::convert(vector<string> embed, bool _dap4, bool is_dap4_group) {
                 size_t size = d_dim_sizes[i-1];
                 size_t chunk_size_candidate =((size<=MAX_CHUNK_SIZE)?size:MAX_CHUNK_SIZE); 
 
-                if (total_chunk_size_so_far * chunk_size_candidate <= GENERAL_MAX_CHUNK_SIZES) {
+                if (total_chunk_size_so_far * chunk_size_candidate <= GENERAL_MAX_CHUNK_SIZE) {
                     total_chunk_size_so_far *=chunk_size_candidate;
                     d_chunksize_it = d_chunksizes.insert(d_chunksize_it,chunk_size_candidate);
                     // If i =1, we reach the first dimension. Set the dim stop index to 0.
@@ -365,105 +467,11 @@ void FONcArray::convert(vector<string> embed, bool _dap4, bool is_dap4_group) {
         }
     }
 
-#ifndef NDEBUG
+#if !NDEBUG
     for( const auto &chunk_size:d_chunksizes) 
         BESDEBUG("fonc", "FONcArray::CHUNK - chunk_size final: " <<chunk_size << endl);
 #endif
 
-    // if this array is a string array, then add the length dimension
-    if (d_array_type == NC_CHAR) {
-        // Calling intern_data() here is part of the 'streaming' refactoring.
-        // For the other types, the call can go in the write() implementations,
-        // but because strings in netCDF are arrays of char, a string array
-        // must have an added dimension (so a 1d string array becomes a 2d char
-        // array). To build the netCDF file, we need to know the dimensions of
-        // the array when the file is defined, not when the data are written.
-        // To know the size of the extra dimension used to hold the chars, we
-        // need to look at all the strings and find the biggest one. Thus, in
-        // order to define the variable for the netCDF file, we need to read
-        // string data long before we actually write it out. Kind of a drag,
-        // but not the end of the world. jhrg 5/18/21
-
-        // For NC_CHAR, the module needs to call the intern_data().  
-        // This routine is called in the convert(). So it should not called in define().
-        // FIXME Patch for HYRAX-1334 jhrg 2/14/24
-
-        if (d_is_dap4 || get_eval() == nullptr || get_dds() == nullptr)
-            d_a->intern_data();
-        else
-            d_a->intern_data(*get_eval(), *get_dds());
-
-        // get the data from the dap array
-        int array_length = d_a->length();
-        size_t max_length = 0;
-        for (int i = 0; i < array_length; i++) {
-            if (d_a->get_str()[i].size() > max_length) {
-                max_length = d_a->get_str()[i].size();
-            }
-        }
-        max_length++;
-
-        vector<string> empty_embed;
-        string lendim_name;
-        if (is_dap4_group == true) {
-            // Here is a quick implementation. 
-            // We just append the DimNameNum(globally defined)
-            // and then increase the number by 1.
-            ostringstream dim_suffix_strm;
-            dim_suffix_strm << "_len" << FONcDim::DimNameNum + 1;
-            FONcDim::DimNameNum++;
-            lendim_name = d_varname + dim_suffix_strm.str();
-
-        }
-        else
-            lendim_name = d_varname + "_len";
-
-        FONcDim *use_dim = find_dim(empty_embed, lendim_name, max_length, true);
-
-        if (use_dim->size() < static_cast<int>(max_length)) {
-            use_dim->update_size(max_length);
-        }
-
-        d_dim_sizes[d_ndims - 1] = use_dim->size();
-        d_dim_ids[d_ndims - 1] = use_dim->dimid();
-
-        //DAP4 dimension ID is false.
-        use_d4_dim_ids.push_back(false);
-        d_dims.push_back(use_dim);
-
-        // Adding this fixes the bug reported by GSFC where arrays of strings
-        // caused the handler to throw an error stating that 'Bad chunk sizes'
-        // were used. When the dimension of the string array was extended (because
-        // strings become char arrays in netcdf3/4), the numbers of dimensions
-        // in 'chunksizes' was not bumped up. The code below in convert() that
-        // set the chunk sizes then tried to access data that had never been set.
-        // jhrg 11/25/15
-        d_chunksizes.push_back(max_length <= MAX_CHUNK_SIZE ? max_length : MAX_CHUNK_SIZE);
-    }
-
-    // If this array has a single dimension, and the name of the array
-    // and the name of that dimension are the same, then this array
-    // might be used as a map for a grid defined elsewhere.
-    // Notice: DAP4 doesn't have Grid and the d_dont_use_it=true causes some
-    // variables not written to the  netCDF-4 file with group hierarchy.
-    // So need to have the if check. KY 2021-06-21
-    if(d_is_dap4 == false) {
-        if (!FONcGrid::InGrid && d_actual_ndims == 1 && d_a->name() == d_a->dimension_name(d_a->dim_begin())) {
-            // is it already in there?
-            const FONcMap *map = FONcGrid::InMaps(d_a);
-            if (!map) {
-                // This memory is/was leaked. jhrg 8/28/13
-               auto new_map = new FONcMap(this);
-                d_grid_maps.push_back(new_map);        // save it here so we can free it later. jhrg 8/28/13
-                FONcGrid::Maps.push_back(new_map);
-            }
-            else {
-                d_dont_use_it = true;
-            }
-        }
-    }
-
-    BESDEBUG("fonc", "FONcArray::convert() - done converting array " << d_varname << endl);
 }
 
 /** @brief Find a possible shared dimension in the global list
@@ -526,6 +534,22 @@ bool FONcArray::is_unlimited_dim(const string &dim_name) const {
         }
     }
     return ret_value;
+}
+
+bool FONcArray:: check_float_write_opt() const {
+
+    if (FONcRequestHandler::float_write_opt == false || d_a->get_dio_flag() || (d_array_type != NC_FLOAT && d_array_type != NC_DOUBLE) )
+        return false;
+    auto array_size_in_bytes = d_nelements*d_a->var()->width_ll();
+    // In this version, we don't consider the compression ratio since calculating the compression ratio may hurt the direct chunk IO performance. 
+#if 0
+    if (d_a->get_storage_size_ratio() >1 && d_a->get_storage_size_ratio() < FONcRequestHandler::float_write_opt_comp_ratio && array_size_in_bytes > FONcRequestHandler::float_write_opt_buffer_size)
+#endif
+    if (array_size_in_bytes > FONcRequestHandler::float_write_opt_buffer_size)
+        return true;
+    else 
+        return false;
+        
 }
 
 /** @brief define the DAP Array in the netcdf file
@@ -599,145 +623,7 @@ void FONcArray::define(int ncid) {
             }
         }
     
-#ifndef NBEBUG
-
-        if (fdio_flag) {
-            BESDEBUG("fonc","variable name is "<<d_varname << endl);
-            BESDEBUG("fonc","FONC direct io flag is true before calling the intern_data()"<<endl);
-        }
-        else {
-            BESDEBUG("fonc","variable name is "<<d_varname << endl);
-            BESDEBUG("fonc","FONC direct io flag is false before calling the intern_data()"<<endl);
-        }
-        
-        bool d_io_flag_phase_2 = d_a->get_dio_flag();
-        if (d_io_flag_phase_2) {
-            BESDEBUG("fonc","variable name is "<<d_varname << endl);
-            BESDEBUG("fonc","direct io flag is true before calling the intern_data()"<<endl);
-            Array::var_storage_info dmrpp_vs_info = d_a->get_var_storage_info();
-
-            BESDEBUG("fonc", "filters: "<<dmrpp_vs_info.filter<<endl);
-            for (const auto& def_lev:dmrpp_vs_info.deflate_levels) 
-                BESDEBUG("fonc", "deflate level: "<<def_lev<<endl);
-    
-            for (unsigned int i = 0; i < dmrpp_vs_info.chunk_dims.size(); i++) 
-                BESDEBUG("fonc", "chunk_dim["<<i<<"]: "<<dmrpp_vs_info.chunk_dims[i]<<endl);
-    
-            BESDEBUG("fonc","End of checking the chunk info. for the define mode.  "<<d_varname << endl);
-
-        }
-
-        
-#endif
-
-        // Obtain the direct IO flag
-        bool d_io_flag = d_a->get_dio_flag();
-    
-        if (!d_io_flag || !((d_a->get_var_storage_info()).has_filled_chunks)) {
-
-            BESDEBUG("fonc","nc_def_var_fill to NC_NOFILL  "<<d_varname << endl);
-            stax = nc_def_var_fill(ncid, d_varid, NC_NOFILL, nullptr );
-            if (stax != NC_NOERR) {
-                    string err = (string) "fileout.netcdf - " + "Failed to clear fill value for " + d_varname;
-                    FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
-            }
-        }
- 
-#ifndef NBEBUG
-        BESDEBUG("fonc", "d_io_flag after intern_data(): "<<d_io_flag<<endl);
-        
-        if (d_io_flag) {
-
-            Array::var_storage_info dmrpp_vs_info = d_a->get_var_storage_info();
-
-            BESDEBUG("fonc", "filters: "<<dmrpp_vs_info.filter<<endl);
-            for (const auto& def_lev:dmrpp_vs_info.deflate_levels) 
-                BESDEBUG("fonc", "deflate level: "<<def_lev<<endl);
-    
-            for (unsigned int i = 0; i < dmrpp_vs_info.chunk_dims.size(); i++) 
-                BESDEBUG("fonc", "chunk_dim["<<i<<"]: "<<dmrpp_vs_info.chunk_dims[i]<<endl);
-    
-            for (unsigned int i = 0; i<dmrpp_vs_info.var_chunk_info.size(); i++) {
-                BESDEBUG("fonc", "chunk index: "<<i<<" filter mask "<<dmrpp_vs_info.var_chunk_info[i].filter_mask<<endl);
-                BESDEBUG("fonc", "chunk index: "<<i<<" chunk_direct_io_offset "<<dmrpp_vs_info.var_chunk_info[i].chunk_direct_io_offset<<endl);
-                BESDEBUG("fonc", "chunk index: "<<i<<" chunk_buffer_size "<<dmrpp_vs_info.var_chunk_info[i].chunk_buffer_size<<endl);
-                
-                BESDEBUG("fonc", "chunk index: "<<i<<" coordinates are  "<<endl);
-                for (unsigned int j = 0; j<dmrpp_vs_info.var_chunk_info[i].chunk_coords.size(); j++)
-                    BESDEBUG("fonc", "coordinate index: "<<j<<" value "<<dmrpp_vs_info.var_chunk_info[i].chunk_coords[j]<<endl);
-            }
-        }
-
-        BESDEBUG("fonc", "FONcArray::define() netcdf-4 version is " << d_ncVersion << endl);
-
-#endif
-
-        if (isNetCDF4()) {
-            BESDEBUG("fonc", "FONcArray::define() Working netcdf-4 branch " << endl);
-
-            if (d_io_flag) {
-                // Use the direct chunk IO settings.
-                define_dio_filters(ncid);     
-            }
-            else {
-                if (FONcRequestHandler::chunk_size == 0)
-                    // I have no idea if chunksizes is needed in this case.
-                    stax = nc_def_var_chunking(ncid, d_varid, NC_CONTIGUOUS, d_chunksizes.data());
-                else
-                    stax = nc_def_var_chunking(ncid, d_varid, NC_CHUNKED, d_chunksizes.data());
-    
-                if (stax != NC_NOERR) {
-                    string err = "fileout.netcdf - Failed to define chunking for variable " + d_varname;
-                    FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
-                }
-    
-                // TODO Make this more adaptable to the Array's data type. Find out when it's
-                //  best to use shuffle, et c. jhrg 7/22/18
-                // The following code provides a way how to use shuffle. KY 11/2/23
-                if (FONcRequestHandler::use_compression) {
-    
-                    int shuffle = 0;
-                    // For integer, if the type size is >= 2, turn on the shuffle key always.
-                    // For other types, turn off the shuffle key by default.
-                    if (NC_SHORT == d_array_type || NC_USHORT == d_array_type || NC_INT == d_array_type ||
-                        NC_UINT == d_array_type || NC_INT64 == d_array_type || NC_UINT64 == d_array_type ||
-                        FONcRequestHandler::use_shuffle)                
-                        shuffle = 1;
-                    
-                    int deflate = 1;
-                    int deflate_level = 4;
-                    stax = nc_def_var_deflate(ncid, d_varid, shuffle, deflate, deflate_level);
-    
-                    if (stax != NC_NOERR) {
-                        string err = (string) "fileout.netcdf - Failed to define compression (deflate) level for variable "
-                                     + d_varname;
-                        FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
-                    }
-                }
-
-                // We find that increasing the chunk cache size only benefits large-size character array for NASA files. 
-                // So we only check if we need to increase the chunk cache for character array. 
-                // If we find it necessary to apply this to other datatypes, don't forget to count the datatype size. KY 2025-05-07
-                if (d_array_type == NC_CHAR) {
-
-                    BESDEBUG("fonc", "FONcArray::define() - Checking if we should increase HDF5 chunk cache. " << endl);
-                    // Chunk size is the number of elements in a chunk. chunk cache needs to be in byte. For character the datatype
-                    // is one byte, so we don't need to consider the datatype size but for other datatype, we need to multiply
-                    // the datatype size.
-                    size_t total_chunksizes = 1;
-                    for (const auto& chunk_size:d_chunksizes)
-                        total_chunksizes *= chunk_size;
-    
-                    // If the chunk size is greater than 4M, we increase the chunk cache size to be 64M.
-                    if (total_chunksizes  >NORMAL_CHUNK_CACHE_SIZE) {
-                        size_t cache_size = MAXIMUM_CHUNK_CACHE_SIZE;
-                        BESDEBUG("fonc", "FONcArray::define() - we increase the HDF5 chunk cache of this variable to 64MB. " << endl);
-                        // The number 521 is HDF5's default value for this parameter.
-                        nc_set_var_chunk_cache(ncid, d_varid, cache_size,521,1);
-                    }
-                }
-            }
-        }
+        define_chunk_info(ncid);
 
         // Largely revised the fillvalue check code and add the check for the DAP4 case. KY 2021-05-10
         if (d_is_dap4) {
@@ -766,6 +652,121 @@ void FONcArray::define(int ncid) {
     BESDEBUG("fonc", "FONcArray::define() - done defining array '" << d_varname << "'" << endl);
 }
 
+void FONcArray::define_chunk_info(int ncid) {
+
+    int stax = NC_NOERR;
+
+    // Obtain the direct IO flag
+    bool d_io_flag = d_a->get_dio_flag();
+    if (!d_io_flag || !((d_a->get_var_storage_info()).has_filled_chunks)) {
+
+        BESDEBUG("fonc","nc_def_var_fill to NC_NOFILL  "<<d_varname << endl);
+        stax = nc_def_var_fill(ncid, d_varid, NC_NOFILL, nullptr );
+        if (stax != NC_NOERR) {
+                string err = (string) "fileout.netcdf - " + "Failed to clear fill value for " + d_varname;
+                FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
+        }
+    }
+ 
+#if !NDEBUG
+    BESDEBUG("fonc", "d_io_flag before intern_data(): "<<d_io_flag<<endl);
+    
+    if (d_io_flag) {
+
+        Array::var_storage_info dmrpp_vs_info = d_a->get_var_storage_info();
+
+        BESDEBUG("fonc", "filters: "<<dmrpp_vs_info.filter<<endl);
+        for (const auto& def_lev:dmrpp_vs_info.deflate_levels) 
+            BESDEBUG("fonc", "deflate level: "<<def_lev<<endl);
+
+        for (unsigned int i = 0; i < dmrpp_vs_info.chunk_dims.size(); i++) 
+            BESDEBUG("fonc", "chunk_dim["<<i<<"]: "<<dmrpp_vs_info.chunk_dims[i]<<endl);
+
+        for (unsigned int i = 0; i<dmrpp_vs_info.var_chunk_info.size(); i++) {
+            BESDEBUG("fonc", "chunk index: "<<i<<" filter mask "<<dmrpp_vs_info.var_chunk_info[i].filter_mask<<endl);
+            BESDEBUG("fonc", "chunk index: "<<i<<" chunk_direct_io_offset "<<dmrpp_vs_info.var_chunk_info[i].chunk_direct_io_offset<<endl);
+            BESDEBUG("fonc", "chunk index: "<<i<<" chunk_buffer_size "<<dmrpp_vs_info.var_chunk_info[i].chunk_buffer_size<<endl);
+            
+            BESDEBUG("fonc", "chunk index: "<<i<<" coordinates are  "<<endl);
+            for (unsigned int j = 0; j<dmrpp_vs_info.var_chunk_info[i].chunk_coords.size(); j++)
+                BESDEBUG("fonc", "coordinate index: "<<j<<" value "<<dmrpp_vs_info.var_chunk_info[i].chunk_coords[j]<<endl);
+        }
+    }
+
+    BESDEBUG("fonc", "FONcArray::define() netcdf-4 version is " << d_ncVersion << endl);
+
+#endif
+
+    if (isNetCDF4()) {
+        BESDEBUG("fonc", "FONcArray::define() Working netcdf-4 branch " << endl);
+
+        if (d_io_flag) {
+            // Use the direct chunk IO settings.
+            define_dio_filters(ncid);     
+        }
+        else {
+            if (FONcRequestHandler::use_contiguous_storage)
+                stax = nc_def_var_chunking(ncid, d_varid, NC_CONTIGUOUS, nullptr);
+            else
+                stax = nc_def_var_chunking(ncid, d_varid, NC_CHUNKED, d_chunksizes.data());
+
+            if (stax != NC_NOERR) {
+                string err = "fileout.netcdf - Failed to define chunking for variable " + d_varname;
+                FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
+            }
+
+            // The following code provides a way how to use shuffle. KY 11/2/23
+            if (FONcRequestHandler::use_compression && FONcRequestHandler::use_contiguous_storage==false) {
+
+                int shuffle = 0;
+                // For integer, if the type size is >= 2, turn on the shuffle key always.
+                // For other types, turn off the shuffle key by default.
+                if (NC_SHORT == d_array_type || NC_USHORT == d_array_type || NC_INT == d_array_type ||
+                    NC_UINT == d_array_type || NC_INT64 == d_array_type || NC_UINT64 == d_array_type ||
+                    FONcRequestHandler::use_shuffle)                
+                    shuffle = 1;
+                
+                bool enable_float_write_opt = check_float_write_opt();
+                if (NC_SHORT == d_array_type || NC_USHORT == d_array_type || NC_INT == d_array_type ||
+                    NC_UINT == d_array_type || NC_INT64 == d_array_type || NC_UINT64 == d_array_type ||
+                    enable_float_write_opt == false) {
+                
+                    int deflate = 1;
+                    int deflate_level = 4;
+                    stax = nc_def_var_deflate(ncid, d_varid, shuffle, deflate, deflate_level);
+                    if (stax != NC_NOERR) {
+                        string err = (string) "fileout.netcdf - Failed to define compression (deflate) level for variable "
+                                     + d_varname;
+                        FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
+                    }
+                }
+            }
+
+            // We find that increasing the chunk cache size only benefits large-size character array for NASA files. 
+            // So we only check if we need to increase the chunk cache for character array. 
+            // If we find it necessary to apply this to other datatypes, don't forget to count the datatype size. KY 2025-05-07
+            if (d_array_type == NC_CHAR && FONcRequestHandler::use_contiguous_storage == false) {
+
+                BESDEBUG("fonc", "FONcArray::define() - Checking if we should increase HDF5 chunk cache. " << endl);
+                // Chunk size is the number of elements in a chunk. chunk cache needs to be in byte. For character the datatype
+                // is one byte, so we don't need to consider the datatype size but for other datatype, we need to multiply
+                // the datatype size.
+                size_t total_chunksizes = 1;
+                for (const auto& chunk_size:d_chunksizes)
+                    total_chunksizes *= chunk_size;
+
+                // If the chunk size is greater than 4M, we increase the chunk cache size to be 64M.
+                if (total_chunksizes  >NORMAL_CHUNK_CACHE_SIZE) {
+                    size_t cache_size = MAXIMUM_CHUNK_CACHE_SIZE;
+                    BESDEBUG("fonc", "FONcArray::define() - we increase the HDF5 chunk cache of this variable to 64MB. " << endl);
+                    // The number 521 is HDF5's default value for this parameter.
+                    nc_set_var_chunk_cache(ncid, d_varid, cache_size,521,1);
+                }
+            }
+        }
+    }
+}
+
 /**
  * @brief Private method to reduce code duplication in FONcArray::write(int ncid).
  * @tparam T Write an array of this C++ type
@@ -773,7 +774,6 @@ void FONcArray::define(int ncid) {
  */
 void FONcArray::write_nc_variable(int ncid, nc_type var_type) {
 
-    // Note: when fdio_flag is not true, the intern_data needs to be called here.
     // FIXME Patch for HYRAX-1334 jhrg 2/14/24
     if (d_is_dap4 || get_eval() == nullptr || get_dds() == nullptr)
         d_a->intern_data();
@@ -926,17 +926,9 @@ void FONcArray::write(int ncid) {
         // might be a mistake in the data model - using String for CHAR might not be
         // the best plan. Right now, it's what we have. jhrg 10/3/22
 
-        // Can we optimize for a special case where all strings are the same length?
-        // jhrg 10/3/22
-        // We don't need to consider the above special case after we optimize the general
-        // string write routine with one netcdf write call. In fact, the calculation
-        // of the equal_length increases the execution time.
-        // ky ?/?/25
         write_string_array(ncid);
     }
     else if (isNetCDF4_ENHANCED()) {
-        // If we support the netCDF-4 enhanced model, the unsigned integer
-        // can be directly mapped to the netcdf-4 unsigned integer.
         write_for_nc4_types(ncid);
     }
     else {
@@ -1059,70 +1051,37 @@ void FONcArray::write_string_array(int ncid) {
     vector<size_t> var_start(d_ndims);
 
     vector<char> text_data;
-    size_t last_dim_size = d_dim_sizes[d_ndims-1];
-    text_data.resize(d_a->length_ll()*last_dim_size);
-    
-    char * temp_buffer = text_data.data();
-    auto const &d_a_str = d_a->get_str();
-    for (int64_t  i = 0; i <d_a->length_ll();i++) {
-        memcpy(temp_buffer,d_a_str[i].c_str(),d_a_str[i].size()+1);
-        temp_buffer +=last_dim_size;
+
+    // For one-character string 
+    if (one_byte_string_array) {
+        text_data.resize(d_a->length_ll());
+        auto const &d_a_str = d_a->get_str();
+        for (int64_t  i = 0; i <d_a->length_ll();i++) 
+            text_data[i] = (d_a_str[i])[0];
+    } 
+    else {
+        size_t last_dim_size = d_dim_sizes[d_ndims-1];
+        text_data.resize(d_a->length_ll()*last_dim_size);
+        
+        char * temp_buffer = text_data.data();
+        auto const &d_a_str = d_a->get_str();
+        for (int64_t  i = 0; i <d_a->length_ll();i++) {
+            memcpy(temp_buffer,d_a_str[i].c_str(),d_a_str[i].size()+1);
+            temp_buffer +=last_dim_size;
+        }
     }
 
     for (int dim = 0; dim < d_ndims; dim++) {
         var_start[dim] = 0;
-    }
-    for (int dim = 0; dim < d_ndims; dim++) {
         var_count[dim] = d_dim_sizes[dim];
     }
 
     int stax = nc_put_vara_text(ncid, d_varid, var_start.data(), var_count.data(), text_data.data());
-
     if (stax != NC_NOERR) {
         string err = (string) "fileout.netcdf - Failed to create array of strings for " + d_varname;
         FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
     }
-
     d_a->get_str().clear();
-}
-
-/** @brief returns the name of the DAP Array
- *
- * @returns The name of the DAP Array
- */
-string FONcArray::name() {
-    return d_a->name();
-}
-
-/** @brief dumps information about this object for debugging purposes
- *
- * Displays the pointer value of this instance plus instance data,
- * including private data for this instance, and dumps the list of
- * dimensions for this array.
- *
- * @param strm C++ i/o stream to dump the information to
- */
-void FONcArray::dump(ostream &strm) const {
-    strm << BESIndent::LMarg << "FONcArray::dump - (" << (void *) this << ")" << endl;
-    BESIndent::Indent();
-    strm << BESIndent::LMarg << "name = " << d_varname << endl;
-    strm << BESIndent::LMarg << "ndims = " << d_ndims << endl;
-    strm << BESIndent::LMarg << "actual ndims = " << d_actual_ndims << endl;
-    strm << BESIndent::LMarg << "nelements = " << d_nelements << endl;
-    if (d_dims.size()) {
-        strm << BESIndent::LMarg << "dimensions:" << endl;
-        BESIndent::Indent();
-        vector<FONcDim *>::const_iterator i = d_dims.begin();
-        vector<FONcDim *>::const_iterator e = d_dims.end();
-        for (; i != e; i++) {
-            (*i)->dump(strm);
-        }
-        BESIndent::UnIndent();
-    }
-    else {
-        strm << BESIndent::LMarg << "dimensions: none" << endl;
-    }
-    BESIndent::UnIndent();
 }
 
 /** @brief write the data to netCDF-4 datatype
@@ -1138,11 +1097,6 @@ void FONcArray::write_for_nc4_types(int ncid) {
 
     d_is_dap4 = true;
 
-    // create array to hold data hyperslab
-    // DAP2 only supports unsigned BYTE. So here
-    // we don't include NC_BYTE (the signed BYTE, the same
-    // as 64-bit integer). KY 2020-03-20 
-    // Actually 64-bit integer is supported.
     switch (d_array_type) {
         case NC_BYTE:
         case NC_UBYTE:
@@ -1190,7 +1144,6 @@ void FONcArray::define_dio_filters(int ncid) {
 
     // Allocate filters for the direct IO.
     allocate_dio_nc4_def_filters(ncid, d_varid, has_fletcher_first, has_fletcher_last, has_shuffle, has_2deflates, has_1deflate, dmrpp_vs_info.deflate_levels);
-
 
 }
 
@@ -1296,6 +1249,7 @@ void FONcArray::write_direct_io_data(int ncid) {
         var_count[dim] = d_dim_sizes[dim];
 
     BESDEBUG("fonc", "FONcArray() - direct IO write " << endl);
+
     // The following call doesn't write any data but set up the necessary operations for sending data directly.
     int stax = nc_put_vara(ncid, d_varid, var_start.data(),var_count.data(),dummy_buffer);
     if (stax != NC_NOERR) {
@@ -1313,13 +1267,11 @@ void FONcArray::write_direct_io_data(int ncid) {
         memcpy (chunk_buf,d_a->get_buf()+vci.chunk_direct_io_offset,vci.chunk_buffer_size);
 
         stax = nc4_write_chunk(ncid, d_varid, vci.filter_mask, vci.chunk_coords.size(), (const size_t *)(vci.chunk_coords.data()),vci.chunk_buffer_size, chunk_buf);
+        delete[] chunk_buf;
         if (stax != NC_NOERR) {
             string err = "fileout.netcdf - nc4_write_chunk error for variable " + d_varname;
             FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
-
         }
-
-        delete[] chunk_buf;
     }
  
 }
@@ -1354,27 +1306,71 @@ void FONcArray::write_direct_subset_io_data(int ncid) {
 
         auto chunk_buf = new char[vci.chunk_buffer_size];
         memcpy (chunk_buf,d_a->get_buf()+vci.chunk_direct_io_offset,vci.chunk_buffer_size);
+
+#if !NDEBUG
         BESDEBUG("fonc", "FONcArray() - chunk_buffer_size: "<< vci.chunk_buffer_size <<endl);
         BESDEBUG("fonc", "FONcArray() - chunk_direct_io_offset: "<< vci.chunk_direct_io_offset <<endl);
         BESDEBUG("fonc", "FONcArray() - chunk_coords size: "<< vci.chunk_coords.size() <<endl);
+#endif
 
         vector<size_t> new_chunk_coords(d_ndims);   
         for (unsigned int i = 0; i<d_ndims;i++) {
             new_chunk_coords[i] = vci.chunk_coords[i] - orig_var_start[i];
+#if !NDEBUG
             BESDEBUG("fonc", "FONcArray() - chunk_coords[" << i <<"]="<< vci.chunk_coords[i] <<endl);
             BESDEBUG("fonc", "FONcArray() - orig_var_start[" << i <<"]="<< orig_var_start[i] <<endl);
             BESDEBUG("fonc", "FONcArray() - new_chunk_coords[" << i <<"]="<< new_chunk_coords[i] <<endl);
+#endif
         }
 
         stax = nc4_write_chunk(ncid, d_varid, vci.filter_mask, vci.chunk_coords.size(), (const size_t *)(new_chunk_coords.data()),vci.chunk_buffer_size, chunk_buf);
+        delete[] chunk_buf;
         if (stax != NC_NOERR) {
             string err = "fileout.netcdf - nc4_write_chunk error for variable " + d_varname;
             FONcUtils::handle_error(stax, err, __FILE__, __LINE__);
 
         }
 
-        delete[] chunk_buf;
     }
+}
+
+/** @brief returns the name of the DAP Array
+ *
+ * @returns The name of the DAP Array
+ */
+string FONcArray::name() {
+    return d_a->name();
+}
+
+/** @brief dumps information about this object for debugging purposes
+ *
+ * Displays the pointer value of this instance plus instance data,
+ * including private data for this instance, and dumps the list of
+ * dimensions for this array.
+ *
+ * @param strm C++ i/o stream to dump the information to
+ */
+void FONcArray::dump(ostream &strm) const {
+    strm << BESIndent::LMarg << "FONcArray::dump - (" << (void *) this << ")" << endl;
+    BESIndent::Indent();
+    strm << BESIndent::LMarg << "name = " << d_varname << endl;
+    strm << BESIndent::LMarg << "ndims = " << d_ndims << endl;
+    strm << BESIndent::LMarg << "actual ndims = " << d_actual_ndims << endl;
+    strm << BESIndent::LMarg << "nelements = " << d_nelements << endl;
+    if (d_dims.size()) {
+        strm << BESIndent::LMarg << "dimensions:" << endl;
+        BESIndent::Indent();
+        vector<FONcDim *>::const_iterator i = d_dims.begin();
+        vector<FONcDim *>::const_iterator e = d_dims.end();
+        for (; i != e; i++) {
+            (*i)->dump(strm);
+        }
+        BESIndent::UnIndent();
+    }
+    else {
+        strm << BESIndent::LMarg << "dimensions: none" << endl;
+    }
+    BESIndent::UnIndent();
 }
 
 

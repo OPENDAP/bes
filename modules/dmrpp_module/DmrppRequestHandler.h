@@ -77,6 +77,20 @@ public:
 
     static CurlHandlePool *curl_handle_pool;
 
+    static bool d_use_transfer_threads;
+    static unsigned long d_max_transfer_threads;
+    static unsigned long d_default_max_transfer_threads;
+    // The number of parallel transfers assumed when choosing between the buffer chunk and the super chunk.
+    // Never greater than d_max_transfer_threads. See DMRPP.DecisionParallelTransfers in dmrpp.conf.
+    static unsigned long d_decision_transfer_threads;
+    // The transfer time model used to choose between the buffer chunk and the super chunk:
+    //   estimated time (ms) = number of request rounds * d_decision_request_overhead_ms
+    //                         + bytes / d_decision_bytes_per_ms
+    // Variables (or buffer chunks) smaller than d_decision_small_size bytes always use the buffer chunk.
+    static unsigned long d_decision_bytes_per_ms;
+    static unsigned long d_decision_request_overhead_ms;
+    static unsigned long d_decision_small_size;
+
     static bool d_use_compute_threads;
     static unsigned long d_max_compute_threads;
     static unsigned long d_default_max_compute_threads;
@@ -85,21 +99,16 @@ public:
 
     static bool d_require_chunks;
 
-    // In the original DMR++ documents, the order of the filters used by the HDF5
-    // library when writing chunks was ignored. This lead to an unfortunate situation
-    // where the nominal order of 'deflate' and 'shuffle' were reversed for most
-    // (all?). But the older dmrpp handler code didn't care since it 'knew' how the
-    // filters should be applied. When we fixed the code to treat the order of the
-    // filters correctly, the old files failed with the new handler code. This flag
-    // is used to tell the DmrppCommon code that the filter information is being
-    // read from an old DMR++ document and the filter order needs to be corrected.
-    // This is a kludge, but it seems to work for the data in NGAP PROD as of 11/9/21.
-    // Newer additions will have newer DMR++ docs and those have a new xml attribute
-    // that makes it easy to identify them and not apply this hack. jhrg 11/9/21
-    static bool d_emulate_original_filter_order_behavior;
-
     static bool is_netcdf4_enhanced_response;
     static bool is_netcdf4_classic_response;
+    // Leave the following variables in case we need to consider the compression ratio for
+    // the fileout netCDF big floating variable write optimization.
+#if 0
+    static bool float_write_opt_fonc;
+    static bool float_write_opt_fonc_no_count_comp;
+    static unsigned long long float_write_opt_fonc_buffer_size;
+    static float float_write_opt_fonc_comp_ratio;
+#endif
     static bool disable_direct_io;
     static bool use_buffer_chunk;
 

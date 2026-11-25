@@ -42,10 +42,14 @@ addons:
       - libcurl4-openssl-dev
       - libcppunit-dev
       - libicu-dev
+      #
+      - libtirpc3
+      - libtirpc-dev
+      #
       - gcovr
       - grep
       - libfl-dev   # needed for focal, but not xenial. jhrg 1/18/24
-      - openjdk-17-jdk-headless
+      - openjdk-21-jdk-headless
 
 git:
   depth: 1
@@ -61,13 +65,7 @@ env:
     - CONFIGURE_OPTIONS=--disable-ncml
     - TESTSUITEFLAGS=-j7
     # Change this when libdap version numbers change
-    - LIBDAP_RPM_VERSION=3.21.1-0
-    # SONAR_LOGIN, made using "travis encrypt --org -r OPENDAP/bes SONAR_LOGIN=335df..."
-    - secure: "TmoFcgeIyAEjFyrlqB6rhdUhDqPJfxVZmT5fewgVHj0xm767VZ6DU21mM6ZHgNGyk99TzX0Gx/dwSqbsUj18hSSAvEa7fJQSKJ5IBJvTeMKhXn1DPPG9VpuZ4ti5afRDiNr6EJKbVxwBTkz+3798S8LajPuXGupYupir8IJQCt8="
-    # SONAR_MODULES_LOGIN, using "travis encrypt --org -r OPENDAP/bes SONAR_MODULES_LOGIN=42ba..."
-    - secure: "V3fMZgzMRRB0xFQMTvXf2fFPHIdwvg2y6bNFKqSGI5HP2sZEtc7XqSC4hjboR9RjnyZY/H1L/EuYQCS45gmJMsmtzo4g1Cn0oTfuPRJzDSi00jRlB1wUl5p1pU0Fdv2ffrGF4m6/SRfYFT0KkR/Tp8hdIoYx5/8R4MajysABMT4="
-    # SONAR_SUBMODULES_LOGIN, using "travis encrypt --org -r OPENDAP/bes SONAR_SUBMODULES_LOGIN=Q4aWrvS..."
-    - secure: "Q4aWrvSlKUY7413FNI6tHlWJdhVtjJxrtSBApJRe5fGTn/HEmod5n3O4o0elFhuYh0O57aYsYclD7t0lriKMPvPdY/s8CFAaIPSANhNRkD44MWYWCPyivl83BBUlhWgkqgWFcCEaTqCpF/8A0HlOF1TsE1KKyQSns7snqgWTfSA="    # AWS_ACCESS_KEY_ID
+    - LIBDAP_RPM_VERSION=3.22.1-0
     # AWS_ACCESS_KEY_ID
     # user == travis-bes
     - secure: "ZfL1IPX5zab1HWkJTlNPHroyUOp2lhAlcCH6UXDEL/yXpKoRCNkSo/CILM20DsjBckGys/7chom6uIoOilLu9Tp/6nPwkYlOe5DjgDt/qqKutclk9QBfrwU7WHRUOiEOESZl3Knd6B+GzuBZe8nrJzJhZWT54VFiOlEAGeIiFwo="
@@ -89,7 +87,7 @@ before_install:
   - pip install --user awscli
   # fix for Java 17 install for Sonar from Travis CI support. jhrg 1/23/24
   # see the apt-get package install above. jhrg 10/17/25
-  - export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+  - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
   - export PATH="$JAVA_HOME/bin:$PATH"
   # curl -s "https://get.sdkman.io" | bash
   # source "$HOME/.sdkman/bin/sdkman-init.sh"
@@ -131,9 +129,9 @@ before_script:
 
 stages:
   - name: build-and-test
-  - name: build-docker
   - name: scan
     if:  branch = master
+  - name: build-docker
   - name: hyrax-olfs-trigger
     if: type != pull_request OR branch =~ ^(.*-test-deploy)$
     # A way to skip a stage. jhrg 1/26/23
@@ -142,25 +140,39 @@ stages:
 
 jobs:
   include:
+    # build-and-test
     - stage: build-and-test
       name: "check"
       script:
-        - export BES_BUILD=main
-        # - export RUNTESTFLAGS="-v"
-        - autoreconf --force --install --verbose
-        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
-        - export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
-        - echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
-        - make -j16 && make install && besctl start && make check -j16 && besctl stop
+        # We use fail on error (set -e) for building and
+        # starting the bes.
+        - |
+          set -e
+          export BES_BUILD=main
+          # - export RUNTESTFLAGS="-v"
+          export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
+          echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
+          autoreconf --force --install --verbose
+          ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
+          make -j16
+          make install  
+          besctl start
+          ./travis/mk_local.sh check
+          besctl stop
 
+    # build-and-test
     - stage: build-and-test
       name: "distcheck"
       script:
         - export BES_BUILD=distcheck
+        - export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
+        - echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
         - autoreconf --force --install --verbose
         - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
-        - make distcheck -j16 GZIP_ENV=--fast
+        - ./travis/mk_local.sh distcheck
 
+
+    # build-and-test
     - stage: build-and-test
       name: "dist"
       script:
@@ -176,42 +188,13 @@ jobs:
         - mv bes-*.tar.gz bes-$SOURCE_VERSION.tar.gz
         - cp bes-$SOURCE_VERSION.tar.gz bes-snapshot.tar.gz
 
-    - stage: build-docker
-      name: "Build docker image bes_core:-el8"
-      script:
-        - set -e
-        - |
-          export BES_BUILD=docker-el8
-          echo "branch name ${TRAVIS_PULL_REQUEST_BRANCH:-$TRAVIS_BRANCH}"
-          export DOCKER_NAME="bes_core"
-          export BUILDER_BASE_IMAGE="opendap/rocky8_hyrax_builder:latest"
-          export FINAL_BASE_IMAGE="rockylinux:8"
-          export DIST=el8
-          export OS=rocky8
-          export SNAPSHOT_IMAGE_TAG="opendap/${DOCKER_NAME}:snapshot-${DIST}"
-          export BES_REPO_DIR=${TRAVIS_BUILD_DIR}
-        - ./travis/build-rhel-docker.sh
-        # Note: We need downstream access to the environment variable
-        # `BUILD_VERSION_TAG` that can only be determined AFTER the image
-        # is built:
-        - |
-          export BES_VERSION="$(docker run --rm ${SNAPSHOT_IMAGE_TAG} -c 'cat bes_VERSION')"
-          export BUILD_VERSION_TAG="opendap/${DOCKER_NAME}:${BES_VERSION}-${DIST}"
-          echo "Tagging image with BES version: ${BUILD_VERSION_TAG}"
-          docker tag ${SNAPSHOT_IMAGE_TAG} ${BUILD_VERSION_TAG}
-        # Uncomment the following to push a test image for a non-test-deploy pull request
-        # - |
-        #   export DEBUGGING_TAG="opendap/${DOCKER_NAME}:${BES_VERSION}-${DIST}-pull-request-test-image"
-        #   docker tag ${SNAPSHOT_IMAGE_TAG} ${DEBUGGING_TAG}
-        #   echo $DOCKER_HUB_PWSD | docker login -u $DOCKER_HUB_UID --password-stdin
-        #   docker push ${DEBUGGING_TAG}
-
+    # build-docker
     - stage: build-docker
       name: "Build docker image bes_core:-el9"
       script:
-        - set -e
         - |
           export BES_BUILD=docker-el9
+          echo "BUILDING: $BES_BUILD"
           echo "branch name ${TRAVIS_PULL_REQUEST_BRANCH:-$TRAVIS_BRANCH}"
           export DOCKER_NAME="bes_core"
           export BUILDER_BASE_IMAGE="opendap/rocky9_hyrax_builder:latest"
@@ -220,7 +203,11 @@ jobs:
           export OS=rocky9
           export SNAPSHOT_IMAGE_TAG="opendap/${DOCKER_NAME}:snapshot-${DIST}"
           export BES_REPO_DIR=${TRAVIS_BUILD_DIR}
+        #
+        # Run the build, exit on failure.
         - ./travis/build-rhel-docker.sh
+
+        #
         # Note: We need downstream access to the environment variable
         # `BUILD_VERSION_TAG` that can only be determined AFTER the image
         # is built:
@@ -230,37 +217,29 @@ jobs:
           echo "Tagging image with BES version: ${BUILD_VERSION_TAG}"
           docker tag ${SNAPSHOT_IMAGE_TAG} ${BUILD_VERSION_TAG}
 
+    # scan
     - stage: scan
       name: "scan bes"
       script:
       - export BES_BUILD=sonar-bes-framework
-      - autoreconf --force --install --verbose
-      - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer --enable-coverage
-      - build-wrapper-linux-x86-64 --out-dir bw-output make -j16
-      - sonar-scanner -Dproject.settings=sonar-bes-framework.properties -Dsonar.login=$SONAR_LOGIN
-      - curl -s https://sonarcloud.io/api/project_badges/quality_gate?project=opendap-bes | grep "QUALITY GATE PASS"
+      - ./travis/sonar_scan_and_gate.sh opendap-bes sonar-bes-framework.properties
 
+    # scan
     - stage: scan
       name: "scan bes-modules-1"
       script:
         - export BES_BUILD=sonar-bes-modules
-        - autoreconf --force --install --verbose
-        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer  --enable-coverage
-        - build-wrapper-linux-x86-64 --out-dir bw-output make -j16
-        - sonar-scanner -Dproject.settings=sonar-bes-modules-1.properties -Dsonar.login=$SONAR_MODULES_LOGIN
-        - curl -s https://sonarcloud.io/api/project_badges/quality_gate?project=opendap-bes-modules | grep "QUALITY GATE PASS"
+        - ./travis/sonar_scan_and_gate.sh opendap-bes-modules sonar-bes-modules-1.properties
 
+    # scan
     - stage: scan
       name: "scan bes-hdf-handlers"
       script:
         - export BES_BUILD=sonar-bes-hdf-handlers
-        - autoreconf --force --install --verbose
-        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer  --enable-coverage
-        - build-wrapper-linux-x86-64 --out-dir bw-output make -j16
-        - sonar-scanner -Dproject.settings=sonar-bes-hdf-handlers.properties -Dsonar.login=$SONAR_SUBMODULES_LOGIN
         # We call the hdf4/5 handlers scan opendap-bes-submodules for historical reasons. jhrg 1/13/22
-        - curl -s https://sonarcloud.io/api/project_badges/quality_gate?project=opendap-bes-submodules | grep "QUALITY GATE PASS"
+        - ./travis/sonar_scan_and_gate.sh opendap-bes-submodules sonar-bes-hdf-handlers.properties
 
+    # hyrax-olfs-trigger
     - stage: hyrax-olfs-trigger
       name: "Hyrax OLFS Trigger"
       script:
@@ -270,8 +249,6 @@ jobs:
         - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --with-build=$BES_BUILD_NUMBER
         - ./travis/trigger-olfs-build.sh
 
-after_script:
-  - ./travis/upload-test-results.sh
 
 before_deploy:
   - export DEPLOY="S3"
@@ -289,7 +266,7 @@ deploy:
     access_key_id: $AWS_ACCESS_KEY_ID
     secret_access_key: $AWS_SECRET_ACCESS_KEY
     bucket: opendap.travis.build
-    skip_cleanup: true
+    cleanup: false
     local_dir: $TRAVIS_BUILD_DIR/package
     on:
       all_branches: true

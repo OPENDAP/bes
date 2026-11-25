@@ -101,6 +101,8 @@ dnl t_string is derived from an hdf5 file
 AT_BESCMD_RESPONSE_SCRUB_DATES_TEST(bescmd/t_string.0.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/t_string.1.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/t_string.2.bescmd)
+
+
 AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/t_wrong_fvalue_type_all_classic.h5.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/t_wrong_fvalue_type_all_classic_dap4.h5.bescmd)
 dnl Tests that require handlers other than dapreader
@@ -186,6 +188,8 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_cf_grp.h5.2.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/simple_nc4.nc.h5.2.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_group_scalar.h5.2.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_grp_string.h5.2.bescmd)
+dnl t_string_enhanced dmrpp that has special mapping for one-character string
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_string_enhanced.h5.dmrpp.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/simple_nc4.nc_constraint.h5.2.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/simple_nc4.nc_constraint_2.h5.2.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/dim_scale_smix.h5_local_constraint.2.bescmd)
@@ -281,6 +285,7 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_int_scalar.h5.dmrpp.bes
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_scalar_dset_float_be.h5.dmrpp.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/FValue_c_b.h5.dmrpp.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/FValue_string_sca.h5.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/FValue_string_sca.h5.legacy.dmrpp.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/netcdf_3_two_chunks_deflate.dmrpp.bescmd)
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/d_size_uint8_comp.h5.dmrpp.bescmd], [bes.conf])
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/One_chunk_s_c_full_constraint.dmrpp.bescmd)
@@ -414,6 +419,8 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/sinusoid.hdf.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/sinusoid_ll_constraint.hdf.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/grid_2_2d_ps.hdf.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/grid_1_2d.hdf.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/sds_two_linked_blocks_merged_one.hdf.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/sds_two_linked_blocks.hdf.legacy.dmrpp.bescmd)
 
 #HDF4 CF 
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/SDS_simple_comp.hdf.dap2.bescmd], [bes.h4cf.conf])
@@ -461,8 +468,14 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/part_chunk_data_unlim_com
 
 # Direct chunk IO for the unlimited dimension subset cases.
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/h5_six_big_chunks_comp.h5.dmrpp_constraint_2_1.bescmd)
+
+# Direct chunk IO: the chunk size is bigger than the array size, the direct IO subset still works.
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/nc4_unlimited_1_big_comp.nc.dmrpp_constraint.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/nc4_group_unlimited_comp.h5.dmrpp_constraint.bescmd)
+
+# Direct chunk IO for the unlimited dimension one chunk and chunk size is the array size, the direct IO subset still works.
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/unlimited_chunked_dio_constraint_nc4.dmrpp.bescmd)
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/unlimited_chunked_dio_constraint_nc4.dmrpp.compression.bescmd],[bes.nc4.grp.conf])
 
 # Dmrpp different subset cases, testing the find_needed_chunks_simple
 # var1: stride 1 normal case var2: stride 1 corner case var3: big stride case 
@@ -479,6 +492,31 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/h5_odd_chunk_size_comp_di
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/h5_less_odd_chunk_size_comp.h5.dmrpp.compression.bescmd],[bes.nc4.grp.conf])
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/h5_odd_chunk_size_comp2_dio_constraint.h5.dmrpp.compression.bescmd],[bes.nc4.grp.conf])
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/h5_odd_chunk_size_comp2_no_dio_constraint.h5.dmrpp.compression.bescmd],[bes.nc4.grp.conf])
+
+# Buffer chunk parallel data transfer tests
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size_comp_dio_constraint.h5.dmrpp.bescmd], [bes.nc4.grp.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size.h5.dmrpp.bescmd], [bes.nc4.grp.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_less_odd_chunk_size_comp.h5.dmrpp.bescmd],[bes.nc4.grp.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size_comp_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_less_odd_chunk_size_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/lnumbers.bin.comprehensive_constraint.dmrpp.bescmd],[bes.nc4.grp.p.transfer.conf])
+
+# Super chunk sequential data transfer tests
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size_comp_dio_constraint.h5.dmrpp.bescmd], [bes.nc4.grp.dmrpp.superchunk.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size.h5.dmrpp.bescmd], [bes.nc4.grp.dmrpp.superchunk.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_less_odd_chunk_size_comp.h5.dmrpp.bescmd],[bes.nc4.grp.dmrpp.superchunk.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size_comp_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.dmrpp.superchunk.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_less_odd_chunk_size_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.dmrpp.superchunk.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/lnumbers.bin.comprehensive_constraint.dmrpp.bescmd],[bes.nc4.grp.dmrpp.superchunk.conf])
+
+
+# Super chunk parallel data transfer tests
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size_comp_dio_constraint.h5.dmrpp.bescmd], [bes.nc4.grp.dmrpp.superchunk.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size.h5.dmrpp.bescmd], [bes.nc4.grp.dmrpp.superchunk.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_less_odd_chunk_size_comp.h5.dmrpp.bescmd],[bes.nc4.grp.dmrpp.superchunk.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_odd_chunk_size_comp_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.dmrpp.superchunk.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/h5_less_odd_chunk_size_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.dmrpp.superchunk.p.transfer.conf])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/lnumbers.bin.comprehensive_constraint.dmrpp.bescmd],[bes.nc4.grp.dmrpp.superchunk.p.transfer.conf])
 
 
 #Disable direct IO tests
@@ -506,3 +544,33 @@ AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/FValue_chunks_par
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/FValue_chunks_partial_fill_compress.h5.dmrpp.bescmd],[bes.nc4.grp.conf])
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/FValue_chunks_partial_fill_compress_attr_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.conf])
 
+# The big floating-point array optimization test
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_VAR_PROPERTY([bescmd/t_cf_1dllzs_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.conf],[temp])
+AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_VAR_PROPERTY([bescmd/t_cf_1dllzs_constraint.h5.dmrpp.bescmd],[bes.nc4.grp.float_write_opt.conf],[temp])
+
+# The fixed-size string array dmrpp tests
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/special_fixed_str_array.h5.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/special_fixed_str_array.h5.dmrpp_constrained.bescmd)
+
+# The variable-length string array dmrpp test
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_big_vl_str_dset2.h5.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/vl_str_array.h5.dmrpp_constrained.bescmd)
+
+# The wrong order fletch32 order test(should be fletcher32, shuffle,deflate, but it is legal to have shuffle, deflate and fletcher32)
+# The dio currently doesn't work for the wrong order.
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/One_chunk_shuf_deflate_fletcher.h5.dmrpp.bescmd)
+
+# utf-8 dmrpp test
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/utf8_vlen_str.h5.dmrpp.bescmd)
+
+#max response size, we only need to check the ncdump header for the successful responses.
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_HDR(bescmd/two_arrays_16x16.h5.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_EXPECTED_FAILURE(bescmd/two_arrays_16x16.h5_no_dio.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_EXPECTED_FAILURE(bescmd/two_arrays_32x16.h5.dmrpp.bescmd)
+
+#max response size for the subset cases, we only need to check the header for the successful responses.
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_HDR(bescmd/two_arrays_16x16.h5_no_dio_constraint.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_HDR(bescmd/two_arrays_multi_chunks_32x16.h5_constraint.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_EXPECTED_FAILURE(bescmd/two_arrays_16x16.h5_no_dio_constraint2.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_EXPECTED_FAILURE(bescmd/two_arrays_multi_chunks_32x16.h5_constraint2.dmrpp.bescmd)
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_EXPECTED_FAILURE(bescmd/two_arrays_multi_chunks_32x16.h5_constraint3.dmrpp.bescmd)

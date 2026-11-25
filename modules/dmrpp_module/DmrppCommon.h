@@ -35,6 +35,7 @@
 #include <pugixml.hpp>
 
 #include <libdap/Type.h>
+#include "Chunk.h"
 
 namespace libdap {
 class DMR;
@@ -169,12 +170,17 @@ public:
 
     virtual ~DmrppCommon()= default;
 
+    virtual void release_chunk_read_buffer() const{
+        for (auto &chunk: d_chunks)
+            chunk->release_chunk_buffer();
+    }
+
     /// @brief Return the names of all the filters in the order they were applied
     virtual std::string get_filters() const {
         return d_filters;
     }
 
-    void set_filter(const std::string &value);
+    void set_filter(const std::string &value, bool use_original_filter_order = false);
 
     const std::vector<unsigned int> & get_deflate_levels() const { return deflate_levels;}
     void set_deflate_levels(const std::vector<unsigned int>& def_levels) {

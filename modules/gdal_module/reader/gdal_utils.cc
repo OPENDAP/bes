@@ -24,11 +24,10 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <algorithm>
 
 #include <gdal.h>
 #include <cpl_string.h>
-
-//#define DODS_DEBUG 1
 
 #include <libdap/Byte.h>
 #include <libdap/UInt16.h>
@@ -64,18 +63,7 @@ using namespace libdap;
 
 static void attach_str_attr_item(AttrTable *parent_table, const char *pszKey, const char *pszValue)
 {
-    //string oQuotedValue;
-#if 0
-    char *pszEscapedText = CPLEscapeString(pszValue, -1,
-    CPLES_BackslashQuotable);
-#endif
-
-    //parent_table->append_attr(pszKey, "String", pszEscapedText /*oQuotedValue*/);
     parent_table->append_attr(pszKey, "String", pszValue /*oQuotedValue*/);
-
-#if 0
-    CPLFree(pszEscapedText);
-#endif
 }
 
 /************************************************************************/
@@ -85,16 +73,15 @@ static void attach_str_attr_item(AttrTable *parent_table, const char *pszKey, co
 /*      attach it to the passed container.                              */
 /************************************************************************/
 
-static void translate_metadata(char **md, AttrTable *parent_table)
+static void translate_metadata(CSLConstList md, AttrTable *parent_table)
 {
     AttrTable *md_table;
-    int i;
 
     md_table = parent_table->append_container(string("Metadata"));
 
-    for (i = 0; md != NULL && md[i] != NULL; i++) {
+    for (int i = 0; md != nullptr && md[i] != nullptr; i++) {
         const char *pszValue;
-        char *pszKey = NULL;
+        char *pszKey = nullptr;
 
         pszValue = CPLParseNameValue(md[i], &pszKey);
 
@@ -126,25 +113,21 @@ static void build_global_attributes(const GDALDatasetH& hDS, AttrTable* attr_tab
         int nYSize = GDALGetRasterYSize(hDS);
 
         dfMaxX =
-            MAX(MAX(adfGeoTransform[0], adfGeoTransform[0] + adfGeoTransform[1] * nXSize),
-                MAX(adfGeoTransform[0] + adfGeoTransform[2] * nYSize, adfGeoTransform[0] + adfGeoTransform[2] * nYSize + adfGeoTransform[1] * nXSize));
+            max(max(adfGeoTransform[0], adfGeoTransform[0] + adfGeoTransform[1] * nXSize),
+                max(adfGeoTransform[0] + adfGeoTransform[2] * nYSize, adfGeoTransform[0] + adfGeoTransform[2] * nYSize + adfGeoTransform[1] * nXSize));
         dfMinX =
-            MIN(MIN(adfGeoTransform[0], adfGeoTransform[0] + adfGeoTransform[1] * nXSize),
-                MIN(adfGeoTransform[0] + adfGeoTransform[2] * nYSize, adfGeoTransform[0] + adfGeoTransform[2] * nYSize + adfGeoTransform[1] * nXSize));
+            min(min(adfGeoTransform[0], adfGeoTransform[0] + adfGeoTransform[1] * nXSize),
+                min(adfGeoTransform[0] + adfGeoTransform[2] * nYSize, adfGeoTransform[0] + adfGeoTransform[2] * nYSize + adfGeoTransform[1] * nXSize));
         dfMaxY =
-            MAX(MAX(adfGeoTransform[3], adfGeoTransform[3] + adfGeoTransform[4] * nXSize),
-                MAX(adfGeoTransform[3] + adfGeoTransform[5] * nYSize, adfGeoTransform[3] + adfGeoTransform[5] * nYSize + adfGeoTransform[4] * nXSize));
+            max(max(adfGeoTransform[3], adfGeoTransform[3] + adfGeoTransform[4] * nXSize),
+                max(adfGeoTransform[3] + adfGeoTransform[5] * nYSize, adfGeoTransform[3] + adfGeoTransform[5] * nYSize + adfGeoTransform[4] * nXSize));
         dfMinY =
-            MIN(MIN(adfGeoTransform[3], adfGeoTransform[3] + adfGeoTransform[4] * nXSize),
-                MIN(adfGeoTransform[3] + adfGeoTransform[5] * nYSize, adfGeoTransform[3] + adfGeoTransform[5] * nYSize + adfGeoTransform[4] * nXSize));
+            min(min(adfGeoTransform[3], adfGeoTransform[3] + adfGeoTransform[4] * nXSize),
+                min(adfGeoTransform[3] + adfGeoTransform[5] * nYSize, adfGeoTransform[3] + adfGeoTransform[5] * nYSize + adfGeoTransform[4] * nXSize));
 
         attr_table->append_attr("Northernmost_Northing", "Float64", CPLSPrintf("%.16g", dfMaxY));
         attr_table->append_attr("Southernmost_Northing", "Float64", CPLSPrintf("%.16g", dfMinY));
         attr_table->append_attr("Easternmost_Easting", "Float64", CPLSPrintf("%.16g", dfMaxX));
-#if 0
-        // Gareth Williams pointed out this typo. jhrg 9/26/19
-        attr_table->append_attr("Westernmost_Northing", "Float64", CPLSPrintf("%.16g", dfMinX));
-#endif
         attr_table->append_attr("Westernmost_Easting", "Float64", CPLSPrintf("%.16g", dfMinX));
 
         snprintf(szGeoTransform, 200, "%.16g %.16g %.16g %.16g %.16g %.16g", adfGeoTransform[0], adfGeoTransform[1],
@@ -156,15 +139,14 @@ static void build_global_attributes(const GDALDatasetH& hDS, AttrTable* attr_tab
     /* -------------------------------------------------------------------- */
     /*      Metadata.                                                       */
     /* -------------------------------------------------------------------- */
-    char** md;
-    md = GDALGetMetadata(hDS, NULL);
+    auto md = GDALGetMetadata(hDS, NULL);
     if (md != NULL) translate_metadata(md, attr_table);
 
     /* -------------------------------------------------------------------- */
     /*      SRS                                                             */
     /* -------------------------------------------------------------------- */
     const char* pszWKT = GDALGetProjectionRef(hDS);
-    if (pszWKT != NULL && strlen(pszWKT) > 0) attach_str_attr_item(attr_table, "spatial_ref", pszWKT);
+    if (pszWKT != nullptr && strnlen(pszWKT, 4096) > 0) attach_str_attr_item(attr_table, "spatial_ref", pszWKT);
 }
 
 /**
@@ -211,7 +193,7 @@ static void build_variable_attributes(const GDALDatasetH &hDS, AttrTable *band_a
     /* -------------------------------------------------------------------- */
     /*      Description.                                                    */
     /* -------------------------------------------------------------------- */
-    if (GDALGetDescription(hBand) != NULL && strlen(GDALGetDescription(hBand)) > 0) {
+    if (GDALGetDescription(hBand) != nullptr && strnlen(GDALGetDescription(hBand), 4096) > 0) {
         attach_str_attr_item(band_attr, "Description", GDALGetDescription(hBand));
     }
 
@@ -226,8 +208,8 @@ static void build_variable_attributes(const GDALDatasetH &hDS, AttrTable *band_a
     /* -------------------------------------------------------------------- */
     /*      Band Metadata.                                                  */
     /* -------------------------------------------------------------------- */
-    char **md = GDALGetMetadata(hBand, NULL);
-    if (md != NULL) translate_metadata(md, band_attr);
+    char **md = GDALGetMetadata(hBand, nullptr);
+    if (md != nullptr) translate_metadata(md, band_attr);
 
     /* -------------------------------------------------------------------- */
     /*      Colormap.                                                       */
@@ -235,7 +217,7 @@ static void build_variable_attributes(const GDALDatasetH &hDS, AttrTable *band_a
     GDALColorTableH hCT;
 
     hCT = GDALGetRasterColorTable(hBand);
-    if (hCT != NULL) {
+    if (hCT != nullptr) {
         AttrTable *ct_attr;
         int iColor, nColorCount = GDALGetColorEntryCount(hCT);
 

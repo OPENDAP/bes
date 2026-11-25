@@ -38,6 +38,7 @@
 #include "CurlHandlePool.h"
 #include "Chunk.h"
 #include "CredentialsManager.h"
+#include "NgapServiceChaining.h"
 
 #define CURL_VERBOSE 0  // Logs curl info to the bes.log
 
@@ -231,15 +232,24 @@ void dmrpp_easy_handle::read_data() {
     if (d_url->protocol() == HTTPS_PROTOCOL || d_url->protocol() == HTTP_PROTOCOL) {
         try {
             // This code throws an exception if there is a problem. jhrg 11/16/23
-            curl::super_easy_perform(d_handle);
+            // Here we use a lamda to reset the bytes_read be 0 before retrying the fetch of data.
+            // We also clear the previous retryable error in this stage.
+            curl::super_easy_perform(d_handle, [this]() {
+                                                         d_chunk->set_bytes_read(0);
+                                                         d_chunk->clear_retryable_s3_error();
+                                                        });
+
         }
         catch (http::HttpError &http_error) {
-            string err_msg = prolog + "Hyrax encountered a Service Chaining Error while attempting to acquire "
-                             "granule data from a remote source.\n"
-                             "This could be a problem with TEA (the AWS URL signing authority),\n"
-                             "or with accessing data granule at its resident location (typically S3).\n"
-                             + http_error.get_message();
-            http_error.set_message(err_msg);
+            if (ngap::is_ngap_request() && ngap::is_http_5xx(http_error.http_status())) {
+                ngap::add_service_chaining_message(http_error, prolog,
+                                                   "attempting to acquire granule data from a remote source. "
+                                                   "This could be a problem with an EDC service or with a data granule at its resident location.");
+            }
+            else {
+                http_error.set_message(prolog + "Error while attempting to acquire granule data from a remote source. "
+                                       + http_error.get_message());
+            }
             throw;
         }
 
@@ -407,7 +417,7 @@ CurlHandlePool::get_easy_handle(Chunk *chunk) {
                             "s3");
 
 
-            handle->d_request_headers = curl::append_http_header((curl_slist *) nullptr, "Authorization", auth_header);
+            handle->d_request_headers = curl::append_http_header((curl_slist *) nullptr, AUTHORIZATION_REQUEST_HEADER_KEY, auth_header);
             handle->d_request_headers = curl::append_http_header(handle->d_request_headers, "x-amz-content-sha256",
                                                                  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
             handle->d_request_headers = curl::append_http_header(handle->d_request_headers, "x-amz-date",
@@ -425,7 +435,7 @@ CurlHandlePool::get_easy_handle(Chunk *chunk) {
             string edl_token = credentials->get("edl_token");
             if (!edl_token.empty()) {
                 INFO_LOG(prolog << "Using EDL Token for URL: " << handle->d_url->get_url_no_query() << '\n');
-                handle->d_request_headers = curl::append_http_header(handle->d_request_headers, "Authorization", edl_token);
+                handle->d_request_headers = curl::append_http_header(handle->d_request_headers, AUTHORIZATION_REQUEST_HEADER_KEY, edl_token);
                 res = curl_easy_setopt(handle->d_handle, CURLOPT_HTTPHEADER, handle->d_request_headers);
                 curl::eval_curl_easy_setopt_result(res, prolog, "CURLOPT_HTTPHEADER", handle->d_errbuf.data(), __FILE__, __LINE__);
             }

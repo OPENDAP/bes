@@ -45,6 +45,7 @@
 #include <libdap/Array.h>
 #include <libdap/Grid.h>
 #include <libdap/Sequence.h>
+#include <libdap/util.h> 
 
 #include <BESResponseObject.h>
 #include <BESDapResponseBuilder.h>
@@ -136,6 +137,8 @@ FONcTransform::~FONcTransform() {
     // _dmr is not managed by the BESDMRResponse class in this code. However,
     // _dds still is. jhrg 8/13/21
     delete _dmr;
+
+    close_nc_file();
 }
 
 /**
@@ -301,7 +304,6 @@ void FONcTransform::transform_dap2() {
     besDRB.set_async_accepted(d_dhi->data[ASYNC]);
     besDRB.set_store_result(d_dhi->data[STORE_RESULT]);
 
-
     // This function is used by all fileout modules, and they need to include the attributes in data access.
     // So obtain the attributes if necessary. KY 2019-10-30
     if (bdds->get_ia_flag() == false) {
@@ -314,6 +316,7 @@ void FONcTransform::transform_dap2() {
 
     // Split constraint into two halves; stores the function and non-function parts in this instance.
     besDRB.split_ce(eval);
+
     // If there are functions, parse them and eval.
     // Use that DDS and parse the non-function ce
     // Serialize using the second ce and the second dds
@@ -464,10 +467,11 @@ void FONcTransform::transform_dap2() {
         stax = nc_close(_ncid);
         if (stax != NC_NOERR)
             FONcUtils::handle_error(stax, "File out netcdf, unable to close: " + _localfile, __FILE__, __LINE__);
+        _ncid = -1;
 
     }
     catch (const BESError &e) {
-        (void) nc_close(_ncid); // ignore the error at this point
+        close_nc_file(); // ignore the error at this point
         throw;
     }
 }
@@ -499,6 +503,242 @@ void FONcTransform::throw_if_dap4_response_too_big(DMR *dmr, const string &dap4_
     }
 }
 
+/**
+ * @brief Size, in bytes, of one variable that is marked for transmission.
+ *
+ * The size takes the current constraint (subset) into account. With an empty
+ * constraint every variable is marked, so this is also the whole-file size.
+ * String/URL arrays are counted as 2 bytes per element (as in
+ * dap_utils::compute_response_size_and_inv_big_vars()) because width_ll()
+ * returns sizeof(std::string) per element.
+ *
+ * @param var The variable.
+ * @param adjust_for_dio If true and var is an Array whose dio flag is set, an
+ * integer array counts as 1/10 and a float array as 1/5 of its size, an
+ * estimate of the compressed size that direct IO will write. Fields of a
+ * Structure/Sequence are never adjusted: the transform only evaluates direct
+ * IO for group-level arrays.
+ * @return The size in bytes; 0 if the variable is not marked to be sent.
+ */
+uint64_t FONcTransform::dio_var_size(BaseType *var, bool adjust_for_dio) const
+{
+    if (!var->send_p())
+        return 0;
+
+    // Scalar Structure/Sequence: add the sizes of the marked fields.
+    if (var->is_constructor_type()) {
+        uint64_t ctr_size = 0;
+        auto ctr = dynamic_cast<Constructor *>(var);
+        if (ctr) {
+            for (auto field : ctr->variables())
+                // Notice: DIO is not supported for the structure ec.
+                ctr_size += dio_var_size(field, false);
+        }
+        return ctr_size;
+    }
+
+    if (var->type() == dods_array_c) {
+        auto t_a = dynamic_cast<Array *>(var);
+        if (!t_a)
+             throw BESInternalError("Fail to obtain the array pointer in dio_var_size.", __FILE__, __LINE__);
+
+        Type elem_type = t_a->var()->type();
+        uint64_t vsize = 0;
+        if (elem_type == dods_str_c || elem_type == dods_url_c)
+            vsize = 2 * static_cast<uint64_t>(t_a->length_ll());
+        else if (elem_type == dods_structure_c)
+            vsize = dio_array_of_structure_size(t_a);
+        else
+            vsize = static_cast<uint64_t>(t_a->width_ll(true));
+
+        if (adjust_for_dio && t_a->get_dio_flag()) {
+            if (libdap::is_integer_type(elem_type))
+                vsize = vsize / 20;
+            else if (elem_type == dods_float32_c || elem_type == dods_float64_c)
+                vsize = vsize / 4;
+            BESDEBUG(MODULE, prolog << "dio variable " << t_a->FQN() << " adjusted size: " << vsize << " bytes" << endl);
+        }
+        return vsize;
+    }
+
+    return static_cast<uint64_t>(var->width_ll(true));
+}
+
+/**
+ * @brief Size, in bytes, of a marked array of Structure.
+ *
+ * libdap computes this as length_ll() * Structure::width_ll(true), which counts every
+ * String/URL value as sizeof(std::string). Here the element size is the sum of the
+ * marked fields at the first level of the Structure, where:
+ * - a String/URL scalar counts as 2 bytes,
+ * - a String/URL array counts as 2 bytes per element (2 * length_ll()),
+ * - any other field counts as width_ll(true). Deeper levels are not corrected.
+ * The total is the number of selected array elements times that element size.
+ *
+ * @param t_a The array; its element type must be dods_structure_c.
+ * @return The size in bytes.
+ */
+uint64_t FONcTransform::dio_array_of_structure_size(Array *t_a) const
+{
+    auto proto = dynamic_cast<Constructor *>(t_a->var());
+    if (!proto)
+        throw BESInternalError("Fail to obetain the structure pointer in dio_array_of_structure__size.", __FILE__, __LINE__);
+
+    uint64_t elem_size = 0;
+    for (auto field : proto->variables()) {
+        if (!field->send_p())
+            continue;
+
+        Type field_type = field->type();
+        if (field_type == dods_str_c || field_type == dods_url_c) {
+            elem_size += 2;
+        }
+        else if (field_type == dods_array_c && field->var()
+                 && (field->var()->type() == dods_str_c || field->var()->type() == dods_url_c)) {
+            auto field_array = dynamic_cast<Array *>(field);
+            if (!field_array)
+                throw BESInternalError("Fail to obtain the field array pointer in a structure in dio_array_of_structure_size.", __FILE__, __LINE__);
+            elem_size +=  2 * static_cast<uint64_t>(field_array->length_ll());
+        }
+        else {
+            elem_size += static_cast<uint64_t>(field->width_ll(true));
+        }
+    }
+
+    uint64_t vsize = static_cast<uint64_t>(t_a->length_ll()) * elem_size;
+    BESDEBUG(MODULE, prolog << t_a->FQN() << ": " << t_a->length_ll() << " elements x " << elem_size
+                            << " bytes = " << vsize << " bytes (libdap width_ll: " << t_a->width_ll(true) << ")" << endl);
+    return vsize;
+}
+
+
+
+/**
+ * @brief Total size, in bytes, of the marked variables in a group and its child groups.
+ * @param grp The group.
+ * @param adjust_for_dio Passed to dio_var_size().
+ * @return The size in bytes.
+ */
+uint64_t FONcTransform::dio_group_size(const D4Group *grp, bool adjust_for_dio) const
+{
+    uint64_t size = 0;
+    for (auto var : grp->variables())
+        size += dio_var_size(var, adjust_for_dio);
+    for (auto child_grp : grp->groups())
+        size += dio_group_size(child_grp, adjust_for_dio);
+    return size;
+}
+
+/**
+ * @brief Apply the subset rules of set_constraint_var_dio_flag() to the arrays of a group and its child groups.
+ *
+ * For each marked group-level Array whose dio flag is set, call set_constraint_var_dio_flag() with the
+ * group's unlimited dimension names, exactly as transform_dap4_no_group() and
+ * transform_dap4_group_internal() do. A subset that cannot use direct IO (stride != 1, start not on a
+ * chunk boundary, partial chunk on a non-unlimited dimension, filled chunks) has its dio flag cleared.
+ * Arrays that are not subset are left unchanged. Repeating the call later in the transform gives the
+ * same result.
+ *
+ * @param grp The group.
+ */
+void FONcTransform::check_constraint_var_dio_flags(D4Group *grp) const
+{
+    vector<string> unlimited_dimnames;
+    obtain_unlimited_dimension_info(grp, unlimited_dimnames);
+
+    for (auto var : grp->variables()) {
+        if (var->send_p() && var->type() == dods_array_c) {
+            auto t_a = dynamic_cast<Array *>(var);
+            if (t_a && t_a->get_dio_flag()) {
+                set_constraint_var_dio_flag(grp, t_a, unlimited_dimnames);
+                BESDEBUG(MODULE, prolog << t_a->FQN() << " dio flag after the subset check: "
+                                        << (t_a->get_dio_flag() ? "true" : "false") << endl);
+            }
+        }
+    }
+
+    for (auto child_grp : grp->groups())
+        check_constraint_var_dio_flags(child_grp);
+}
+
+/**
+ * @brief Build the error message for throw_if_dap4_response_too_big_dio().
+ */
+string FONcTransform::too_big_dio_error_msg(uint64_t max_response_size_bytes, uint64_t total_size_bytes,
+                                            bool dio_adjusted, uint64_t adjusted_size_bytes) const
+{
+    string msg;
+    
+    msg = "Your request was for a (DAP4 data model response) to be encoded as " + _returnAs  + ". ";
+    msg += "The response to your specific request will produce a " + to_string(total_size_bytes) + " byte response";
+    if (dio_adjusted)
+        msg += " (estimated as " + to_string(adjusted_size_bytes) + " bytes after direct chunk IO optimization)";
+    msg += ". On this server the response size is limited to " + to_string(max_response_size_bytes) + " bytes. ";
+    msg += "You may reduce the size of the request by choosing just the variable(s) you need and/or by ";
+    msg += "using the DAP index based array sub-setting syntax to additionally limit the amount of data requested.";
+    return msg;
+}
+
+
+/**
+ * @brief Throw if the DAP4 response exceeds the BES maximum response size, allowing for direct chunk IO.
+ *
+ * The limit is BES.MaxResponseSize.bytes (or the smaller max_response_size BES context),
+ * from dap_utils::get_max_sizes_bytes(). It is not FONc.RequestMaxSizeKB.
+ *
+ * 1. Add up the sizes of all marked variables (the subset, or the whole file when the
+ *    constraint is empty). If the total is within the limit, return.
+ * 2. If direct IO cannot be used for this response (global dio flag false, or the
+ *    response is not netCDF-4 enhanced model), throw.
+ * 3. Otherwise apply the subset rules of set_constraint_var_dio_flag() to every marked
+ *    array with the dio flag set (check_constraint_var_dio_flags()), so that a subset that
+ *    cannot use direct IO loses its dio flag. Then add up the sizes again, with each Array
+ *    whose dio flag is still set counted at 1/10 (integer types) or 1/5 (float types) of its
+ *    size. If this adjusted total is still over the limit, throw.
+ *
+ * @param dmr The DMR after the constraint has been applied.
+ * @param dap4_ce The DAP4 constraint, used in the error message.
+ */
+void FONcTransform::throw_if_dap4_response_too_big_dio(DMR *dmr) const
+{
+    uint64_t max_response_size_bytes = 0;
+    uint64_t max_var_size_bytes = 0;    // Not used here.
+    dap_utils::get_max_sizes_bytes(max_response_size_bytes, max_var_size_bytes);
+    BESDEBUG(MODULE, prolog << "max_response_size_bytes: " << max_response_size_bytes << endl);
+
+    if (max_response_size_bytes == 0) {
+        BESDEBUG(MODULE, prolog << "No BES maximum response size; nothing to check." << endl);
+        return;
+    }
+
+    uint64_t total_size_bytes = dio_group_size(dmr->root(), false);
+    BESDEBUG(MODULE, prolog << "total_size_bytes: " << total_size_bytes << endl);
+    // This already counts the subset case.
+    if (total_size_bytes <= max_response_size_bytes)
+        return;
+
+    // See if the global_dio_flag is set.
+    bool dio_possible = dmr->get_global_dio_flag();
+    BESDEBUG(MODULE, prolog << "dio_possible: " << (dio_possible ? "true" : "false") << endl);
+    if (!dio_possible) {
+        string err_msg = too_big_dio_error_msg(max_response_size_bytes, total_size_bytes, false, 0);
+        throw BESSyntaxUserError(err_msg, __FILE__, __LINE__);
+    }
+
+    // Subset case: clear the dio flag of any subset array that cannot use direct IO before
+    // counting it at the reduced size.
+    check_constraint_var_dio_flags(dmr->root());
+
+    uint64_t adjusted_size_bytes = dio_group_size(dmr->root(), true);
+    BESDEBUG(MODULE, prolog << "adjusted_size_bytes: " << adjusted_size_bytes << endl);
+    if (adjusted_size_bytes > max_response_size_bytes) {
+        string err_msg = too_big_dio_error_msg(max_response_size_bytes, total_size_bytes, true,
+                                               adjusted_size_bytes);
+        throw BESSyntaxUserError(err_msg, __FILE__, __LINE__);
+    }
+}
+
+
 /** @brief Transforms each of the variables of the DMR to the NetCDF
  * file
  *
@@ -515,6 +755,12 @@ void FONcTransform::transform_dap4() {
     d_dhi->first_container();
 
     BESDapResponseBuilder responseBuilder;
+
+    // global_dio_flag has been retrieved before transform_dap4().
+    // When global_dio_flag is on, we will not ask the responseBuilder to check if the response size is too big.
+    if (global_dio_flag) 
+        responseBuilder.set_ignore_check_too_big(true);
+    
     _dmr = responseBuilder.setup_dap4_intern_data(d_obj, *d_dhi).release();
 
     _dmr->set_response_limit_kb(FONcRequestHandler::get_request_max_size_kb());
@@ -543,7 +789,10 @@ void FONcTransform::transform_dap4() {
                 __LINE__);
     }
 
-    throw_if_dap4_response_too_big(_dmr,responseBuilder.get_dap4ce() );
+    if (!global_dio_flag) 
+        throw_if_dap4_response_too_big(_dmr,responseBuilder.get_dap4ce() );
+    else 
+        throw_if_dap4_response_too_big_dio(_dmr);
 
     BESDapResponseBuilder besDRB;
 
@@ -592,20 +841,6 @@ void FONcTransform::transform_dap4() {
  
 #endif
     }
-    // Check if direct_io_flag is set for any Array variables. If the global dio flag is false, we don't need to loop through
-    // every variable to check if the direct IO can be applied. 
-    if (FONC_RETURN_AS_NETCDF4 == FONcTransform::_returnAs && false == FONcRequestHandler::classic_model) {
-        global_dio_flag = _dmr->get_global_dio_flag();
-
-#if !NDEBUG
-        if(global_dio_flag) {  
-            BESDEBUG(MODULE, prolog << "global_dio_flag is true" << endl);
-        }
-        else 
-            BESDEBUG(MODULE, prolog << "global_dio_flag is false" << endl);
-#endif
-
-    }
 
     // Convert the DMR into an internal format to keep track of
     // variables, arrays, shared dimensions, grids, common maps,
@@ -641,7 +876,6 @@ void FONcTransform::transform_dap4() {
         // the constraint is not empty!
         check_and_obtain_dimensions(root_grp, true);
 
-        // Don't remove the following code, they are for debugging.
 #if !NDEBUG
         map<string, int64_t>::iterator it;
 
@@ -657,8 +891,7 @@ void FONcTransform::transform_dap4() {
 #endif
 
         // DAP4 requires the DAP4 dimension sizes defined in the group should be changed
-        // according to the corresponding variable sizes. Check section 8.6.2 at
-        // https://docs.opendap.org/index.php/DAP4:_Specification_Volume_1
+        // according to the corresponding variable sizes.
         //
         map<string, int64_t>::iterator git, vit;
         for (git = GFQN_dimname_to_dimsize.begin(); git != GFQN_dimname_to_dimsize.end(); ++git) {
@@ -684,7 +917,6 @@ void FONcTransform::transform_dap4() {
         vector <string> root_d4_dimname_list;
         for (git = GFQN_dimname_to_dimsize.begin(); git != GFQN_dimname_to_dimsize.end(); ++git) {
             string d4_temp_dimname = git->first.substr(1);
-            //BESDEBUG(MODULE,  prolog << "d4_temp_dimname: "<<d4_temp_dimname<<endl);
             if (d4_temp_dimname.find('/') == string::npos)
                 root_d4_dimname_list.push_back(d4_temp_dimname);
         }
@@ -738,6 +970,7 @@ void FONcTransform::transform_dap4() {
         stax = nc_close(_ncid);
         if (stax != NC_NOERR)
             FONcUtils::handle_error(stax, "File out netcdf, unable to close: " + _localfile, __FILE__, __LINE__);
+        _ncid = -1;
 
     }
     else // No group, handle as the classic way
@@ -782,11 +1015,6 @@ void FONcTransform::transform_dap4_no_group() {
 
     D4Group *root_grp = _dmr->root();
 
-    is_root_no_grp_unlimited_dim = obtain_unlimited_dimension_info(root_grp,root_no_grp_unlimited_dimnames);
-
-    if(root_grp->has_enum_defs()) 
-        gen_nc4_enum_type(root_grp,_ncid);
- 
 #if !NDEBUG
     D4Dimensions *root_dims = root_grp->dims();
     for (D4Dimensions::D4DimensionsIter di = root_dims->dim_begin(), de = root_dims->dim_end(); di != de; ++di) {
@@ -797,11 +1025,19 @@ void FONcTransform::transform_dap4_no_group() {
     }
 #endif
 
+    // Before going to the variables, 
+    // if having the unlimited dimensions, need the special handling.
+    is_root_no_grp_unlimited_dim = obtain_unlimited_dimension_info(root_grp,root_no_grp_unlimited_dimnames);
+
+    // if having enums, also need the special handling.
+    if(root_grp->has_enum_defs()) 
+        gen_nc4_enum_type(root_grp,_ncid);
+    
+    // Now go to variables.
     Constructor::Vars_iter vi = root_grp->var_begin();
     Constructor::Vars_iter ve = root_grp->var_end();
 
     // If the global_dio_flag is false, we cannot do direct IO for this file at all. No need to check every variable.
-    // This is necessary since direct IO cannot apply to the current existing dmrpp files in the earth data cloud. KY 2023-12-11
     if (global_dio_flag == false) {
         for (; vi != ve; vi++) {
             if ((*vi)->send_p()) {
@@ -825,24 +1061,14 @@ void FONcTransform::transform_dap4_no_group() {
             if ((*vi)->send_p()) {
                 BaseType *v = *vi;
     
-                BESDEBUG(MODULE, prolog << "Direct IO is off, Converting variable '" << v->name() << "'" << endl);
+                BESDEBUG(MODULE, prolog << "Global direct IO flag is true, Converting variable '" << v->name() << "'" << endl);
     
                 if (v->type() == dods_array_c) {
                     auto t_a = dynamic_cast<Array *>(v);
-                    if (t_a->get_dio_flag()) {
+                    if (t_a->get_dio_flag()) 
                         set_constraint_var_dio_flag(root_grp, t_a, root_no_grp_unlimited_dimnames);
-#if 0
-                        bool var_has_unlim_dim = false;
-                        if (is_root_no_grp_unlimited_dim) 
-                            var_has_unlim_dim = check_var_unlimited_dimension(t_a,root_no_grp_unlimited_dimnames);
-                        if (var_has_unlim_dim)
-                            t_a->set_dio_flag(false);
-                        else 
-                            set_constraint_var_dio_flag(t_a);
-#endif
-                    }
-    
                 }
+
                 // This is a factory class call, and 'fg' is specialized for 'v'
                 FONcBaseType *fb = FONcUtils::convert(v, FONcTransform::_returnAs, FONcRequestHandler::classic_model, GFQN_to_en_typeid_vec,root_no_grp_unlimited_dimnames);
                 
@@ -855,17 +1081,7 @@ void FONcTransform::transform_dap4_no_group() {
         }
     }
 
-#if !NDEBUG
-    if (root_grp->grp_begin() == root_grp->grp_end())
-        BESDEBUG(MODULE,  prolog << "No group  " << endl);
-    else
-        BESDEBUG(MODULE,  prolog << "Has group  " << endl);
-    for (D4Group::groupsIter gi = root_grp->grp_begin(), ge = root_grp->grp_end(); gi != ge; ++gi)
-        BESDEBUG(MODULE,  prolog << "Group name:  " << (*gi)->name() << endl);
-#endif
-
     fonc_history_util::updateHistoryAttributes(_dmr, d_dhi->data[POST_CONSTRAINT]);
-
 
     try {
         // Here we will be defining the variables of the netcdf and
@@ -880,7 +1096,6 @@ void FONcTransform::transform_dap4_no_group() {
         for (; i != e; i++) {
             FONcBaseType *fbt = *i;
             BESDEBUG(MODULE, prolog << "Defining variable:  " << fbt->name() << endl);
-            //fbt->set_is_dap4(true);
             fbt->define(_ncid);
         }
 
@@ -929,9 +1144,10 @@ void FONcTransform::transform_dap4_no_group() {
         stax = nc_close(_ncid);
         if (stax != NC_NOERR)
             FONcUtils::handle_error(stax, "File out netcdf, unable to close: " + _localfile, __FILE__, __LINE__);
+        _ncid = -1;
     }
     catch (BESError &e) {
-        (void) nc_close(_ncid); // ignore the error at this point
+        close_nc_file();
         throw;
     }
 
@@ -1105,17 +1321,8 @@ void FONcTransform::transform_dap4_group_internal(D4Group *d4_grp,
     
                 if (v->type() == dods_array_c) {
                     auto t_a = dynamic_cast<Array *>(v);
-                    if (t_a->get_dio_flag()) { 
+                    if (t_a->get_dio_flag())  
                         set_constraint_var_dio_flag(d4_grp, t_a, unlimited_dimnames);
-#if 0
-                        bool var_has_unlim_dim = false;
-                        var_has_unlim_dim = check_var_unlimited_dimension(t_a,unlimited_dimnames);
-                        if (var_has_unlim_dim)
-                            t_a->set_dio_flag(false);
-                        else 
-                            set_constraint_var_dio_flag(t_a);
-#endif
-                    }
                 }
     
                 // This is a factory class call, and 'fg' is specialized for 'v'
@@ -1141,16 +1348,12 @@ void FONcTransform::transform_dap4_group_internal(D4Group *d4_grp,
 #endif
 
     try {
-        // Here we will be defining the variables of the netcdf and
-        // adding attributes. To do this we must be in define mode.
-        //nc_redef(_ncid);
 
         vector<FONcBaseType *>::iterator i = fonc_vars_in_grp.begin();
         vector<FONcBaseType *>::iterator e = fonc_vars_in_grp.end();
         for (; i != e; i++) {
             FONcBaseType *fbt = *i;
             BESDEBUG(MODULE,  prolog << "Defining variable:  " << fbt->name() << endl);
-            //fbt->set_is_dap4(true);
             fbt->define(nc4_grp_id);
         }
 
@@ -1190,7 +1393,7 @@ void FONcTransform::transform_dap4_group_internal(D4Group *d4_grp,
 
     }
     catch (BESError &e) {
-        (void) nc_close(_ncid); // ignore the error at this point
+        close_nc_file();
         throw;
     }
     BESDEBUG(MODULE,  prolog << "END" << endl);
@@ -1214,7 +1417,6 @@ void FONcTransform::gen_included_grp_list(D4Group *grp) {
 
         if (grp->var_begin() != grp->var_end()) {
 
-            BESDEBUG(MODULE, prolog << "Has child variables" << endl);
             Constructor::Vars_iter vi = grp->var_begin();
             Constructor::Vars_iter ve = grp->var_end();
 
@@ -1262,7 +1464,7 @@ void FONcTransform::check_and_obtain_dimensions(D4Group *grp, bool is_root_grp) 
 
     if (_dmr->get_ce_empty())
         included_grp = true;
-        // Always include the root attributes.
+    // Always include the root attributes.
     else if (is_root_grp == true)
         included_grp = true;
     else {
@@ -1290,17 +1492,14 @@ void FONcTransform::check_and_obtain_dimensions_internal(D4Group *grp) {
             BESDEBUG(MODULE, prolog << "Fully qualfied dim name: " << (*di)->fully_qualified_name() << endl);
 #endif
             int64_t dimsize = (*di)->size();
-            if ((*di)->constrained()) {
+            if ((*di)->constrained()) 
                 dimsize = ((*di)->c_stop() - (*di)->c_start()) / (*di)->c_stride() + 1;
-
-            }
             GFQN_dimname_to_dimsize[(*di)->fully_qualified_name()] = dimsize;
         }
     }
 
     // The size of DAP4 dimension needs to be updated if the dimension size of a variable with the same dimension is 
     // different. So we also need to remember the Variable FQN dimension name and size. 
-    // Check section 8.6.2 of DAP4 specification(https://docs.opendap.org/index.php/DAP4:_Specification_Volume_1)
     Constructor::Vars_iter vi = grp->var_begin();
     Constructor::Vars_iter ve = grp->var_end();
     for (; vi != ve; vi++) {
@@ -1313,11 +1512,12 @@ void FONcTransform::check_and_obtain_dimensions_internal(D4Group *grp) {
                     if ((*dim_i).name != "") {
                         D4Dimension *d4dim = t_a->dimension_D4dim(dim_i);
                         if (d4dim) {
+#if !NDEBUG
                             BESDEBUG(MODULE, prolog << "Check dim- dim name is: " << d4dim->name() << endl);
                             BESDEBUG(MODULE, prolog << "Check dim- dim size is: " << d4dim->size() << endl);
                             BESDEBUG(MODULE, prolog << "Check dim- fully_qualfied_dim name is: "
                                     << d4dim->fully_qualified_name() << endl);
-
+#endif
                             int64_t dimsize = t_a->dimension_size_ll(dim_i, true);
 #if !NDEBUG
                             BESDEBUG(MODULE, prolog << "Check dim- final dim size is: " << dimsize << endl);
@@ -1329,13 +1529,11 @@ void FONcTransform::check_and_obtain_dimensions_internal(D4Group *grp) {
                                 string err = "fileout_netcdf-4: dimension found with the same name, but different size";
                                 throw BESInternalError(err, __FILE__, __LINE__);
                             }
-                            //VFQN_dimname_to_dimsize[d4dim->fully_qualified_name()] = dimsize;
                         }
                         else
                             throw BESInternalError("Has dimension name but D4 dimension is NULL", __FILE__, __LINE__);
                     }
                     // No need to handle the case when the dimension name doesn't exist. This will be handled in FONcArray.cc.
-                    // else { } 
                 }
             }
         }
@@ -1406,12 +1604,12 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
             int64_t start = t_a->dimension_start_ll (di, true);
             int64_t stop = t_a->dimension_stop_ll (di, true);
             if ((start+chunk_dim_sizes[dim_rank_count])>(stop+1)) {
+#if !NDEBUG
                 BESDEBUG(MODULE, prolog << "start of this dimension: " <<start << endl);
                 BESDEBUG(MODULE, prolog << "stop of this dimension: " <<stop << endl);
                 BESDEBUG(MODULE, prolog << "chunk_dim_size of this dimension: " <<chunk_dim_sizes[dim_rank_count] << endl);
                 BESDEBUG(MODULE, prolog << "The subset size of this dimension is smaller than the corresponding chunk size. " << endl);
-                BESDEBUG(MODULE, prolog << "Cannot do direct IO subset: the variable name is: " <<t_a->var()->name() << endl);
-                
+#endif                
                 no_dio = no_dio_dimension(d4_grp, t_a, unlimited_dimnames,di);
                 if (no_dio)
                     break;
@@ -1419,6 +1617,9 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
             dim_rank_count++;
         }
         if (no_dio) {
+#if !NDEBUG
+                BESDEBUG(MODULE, prolog << "Can do direct IO subset: the variable name is: " <<t_a->var()->name() << endl);
+#endif
             t_a->set_dio_flag(false);   
             return;
         }
@@ -1429,9 +1630,11 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
         for (; di != de; di++) {
             int64_t start = t_a->dimension_start_ll (di, true);
             if ((start%chunk_dim_sizes[dim_rank_count])!=0) {
+#if !NDEBUG
                 BESDEBUG(MODULE, prolog << "start of this dimension: " <<start<<" is not the starting point of a chunk." << endl);
                 BESDEBUG(MODULE, prolog << "chunk_dim_size of this dimension: " <<chunk_dim_sizes[dim_rank_count] << endl);
                 BESDEBUG(MODULE, prolog << "Cannot do direct IO subset: the variable name is: " <<t_a->var()->name() << endl);
+#endif
                 no_dio = true;
                 break;
             }
@@ -1731,27 +1934,6 @@ bool FONcTransform::no_dio_ancestor_dimension(D4Group *d4_grp, Array *d_a, Array
 
 }
 
-#if 0
-bool FONcTransform::check_var_unlimited_dimension(libdap::Array *t_a, const vector<string> &unlimited_dimnames) {
-
-    bool ret_value = false;
-    for (const auto &und:unlimited_dimnames) {
-        Array::Dim_iter dim_i = t_a->dim_begin();
-        Array::Dim_iter dim_e = t_a->dim_end();
-        for (; dim_i != dim_e; dim_i++) {
-            if ((*dim_i).name == und) {
-                ret_value = true;
-                break;
-            }
-        }
-        if (ret_value)
-            break;
-    }
-    return ret_value;
- 
-}
-#endif
-
 void FONcTransform::gen_nc4_enum_type(libdap::D4Group *d4_grp,int nc4_grp_id) {
 
     string grp_fqn = d4_grp->FQN();
@@ -1834,6 +2016,15 @@ void FONcTransform::gen_nc4_enum_type(libdap::D4Group *d4_grp,int nc4_grp_id) {
 
 }
 
+void FONcTransform::close_nc_file() {
+
+    if(_ncid >=0) {
+        // ignore the error at this point since close_nc_file is only valid when an exception occurs
+        nc_close(_ncid);
+        _ncid = -1;
+    }
+
+}
 /** @brief dumps information about this transformation object for debugging
  * purposes
  *
@@ -1858,5 +2049,4 @@ void FONcTransform::dump(ostream &strm) const {
     BESIndent::UnIndent();
     BESIndent::UnIndent();
 }
-
 

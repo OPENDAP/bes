@@ -78,7 +78,7 @@ FONc.Tempdir=@abs_top_builddir@/modules/fileout_netcdf/tests/
 
 # The default values for these keys
 FONc.UseCompression=true
-FONc.ChunkSize=4096
+FONc.UseContiguousStorage=false
 FONc.ClassicModel=false
 # Uncomment the following line to suppress the output of global attributes.
 #FONc.NoGlobalAttrs=true
@@ -99,3 +99,7 @@ H4.EnableDirectDMR=true
 # H4.EnableCF=true
 # H4.DisableStructMetaAttr=true
 # H4.EnableVdata_to_Attr=true
+
+# For the dmrpp tests, keep the original setting by using buffer chunk and sequential data transfer.
+DMRPP.UseBufferChunk= true
+DMRPP.UseParallelTransfers=false
