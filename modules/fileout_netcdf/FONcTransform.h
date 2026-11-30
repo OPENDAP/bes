@@ -148,6 +148,7 @@ private:
     void set_max_size_and_encoding(unsigned long long &max_request_size_kb, string &return_encoding);
 
     void set_constraint_var_dio_flag(libdap::D4Group *grp, libdap::Array*, const vector<string>&) const;
+    bool non_contiguous_subset_dio(libdap::Array*) const;
 
 };
 
