@@ -50,6 +50,8 @@ addons:
       - grep
       - libfl-dev   # needed for focal, but not xenial. jhrg 1/18/24
       - openjdk-21-jdk-headless
+      #
+      - libhiredis-dev  # needed for Redis caching. kln 12/1/26
 
 git:
   depth: 1
