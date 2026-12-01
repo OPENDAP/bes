@@ -65,7 +65,7 @@ env:
     - CONFIGURE_OPTIONS=--disable-ncml
     - TESTSUITEFLAGS=-j7
     # Change this when libdap version numbers change
-    - LIBDAP_RPM_VERSION=3.22.0-0
+    - LIBDAP_RPM_VERSION=3.22.1-0
     # AWS_ACCESS_KEY_ID
     # user == travis-bes
     - secure: "ZfL1IPX5zab1HWkJTlNPHroyUOp2lhAlcCH6UXDEL/yXpKoRCNkSo/CILM20DsjBckGys/7chom6uIoOilLu9Tp/6nPwkYlOe5DjgDt/qqKutclk9QBfrwU7WHRUOiEOESZl3Knd6B+GzuBZe8nrJzJhZWT54VFiOlEAGeIiFwo="
@@ -187,39 +187,6 @@ jobs:
         - SOURCE_VERSION=$(cat bes_VERSION)
         - mv bes-*.tar.gz bes-$SOURCE_VERSION.tar.gz
         - cp bes-$SOURCE_VERSION.tar.gz bes-snapshot.tar.gz
-
-    # build-docker
-    - stage: build-docker
-      name: "Build docker image bes_core:-el8"
-      script:
-        - |
-          export BES_BUILD=docker-el8
-          echo "# branch name ${TRAVIS_PULL_REQUEST_BRANCH:-$TRAVIS_BRANCH}"
-          export DOCKER_NAME="bes_core"
-          export BUILDER_BASE_IMAGE="opendap/rocky8_hyrax_builder:hiredis"
-          export FINAL_BASE_IMAGE="rockylinux:8"
-          export DIST=el8
-          export OS=rocky8
-          export SNAPSHOT_IMAGE_TAG="opendap/${DOCKER_NAME}:snapshot-${DIST}"
-          export BES_REPO_DIR=${TRAVIS_BUILD_DIR}
-        #
-        # Run the build, exit on failure.
-        - ./travis/build-rhel-docker.sh
-        #
-        # Note: We need downstream access to the environment variable
-        # `BUILD_VERSION_TAG` that can only be determined AFTER the image
-        # is built:
-        - |
-          export BES_VERSION="$(docker run --rm ${SNAPSHOT_IMAGE_TAG} -c 'cat bes_VERSION')"
-          export BUILD_VERSION_TAG="opendap/${DOCKER_NAME}:${BES_VERSION}-${DIST}"
-          echo "# Tagging image with BES version: ${BUILD_VERSION_TAG}"
-          docker tag ${SNAPSHOT_IMAGE_TAG} ${BUILD_VERSION_TAG}
-        # Uncomment the following to push a test image for a non-test-deploy pull request
-        # - |
-        #   export DEBUGGING_TAG="opendap/${DOCKER_NAME}:${BES_VERSION}-${DIST}-pull-request-test-image"
-        #   docker tag ${SNAPSHOT_IMAGE_TAG} ${DEBUGGING_TAG}
-        #   echo $DOCKER_HUB_PWSD | docker login -u $DOCKER_HUB_UID --password-stdin
-        #   docker push ${DEBUGGING_TAG}
 
     # build-docker
     - stage: build-docker

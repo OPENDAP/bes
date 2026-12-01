@@ -334,10 +334,10 @@ void DMZ::process_dataset(DMR *dmr, const xml_node &xml_root) {
         // We allow other, unrecognized attributes, so there is no 'else' jhrg 10/20/21
     }
 
-    if (dmrpp_version.empty()) {
-        // old style DMR++, set enable-kludge flag
-        DmrppRequestHandler::d_emulate_original_filter_order_behavior = true;
-    }
+    // Old style DMR++: the filter order must be rebuilt by DmrppCommon::set_filter().
+    // This is per document (per DMZ), not process-wide.
+    if (dmrpp_version.empty()) 
+        d_old_style_dmrpp = true;
     else {
         auto dmrpp = dynamic_cast<DMRpp *>(dmr);
         if (dmrpp) {
@@ -1010,6 +1010,9 @@ void DMZ::set_up_direct_io_flag_phase_2(D4Group * grp, BaseType *btp) {
     if (dc(btp)->is_disable_dio())
         return;
 
+    // By removing this code we enable direct chunk IO when the filter pipeline 
+    // ends with the fletcher32 filter. This was made possible by a change in the netCDF library.
+#if 0
     // We find a special case related to the use of fletcher32 filter and the deflate filter.
     // If the fletcher32 is the last filter, we cannot do the direct IO.
     
@@ -1030,6 +1033,7 @@ void DMZ::set_up_direct_io_flag_phase_2(D4Group * grp, BaseType *btp) {
     }
     if (has_fletcher32_last_with_deflate)
         return;
+#endif
 
     // Now we need to read the first child of dmrpp:chunks to obtain the chunk sizes.
     vector<unsigned long long> chunk_dim_sizes;
@@ -2142,7 +2146,7 @@ static void add_fill_value_information(DmrppCommon *dc, const string &value_stri
 
      for (xml_attribute attr = chunks.first_attribute(); attr; attr = attr.next_attribute()) {
          if (is_eq(attr.name(), "compressionType")) {
-             dc(btp)->set_filter(attr.value());
+             dc(btp)->set_filter(attr.value(), d_old_style_dmrpp);
          }
          else if (is_eq(attr.name(), "deflateLevel")) {
              string def_lev_str = attr.value();

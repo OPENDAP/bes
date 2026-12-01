@@ -7,11 +7,11 @@
 
 AUTOMAKE_OPTIONS = foreign
 
-SUBDIRS = reader writer . tests
+SUBDIRS = reader writer . unit-tests tests
 
 # Set the module version here, in the spec file and in configure.ac
 M_NAME=gdal_module
-M_VER=1.0.9
+M_VER=1.1.0
 
 AM_CPPFLAGS = $(GDAL_CFLAGS) $(DAP_CFLAGS) -I$(top_srcdir) -I$(top_srcdir)/dap -I$(top_srcdir)/dispatch
 AM_CXXFLAGS = $(CXXFLAGS)
@@ -46,6 +46,20 @@ libgdal_module_la_SOURCES = $(GDAL_SRCS) $(GDAL_HDRS)
 # macOS. See configure.ac. jhrg 9/3/26
 libgdal_module_la_LDFLAGS = -avoid-version -module -L$(builddir)/reader -L$(builddir)/writer $(AM_LDFLAGS) $(XML2_LDFLAGS) $(GDAL_LDFLAGS)
 libgdal_module_la_LIBADD = $(LIBADD)
+
+# GeotiffToDmr: command-line tool that returns the DAP4 DMR for a GeoTIFF by
+# running besstandalone with this module (see GeotiffToDmr.cc; unit tests in
+# unit-tests/, which link GeotiffToDmr-GeotiffToDmr.o). It does not link
+# against the BES or libdap, only GDAL (to validate inputs). The install
+# locations of besstandalone and the BES modules are compiled in as defaults.
+bin_PROGRAMS = GeotiffToDmr
+
+GeotiffToDmr_SOURCES = GeotiffToDmr.cc GeotiffToDmr.h GeotiffToDmrMain.cc
+GeotiffToDmr_CPPFLAGS = $(GDAL_CFLAGS) -DGEOTIFFTODMR_WITH_GDAL \
+    -DGEOTIFFTODMR_DEFAULT_BESSTANDALONE=\"$(bindir)/besstandalone\" \
+    -DGEOTIFFTODMR_DEFAULT_BES_LIB_DIR=\"$(lib_besdir)\"
+GeotiffToDmr_LDFLAGS = $(AM_LDFLAGS) $(XML2_LDFLAGS)
+GeotiffToDmr_LDADD = $(GDAL_PROG_LDFLAGS)
 
 moduledir = $(sysconfdir)/bes/modules
 module_DATA = gdal.conf
