@@ -928,6 +928,80 @@ done
 set +f
 AC_SUBST([GDAL_PROG_LDFLAGS])
 
+dnl libtiff, for GeoDmrToDmrpp (modules/gdal_module). That tool reads the
+dnl offset and size of each TIFF strip or tile with libtiff, and the
+dnl geotransform with GDAL, so it is built only when both are found. Look
+dnl with pkg-config (libtiff-4), adding the hyrax-dependencies prefix to its
+dnl search path, unless --with-tiff=PREFIX names a copy to use.
+AC_ARG_WITH([tiff],
+    [AS_HELP_STRING([--with-tiff=PREFIX], [Use the copy of libtiff at this location (for GeoDmrToDmrpp)])],
+    [with_tiff_prefix="$withval"], [with_tiff_prefix=""])
+
+TIFF_FOUND=0
+
+AM_COND_IF([BUILD_GDAL], [
+    AS_IF([test -n "$with_tiff_prefix"],
+        [
+        dnl The compile and link tests alone would also pass with a system
+        dnl libtiff, so first require the header and library under the prefix.
+        AC_MSG_CHECKING([for libtiff in $with_tiff_prefix])
+        bes_tiff_libdir=
+        for bes_dir in lib64 lib; do
+            AS_IF([test -z "$bes_tiff_libdir" && ls $with_tiff_prefix/$bes_dir/libtiff.* > /dev/null 2>&1],
+                [bes_tiff_libdir=$with_tiff_prefix/$bes_dir])
+        done
+        AS_IF([test -f "$with_tiff_prefix/include/tiffio.h" -a -n "$bes_tiff_libdir"],
+            [
+            TIFF_CFLAGS="-I$with_tiff_prefix/include"
+            TIFF_LIBS="-L$bes_tiff_libdir -ltiff"
+            bes_save_CPPFLAGS=$CPPFLAGS
+            bes_save_LIBS=$LIBS
+            CPPFLAGS="$TIFF_CFLAGS $CPPFLAGS"
+            LIBS="$TIFF_LIBS $LIBS"
+            AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <tiffio.h>]], [[TIFF *t = TIFFOpen("x", "r"); (void)t;]])],
+                [TIFF_FOUND=1; AC_MSG_RESULT([yes])],
+                [AC_MSG_RESULT([no (cannot link with $TIFF_LIBS)])])
+            CPPFLAGS=$bes_save_CPPFLAGS
+            LIBS=$bes_save_LIBS
+            ],
+            [AC_MSG_RESULT([no (no include/tiffio.h or lib/libtiff.* there)])])
+        ],
+        [
+        bes_save_PKG_CONFIG_PATH=$PKG_CONFIG_PATH
+        AS_IF([test -n "$ac_bes_dependencies_prefix"],
+            [PKG_CONFIG_PATH="$ac_bes_dependencies_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+             export PKG_CONFIG_PATH])
+        PKG_CHECK_MODULES([TIFF], [libtiff-4 >= 4.0.0], [TIFF_FOUND=1], [TIFF_FOUND=0])
+        PKG_CONFIG_PATH=$bes_save_PKG_CONFIG_PATH
+        ])
+
+    AS_IF([test $TIFF_FOUND -eq 1],
+        [AC_MSG_NOTICE([Found libtiff; building GeoDmrToDmrpp.])
+         AC_MSG_NOTICE([Set TIFF_CFLAGS to $TIFF_CFLAGS.])
+         AC_MSG_NOTICE([Set TIFF_LIBS to $TIFF_LIBS.])],
+        [AC_MSG_WARN([I could not find libtiff (libtiff-4); not building GeoDmrToDmrpp.])])
+])
+
+AC_SUBST([TIFF_CFLAGS])
+AC_SUBST([TIFF_LIBS])
+AM_CONDITIONAL([BUILD_GEODMRTODMRPP], [test $TIFF_FOUND -eq 1])
+
+dnl What GeoDmrToDmrpp does with a variable whose TIFF layout a DMR++ cannot
+dnl describe (JPEG compression, pixel-interleaved bands, ...). By default it
+dnl leaves the variable out of the DMR++ and logs a warning; with this option
+dnl it fails the whole file instead.
+AC_ARG_ENABLE([geodmrtodmrpp-fail-on-unsupported],
+    [AS_HELP_STRING([--enable-geodmrtodmrpp-fail-on-unsupported],
+        [GeoDmrToDmrpp fails a file with an unsupported TIFF layout instead of skipping the variables (default: skip)])],
+    [], [enable_geodmrtodmrpp_fail_on_unsupported=no])
+
+AS_IF([test "x$enable_geodmrtodmrpp_fail_on_unsupported" = "xyes"],
+    [AC_DEFINE([GEODMRTODMRPP_FAIL_ON_UNSUPPORTED], [1],
+        [Define to 1 if GeoDmrToDmrpp should fail a file with an unsupported TIFF layout instead of skipping the variables])
+     AC_MSG_NOTICE([GeoDmrToDmrpp will fail files with unsupported TIFF layouts.])],
+    [AM_COND_IF([BUILD_GEODMRTODMRPP],
+        [AC_MSG_NOTICE([GeoDmrToDmrpp will skip variables with unsupported TIFF layouts.])])])
+
 dnl Only look for the openjpeg2000 library if GDAL was found
 
 AM_COND_IF([BUILD_GDAL], [
@@ -1238,6 +1312,7 @@ dnl files. It might be that if the generation of those Makefiles was also condit
 dnl then we could remove this block of code. jhrg 11/30/14
 AM_CONDITIONAL([OPENJPEG_FOUND], [false])
 AM_CONDITIONAL([BUILD_GDAL], [false])
+AM_CONDITIONAL([BUILD_GEODMRTODMRPP], [false])
 AM_CONDITIONAL([NETCDF4_TESTS], [false])
 AM_CONDITIONAL([BUILD_NETCDF], [false])
 AM_CONDITIONAL([BUILD_FITS], [false])
@@ -1256,6 +1331,7 @@ OPTIONAL_FEATURES=
 
 AM_COND_IF([OPENJPEG_FOUND], [OPTIONAL_FEATURES="openjpeg"])
 AM_COND_IF([BUILD_GDAL], [OPTIONAL_FEATURES="gdal $OPTIONAL_FEATURES"])
+AM_COND_IF([BUILD_GEODMRTODMRPP], [OPTIONAL_FEATURES="geodmrtodmrpp $OPTIONAL_FEATURES"])
 AM_COND_IF([USE_AWS_SDK], [OPTIONAL_FEATURES="AWS_C++_SDK $OPTIONAL_FEATURES"])
 dnl NETCDF4_TESTS are not considered an 'optional feature' since netcdf is netCDF4
 AM_COND_IF([BUILD_NETCDF], [OPTIONAL_FEATURES="netcdf $OPTIONAL_FEATURES"])

@@ -231,3 +231,53 @@ sleep 30
 ]])
      AT_CHECK([chmod +x fake-bes])],
     [--besstandalone ./fake-bes --bes-conf $abs_builddir/$bes_conf --timeout 1 cea.tif], [3], [timed out after 1 s])
+
+# GeoDmrToDmrpp: the command-line tool built in ../ (GeoDmrToDmrpp.cc) that
+# builds a DMR++ for a GeoTIFF from the DMR GeotiffToDmr wrote for it. Built
+# only when configure finds libtiff; these tests are skipped otherwise. Macros
+# are in GeoDmrToDmrpp_macros.m4. Exit codes: 0 DMR++ written, 1 bad input/usage,
+# 2 unsupported TIFF layout, 3 DMR does not match the TIFF, 4 internal error.
+#
+# Roadmap Phase 0: the command line, the input checks, the error format and
+# the skip/fail policy for unsupported TIFF layouts.
+# Adding chunk information is Phase 1, so a run on valid inputs ends with a
+# "not implemented" error (exit 4) and writes no DMR++.
+
+m4_include([GeoDmrToDmrpp_macros.m4])
+
+AT_GEODMRTODMRPP_STDOUT_TEST([--help], [--help], [0], [Usage: GeoDmrToDmrpp -f TIFF -r DMR])
+AT_GEODMRTODMRPP_STDOUT_TEST([-h], [-h], [0], [Usage: GeoDmrToDmrpp -f TIFF -r DMR])
+AT_GEODMRTODMRPP_STDOUT_TEST([--version], [--version], [0], [GeoDmrToDmrpp 0.2.0])
+
+AT_GEODMRTODMRPP_ERROR_TEST([no arguments], [], [1], [no TIFF file given; use -f TIFF])
+AT_GEODMRTODMRPP_ERROR_TEST([no DMR], [-f $gdd_module/data/SP27GTIF.TIF], [1], [no DMR file given; use -r DMR])
+AT_GEODMRTODMRPP_ERROR_TEST([unknown option], [-x], [1], [unknown option: -x])
+AT_GEODMRTODMRPP_ERROR_TEST([missing TIFF],
+    [-f no_such.tif -r $gdd_module/tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline], [1],
+    [TIFF file 'no_such.tif': no such file])
+AT_GEODMRTODMRPP_ERROR_TEST([not a TIFF],
+    [-f $gdd_module/tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline -r $gdd_module/tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline],
+    [1], [not a TIFF; its first four bytes are 0x3c 0x3f 0x78 0x6d])
+AT_GEODMRTODMRPP_ERROR_TEST([missing DMR],
+    [-f $gdd_module/data/SP27GTIF.TIF -r no_such.dmr], [1], [DMR file 'no_such.dmr': no such file])
+
+# Unsupported layout: DIGEST is pixel-interleaved RGB, so all three bands are
+# unsupported. Built to skip (the default), each band is skipped with a
+# warning and, with no band left, the file fails; built to fail, it fails at
+# once. Either way: exit 2, the reason on stderr, no DMR++.
+AT_GEODMRTODMRPP_ERROR_TEST([unsupported layout (pixel-interleaved)],
+    [-f $gdd_module/data/DIGEST_Example_2.20120926112517.tif -r $gdd_module/tests/GeotiffToDmr/DIGEST_Example_2.20120926112517.tif.dmr.baseline -o out.dmrpp],
+    [2], [pixel-interleaved samples (PlanarConfiguration=1, SamplesPerPixel=3)],
+    [AT_CHECK([test ! -e out.dmrpp])])
+
+# A DMR made from another TIFF always fails, in both modes.
+AT_GEODMRTODMRPP_ERROR_TEST([DMR does not match the TIFF],
+    [-f $gdd_module/data/SP27GTIF.TIF -r $gdd_module/tests/GeotiffToDmr/DIGEST_Example_2.20120926112517.tif.dmr.baseline -o out.dmrpp],
+    [3], [the DMR has 3 band_N variable(s); GDAL finds 1 band(s) in the TIFF],
+    [AT_CHECK([test ! -e out.dmrpp])])
+
+# Valid inputs: Phase 1 is not there yet, so exit 4 and no -o file.
+AT_GEODMRTODMRPP_ERROR_TEST([chunks not implemented (Phase 0)],
+    [-f $gdd_module/data/SP27GTIF.TIF -r $gdd_module/tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline -o out.dmrpp],
+    [4], [not implemented yet (roadmap Phase 1)],
+    [AT_CHECK([test ! -e out.dmrpp])])
