@@ -383,7 +383,7 @@ bool RedisCache::put_data(const std::string &key, const std::string &data) {
     // Write a temporary file and rename it so that a partial file is never seen.
     const std::string item_name = BESUtil::pathConcat(d_cache_dir, key);
     const std::string tmp_name = item_name + ".tmp." + process_token();
-    int fd = open(tmp_name.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0666);
+    int fd = open(tmp_name.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0660);
     if (fd < 0) {
         REDIS_ERROR("Error creating key/file: " + key + " " + errno_str());
         return false;
