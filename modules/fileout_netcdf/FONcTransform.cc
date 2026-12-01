@@ -1583,8 +1583,8 @@ bool FONcTransform::non_contiguous_subset_dio(Array* t_a) const{
         return true;
     }
     return false;
-
 }
+
 void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, const vector<string>& unlimited_dimnames) const {
 
     // The last check to see if the direct io can be done is to check if

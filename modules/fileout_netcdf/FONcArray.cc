@@ -1318,31 +1318,22 @@ void FONcArray::write_direct_subset_io_data(int ncid) {
         vector<size_t> new_chunk_coords(d_ndims);   
         
         if (orig_var_first_dim_stride == 1) {
-        for (unsigned int i = 0; i<d_ndims;i++) {
-            new_chunk_coords[i] = vci.chunk_coords[i] - orig_var_start[i];
-#if !NDEBUG
-            BESDEBUG("fonc", "FONcArray() - chunk_coords[" << i <<"]="<< vci.chunk_coords[i] <<endl);
-            BESDEBUG("fonc", "FONcArray() - orig_var_start[" << i <<"]="<< orig_var_start[i] <<endl);
-            BESDEBUG("fonc", "FONcArray() - new_chunk_coords[" << i <<"]="<< new_chunk_coords[i] <<endl);
-#endif
-        }
+            for (unsigned int i = 0; i<d_ndims;i++) 
+                new_chunk_coords[i] = vci.chunk_coords[i] - orig_var_start[i];
         }
         else { 
-        new_chunk_coords[0] = (vci.chunk_coords[0] -orig_var_start[0])/orig_var_first_dim_stride - orig_var_start[0];
+            new_chunk_coords[0] = (vci.chunk_coords[0] -orig_var_start[0])/orig_var_first_dim_stride - orig_var_start[0];
+            for (unsigned int i = 1; i<d_ndims;i++) 
+                new_chunk_coords[i] = vci.chunk_coords[i] - orig_var_start[i];
+        }
 #if !NDEBUG
-            BESDEBUG("fonc", "FONcArray() - chunk_coords[" << 0 <<"]="<< vci.chunk_coords[0] <<endl);
-            BESDEBUG("fonc", "FONcArray() - orig_var_start[" << 0 <<"]="<< orig_var_start[0] <<endl);
-            BESDEBUG("fonc", "FONcArray() - new_chunk_coords[" << 0 <<"]="<< new_chunk_coords[0] <<endl);
-#endif
-        for (unsigned int i = 1; i<d_ndims;i++) {
-            new_chunk_coords[i] = vci.chunk_coords[i] - orig_var_start[i];
-#if !NDEBUG
+        for (unsigned int i = 0; i<d_ndims;i++) {
             BESDEBUG("fonc", "FONcArray() - chunk_coords[" << i <<"]="<< vci.chunk_coords[i] <<endl);
             BESDEBUG("fonc", "FONcArray() - orig_var_start[" << i <<"]="<< orig_var_start[i] <<endl);
             BESDEBUG("fonc", "FONcArray() - new_chunk_coords[" << i <<"]="<< new_chunk_coords[i] <<endl);
+        }
 #endif
-        }
-        }
+
 
         stax = nc4_write_chunk(ncid, d_varid, vci.filter_mask, vci.chunk_coords.size(), (const size_t *)(new_chunk_coords.data()),vci.chunk_buffer_size, chunk_buf);
         delete[] chunk_buf;
