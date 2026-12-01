@@ -1,0 +1,258 @@
+// -*- mode: c++; c-basic-offset:4 -*-
+
+// This file is part of the BES
+
+// Copyright (c) 2026 OPeNDAP, Inc.
+//
+// This library is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public
+// License along with this library; if not, write to the Free Software
+// Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+//
+// You can contact OPeNDAP, Inc. at PO Box 112, Saunderstown, RI. 02874-0112.
+
+// GeoDmrToDmrpp.h
+//
+// Declarations for the GeoDmrToDmrpp tool, which builds a DMR++ for a GeoTIFF
+// from the DMR that GeotiffToDmr wrote for it. See GeoDmrToDmrpp.cc for how a
+// file is processed. Everything is declared here so it can be unit-tested
+// (unit-tests/GeoDmrToDmrppTest.cc).
+
+#ifndef GEO_DMR_TO_DMRPP_H_
+#define GEO_DMR_TO_DMRPP_H_
+
+#include <functional>
+#include <memory>
+#include <ostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+// ChunkSourceFactory returns a unique_ptr<GeoChunkSource>, which needs the
+// complete type wherever the factory is used.
+#include "GeoChunkSource.h"
+
+namespace dmrpp {
+class DMRpp;
+class DmrppTypeFactory;
+} // namespace dmrpp
+
+namespace geo_dmr_to_dmrpp {
+
+extern const char *const kVersion;
+
+/// What GeoDmrToDmrpp does with a variable whose TIFF layout a DMR++ cannot
+/// describe (a kUnsupported problem). false (the default): leave the variable
+/// out of the DMR++, log a warning and carry on. true: fail the whole file.
+/// Set at build time: configure --enable-geodmrtodmrpp-fail-on-unsupported
+/// (or -DGEODMRTODMRPP_FAIL_ON_UNSUPPORTED=1). See apply_unsupported_policy().
+extern const bool kFailOnUnsupported;
+
+// ---------------------------------------------------------------------------
+// Exit codes and errors
+// ---------------------------------------------------------------------------
+
+/// Exit codes, in increasing order of severity. When a run finds several
+/// problems, it exits with the highest code (see worst_code()).
+enum ExitCode : int {
+    kOk = 0,          ///< DMR++ written (unsupported variables may have been skipped)
+    kBadInput = 1,    ///< bad arguments; input missing, unreadable or not a TIFF/DMR
+    kUnsupported = 2, ///< unsupported TIFF layout: in fail mode, or every band was skipped
+    kMismatch = 3,    ///< the DMR does not describe this TIFF (never skipped)
+    kInternal = 4,    ///< libtiff, GDAL, libdap or dmrpp failure; not implemented
+};
+
+/// One reason a file, or some of its variables, cannot be turned into a
+/// DMR++. Only 'reason' is required; empty fields are not printed.
+struct Problem {
+    ExitCode code = kInternal;
+    std::vector<std::string> variables; ///< the DMR variables affected, e.g. {"band_1", "band_2"}
+    std::string reason;                 ///< what is wrong, naming the TIFF tag and its value
+    std::string detail;                 ///< why that cannot be represented
+    std::string supported;              ///< what would be accepted instead
+    std::string fix;                    ///< how the user can fix the file, e.g. a gdal_translate command
+};
+
+/// The highest code in 'problems' (kOk if empty).
+ExitCode worst_code(const std::vector<Problem> &problems);
+
+/// Format one problem as the block GeoDmrToDmrpp prints on stderr when it
+/// fails:
+///
+///     GeoDmrToDmrpp: error: cannot build a DMR++ for '<file>'
+///       Variable:  band_1, band_2, band_3
+///       Reason:    ...
+///       Detail:    ...
+///       Supported: ...
+///       Fix:       ...
+///
+/// A value that holds newlines continues on lines indented under the value.
+std::string format_problem(const std::string &file, const Problem &problem);
+
+/// Format one problem as the warning GeoDmrToDmrpp logs when it skips the
+/// problem's variables (see apply_unsupported_policy()). Same fields as
+/// format_problem(), under a different first line, plus a Result line:
+///
+///     GeoDmrToDmrpp: warning: skipped variables in the DMR++ for '<file>'
+///       Variable:  band_1, band_2, band_3
+///       Reason:    ...
+///       ...
+///       Result:    left out of the DMR++; build with
+///                  --enable-geodmrtodmrpp-fail-on-unsupported to fail instead
+std::string format_skipped(const std::string &file, const Problem &problem);
+
+/// The error GeoDmrToDmrpp throws. Either a single message (usage and
+/// internal errors) or a list of Problems for one file. what() returns the
+/// complete text to print, every line starting with or indented under
+/// "GeoDmrToDmrpp: error:".
+class GeoDmrToDmrppError : public std::runtime_error {
+public:
+    /// A one-line error, printed as "GeoDmrToDmrpp: error: <message>".
+    GeoDmrToDmrppError(ExitCode code, const std::string &message);
+
+    /// Every problem found in 'file'. The exit code is worst_code(problems).
+    GeoDmrToDmrppError(const std::string &file, const std::vector<Problem> &problems);
+
+    ExitCode code() const { return d_code; }
+    const std::string &file() const { return d_file; }
+    const std::vector<Problem> &problems() const { return d_problems; }
+
+private:
+    ExitCode d_code;
+    std::string d_file;
+    std::vector<Problem> d_problems;
+};
+
+/// The name of a TIFF Compression tag value, as GDAL's -co COMPRESS= spells
+/// it ("LZW", "Deflate", "JPEG", ...), or "unknown (<value>)".
+std::string compression_name(unsigned int compression);
+
+/// One line describing 'layout', for -v and for error messages.
+std::string describe_layout(const TiffLayout &layout);
+
+// ---------------------------------------------------------------------------
+// Command line
+// ---------------------------------------------------------------------------
+
+/// The command line. Flags follow build_dmrpp where they apply.
+struct CmdArgs {
+    std::string tiff_file;                ///< -f: the GeoTIFF the DMR was built from
+    std::string dmr_file;                 ///< -r: the DMR GeotiffToDmr wrote for it
+    std::string href;                     ///< -u: the dmrpp:href value (URL of the TIFF)
+    std::string bes_conf;                 ///< -c: bes.conf used to build the DMR (provenance, BES log)
+    std::string output;                   ///< -o: output file; empty or "-" means stdout
+    bool add_production_metadata = false; ///< -M
+    bool verbose = false;                 ///< -v
+    bool debug = false;                   ///< -d: BES debug output for the dmrpp code
+    bool show_help = false;               ///< -h, --help
+    bool show_version = false;            ///< -V, --version
+};
+
+extern bool g_verbose;
+
+/// Log 'msg' to stderr when -v was given.
+void log_verbose(const std::string &msg);
+
+void print_usage(std::ostream &os);
+void print_version(std::ostream &os);
+
+/// Parse the command line. Throws GeoDmrToDmrppError(kBadInput) for usage
+/// errors. -f and -r are required unless -h or -V is given.
+CmdArgs parse_args(int argc, char **argv);
+
+// ---------------------------------------------------------------------------
+// Steps
+// ---------------------------------------------------------------------------
+
+/// Load the bes.conf given with -c (if any) and make sure the BES log has
+/// somewhere to go, which the dmrpp code needs (as build_dmrpp does).
+/// TheBESKeys reads its file once per process, the first time it is used, so
+/// only the first call's -c value has any effect. Throws
+/// GeoDmrToDmrppError(kBadInput) if that file cannot be read.
+void setup_bes_keys(const CmdArgs &args);
+
+/// Check the TIFF: exists, regular, readable, TIFF or BigTIFF magic bytes.
+/// Returns the canonical path. Throws GeoDmrToDmrppError(kBadInput).
+std::string qc_input_file(const std::string &tiff_file);
+
+/// Check the DMR file: exists, regular, readable. Returns the canonical path.
+/// Throws GeoDmrToDmrppError(kBadInput).
+std::string qc_dmr_file(const std::string &dmr_file);
+
+/// Read the DMR file into 'dmrpp', an in-memory object whose variables are
+/// the dmrpp_module's types (made by 'factory', which must outlive 'dmrpp').
+/// Throws GeoDmrToDmrppError(kBadInput) if the DMR cannot be parsed.
+void ingest_dmr(const std::string &dmr_file, dmrpp::DMRpp &dmrpp, dmrpp::DmrppTypeFactory &factory);
+
+/// The band number of a DMR variable named "band_<N>" (N >= 1), or 0 for any
+/// other name. The only place that knows the GDAL handler's band naming.
+unsigned int band_number(const std::string &name);
+
+/// Names of the band_N variables in the root group of 'dmrpp', in DMR order.
+std::vector<std::string> band_variable_names(dmrpp::DMRpp &dmrpp);
+
+/// Every reason 'source' cannot be described by the DMR++ for 'dmrpp' (the
+/// rows of the roadmap's error table), all at once:
+///   kUnsupported: Compression other than none/LZW/Deflate; pixel-interleaved
+///     bands; Predictor other than 1, 2, 3; an element type the GDAL handler
+///     does not keep (it serves those as Float64): 8-bit signed, 64-bit
+///     integer, complex, or a bit depth other than 8, 16, 32, 64. These list
+///     every band variable, since they hold for the whole IFD.
+///   kMismatch: the DMR's band count differs from GDAL's; a band_N's type
+///     differs from the TIFF's (only checked when the TIFF type is supported).
+std::vector<Problem> find_problems(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp);
+
+/// Act on find_problems() for 'file'. Problems other than kUnsupported always
+/// fail: throws GeoDmrToDmrppError(file, problems). kUnsupported problems:
+///  - fail_on_unsupported: throw GeoDmrToDmrppError(file, problems).
+///  - otherwise: log format_skipped() for each to 'log', remove the
+///    problem's variables from 'dmrpp', and return. If that leaves no band_N
+///    variable, throw kUnsupported: there is nothing worth writing.
+/// The program passes kFailOnUnsupported; tests pass both values.
+void apply_unsupported_policy(const std::string &file, const std::vector<Problem> &problems, dmrpp::DMRpp &dmrpp,
+                              bool fail_on_unsupported, std::ostream &log);
+
+/// Add the chunk information for every variable in 'dmrpp' from 'source'.
+/// Not implemented yet (roadmap Phase 1): throws GeoDmrToDmrppError(kInternal).
+void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp);
+
+/// Add the build_dmrpp_metadata attribute container (-M).
+/// Not implemented yet (roadmap Phase 3): throws GeoDmrToDmrppError(kInternal).
+void inject_production_metadata(const CmdArgs &args, dmrpp::DMRpp &dmrpp);
+
+/// Serialize 'dmrpp' as a DMR++ with dmrpp:href 'href' to 'output' ("" or
+/// "-" for stdout). A file is written to a temporary name next to 'output'
+/// and renamed, so a failed run never leaves a partial DMR++.
+void write_dmrpp(dmrpp::DMRpp &dmrpp, const std::string &href, const std::string &output);
+
+/// Makes the GeoChunkSource for a TIFF. This is how the chunk reader is
+/// swapped: the program uses make_tiff_chunk_source() (libtiff + GDAL); tests
+/// and other readers pass their own.
+using ChunkSourceFactory = std::function<std::unique_ptr<GeoChunkSource>(const std::string &tiff_file)>;
+
+/// The default ChunkSourceFactory: a TiffChunkSource.
+std::unique_ptr<GeoChunkSource> make_tiff_chunk_source(const std::string &tiff_file);
+
+/// The steps after the DMR is in memory, for any GeoChunkSource:
+/// find_problems(), apply_unsupported_policy() (with kFailOnUnsupported and
+/// 'log'), add_chunk_information(), inject_production_metadata() (-M),
+/// write_dmrpp().
+void build_dmrpp(const CmdArgs &args, const GeoChunkSource &source, dmrpp::DMRpp &dmrpp, std::ostream &log);
+
+/// Run every step for one TIFF and its DMR: check the inputs, read the DMR
+/// into an in-memory DMRpp, make the chunk source with 'make_source', then
+/// build_dmrpp() with log = std::cerr.
+void build_dmrpp_from_dmr_file(const CmdArgs &args, const ChunkSourceFactory &make_source = make_tiff_chunk_source);
+
+} // namespace geo_dmr_to_dmrpp
+
+#endif // GEO_DMR_TO_DMRPP_H_

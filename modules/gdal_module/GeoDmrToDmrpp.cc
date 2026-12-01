@@ -1,0 +1,778 @@
+// -*- mode: c++; c-basic-offset:4 -*-
+
+// This file is part of the BES
+
+// Copyright (c) 2026 OPeNDAP, Inc.
+//
+// This library is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public
+// License along with this library; if not, write to the Free Software
+// Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+//
+// You can contact OPeNDAP, Inc. at PO Box 112, Saunderstown, RI. 02874-0112.
+
+// GeoDmrToDmrpp.cc
+//
+// Implementation of the GeoDmrToDmrpp tool (declarations in GeoDmrToDmrpp.h,
+// main() in GeoDmrToDmrppMain.cc, unit tests in unit-tests/).
+//
+// Build a DMR++ for a GeoTIFF from the DMR that GeotiffToDmr wrote for it.
+// Two design decisions shape the code:
+//  - The DMR is read into an in-memory dmrpp::DMRpp, whose variables are
+//    dmrpp_module types; every later step changes that object, and the DMR++
+//    is that object serialized. The DMR is never edited as text.
+//  - All TIFF access goes through the abstract GeoChunkSource. The program
+//    makes a TiffChunkSource (libtiff for layout and chunks, GDAL for the
+//    geotransform) with make_tiff_chunk_source(); build_dmrpp_from_dmr_file()
+//    takes any ChunkSourceFactory, and build_dmrpp() any GeoChunkSource, so
+//    the reader can be swapped or faked.
+//
+// For one TIFF and its DMR the tool:
+//   1. Checks the inputs (qc_input_file(), qc_dmr_file()).
+//   2. Reads the DMR into an in-memory DMRpp (ingest_dmr()).
+//   3. Makes the chunk source for the TIFF (a ChunkSourceFactory).
+//   4. Finds every reason the TIFF cannot be described (find_problems()) and
+//      applies the policy (apply_unsupported_policy()): a variable with an
+//      unsupported layout is skipped (removed from the DMRpp, with a warning)
+//      or, when built with --enable-geodmrtodmrpp-fail-on-unsupported, fails
+//      the file. A DMR that does not match the TIFF always fails.
+//   5. Adds each remaining variable's chunks (add_chunk_information()):
+//      band_N arrays get their strips or tiles; northing/easting, which the
+//      GDAL handler computes from the geotransform, get their values embedded.
+//   6. Writes the DMR++ with DMRpp::print_dmrpp() (write_dmrpp()).
+//
+// Status: roadmap Phase 0. Steps 1-4 and 6 are in place; step 5 and the -M
+// production metadata throw "not implemented" until Phases 1 and 3.
+//
+// Exit codes: 0 DMR++ written (variables may have been skipped), 1 bad
+// input/usage, 2 unsupported TIFF layout (fail mode, or every band skipped),
+// 3 DMR does not match the TIFF, 4 internal error.
+
+#include "config.h"
+
+#include <algorithm>
+#include <array>
+#include <cerrno>
+#include <climits>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <libdap/BaseType.h>
+#include <libdap/D4Group.h>
+#include <libdap/D4ParserSax2.h>
+#include <libdap/Error.h>
+#include <libdap/Type.h>
+#include <libdap/XMLWriter.h>
+#include <libdap/util.h>
+
+#include "BESDebug.h"
+#include "BESError.h"
+#include "TheBESKeys.h"
+
+#include "DMRpp.h"
+#include "DmrppTypeFactory.h"
+
+#include "GeoChunkSource.h"
+#include "GeoDmrToDmrpp.h"
+#include "TiffChunkSource.h"
+
+using namespace std;
+
+namespace geo_dmr_to_dmrpp {
+
+const char *const kVersion = "0.2.0";
+
+// configure --enable-geodmrtodmrpp-fail-on-unsupported defines this in config.h.
+#ifndef GEODMRTODMRPP_FAIL_ON_UNSUPPORTED
+#define GEODMRTODMRPP_FAIL_ON_UNSUPPORTED 0
+#endif
+const bool kFailOnUnsupported = GEODMRTODMRPP_FAIL_ON_UNSUPPORTED != 0;
+
+bool g_verbose = false;
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+ExitCode worst_code(const vector<Problem> &problems) {
+    ExitCode worst = kOk;
+    for (const auto &p : problems)
+        worst = max(worst, p.code);
+    return worst;
+}
+
+namespace {
+
+const char *const kErrorPrefix = "GeoDmrToDmrpp: error: ";
+const char *const kWarningPrefix = "GeoDmrToDmrpp: warning: ";
+
+string join(const vector<string> &words, const string &sep) {
+    string out;
+    for (const auto &w : words)
+        out += (out.empty() ? "" : sep) + w;
+    return out;
+}
+
+// Width of the field labels in a problem block ("Supported: " is the longest).
+const size_t kLabelWidth = 11;
+
+// Append "  <label><value>" to 'os'. Lines after the first in 'value' are
+// indented to line up under it. Nothing is written for an empty value.
+void add_field(ostringstream &os, const string &label, const string &value) {
+    if (value.empty())
+        return;
+
+    istringstream lines(value);
+    string line;
+    bool first = true;
+    while (getline(lines, line)) {
+        if (first)
+            os << "  " << left << setw(static_cast<int>(kLabelWidth)) << label << line << '\n';
+        else
+            os << "  " << string(kLabelWidth, ' ') << line << '\n';
+        first = false;
+    }
+}
+
+string problems_message(const string &file, const vector<Problem> &problems) {
+    if (problems.empty())
+        return string(kErrorPrefix) + "internal error: an error for '" + file + "' was raised with no problems listed";
+
+    string msg;
+    for (const auto &p : problems) {
+        if (!msg.empty())
+            msg += '\n';
+        msg += format_problem(file, p);
+    }
+    // what() is printed with a trailing newline; drop the block's own.
+    if (!msg.empty() && msg.back() == '\n')
+        msg.pop_back();
+    return msg;
+}
+
+void add_problem_fields(ostringstream &os, const Problem &problem) {
+    add_field(os, "Variable:", join(problem.variables, ", "));
+    add_field(os, "Reason:", problem.reason);
+    add_field(os, "Detail:", problem.detail);
+    add_field(os, "Supported:", problem.supported);
+    add_field(os, "Fix:", problem.fix);
+}
+
+} // namespace
+
+string format_problem(const string &file, const Problem &problem) {
+    ostringstream os;
+    os << kErrorPrefix << "cannot build a DMR++ for '" << file << "'\n";
+    add_problem_fields(os, problem);
+    return os.str();
+}
+
+string format_skipped(const string &file, const Problem &problem) {
+    ostringstream os;
+    os << kWarningPrefix << "skipped variables in the DMR++ for '" << file << "'\n";
+    add_problem_fields(os, problem);
+    add_field(
+        os, "Result:", "left out of the DMR++; build with\n--enable-geodmrtodmrpp-fail-on-unsupported to fail instead");
+    return os.str();
+}
+
+GeoDmrToDmrppError::GeoDmrToDmrppError(ExitCode code, const string &message)
+    : runtime_error(string(kErrorPrefix) + message), d_code(code) {}
+
+GeoDmrToDmrppError::GeoDmrToDmrppError(const string &file, const vector<Problem> &problems)
+    : runtime_error(problems_message(file, problems)), d_code(problems.empty() ? kInternal : worst_code(problems)),
+      d_file(file), d_problems(problems) {}
+
+string compression_name(unsigned int compression) {
+    // TIFF Compression tag values (TIFF 6.0 and the registered extensions
+    // GDAL writes). The names are those GDAL uses for -co COMPRESS=.
+    static const map<unsigned int, string> names = {
+        {1, "none"},           {2, "CCITT RLE"},    {3, "CCITT Group 3"}, {4, "CCITT Group 4"}, {5, "LZW"},
+        {6, "old-style JPEG"}, {7, "JPEG"},         {8, "Deflate"},       {32773, "PackBits"},  {32946, "Deflate"},
+        {34676, "SGILOG"},     {34677, "SGILOG24"}, {34712, "JPEG 2000"}, {34887, "LERC"},      {34925, "LZMA"},
+        {50000, "ZSTD"},       {50001, "WebP"},     {50002, "JPEG XL"},
+    };
+    auto it = names.find(compression);
+    if (it != names.end())
+        return it->second;
+    return "unknown (" + to_string(compression) + ")";
+}
+
+string describe_layout(const TiffLayout &layout) {
+    ostringstream os;
+    os << layout.width << " x " << layout.height << " pixels, ";
+    if (layout.tiled)
+        os << layout.chunk_rows << " x " << layout.chunk_cols << " tiles";
+    else
+        os << "strips of " << layout.chunk_rows << " rows";
+    os << ", " << layout.samples_per_pixel << " sample(s) per pixel of " << layout.bits_per_sample
+       << " bits (SampleFormat=" << layout.sample_format << ")" << ", PlanarConfiguration=" << layout.planar_config
+       << ", Compression=" << layout.compression << " (" << compression_name(layout.compression) << ")"
+       << ", Predictor=" << layout.predictor << ", " << (layout.big_endian ? "big" : "little") << "-endian" << ", "
+       << (layout.big_tiff ? "BigTIFF" : "classic TIFF") << ", GDAL bands=" << layout.band_count;
+    return os.str();
+}
+
+// ---------------------------------------------------------------------------
+// Logging and usage
+// ---------------------------------------------------------------------------
+
+void log_verbose(const string &msg) {
+    if (g_verbose)
+        cerr << "GeoDmrToDmrpp: " << msg << '\n';
+}
+
+void print_usage(ostream &os) {
+    os << "Usage: GeoDmrToDmrpp -f TIFF -r DMR [options]\n"
+          "\n"
+          "Build a DMR++ for a GeoTIFF from the DMR that GeotiffToDmr wrote for it.\n"
+          "\n"
+          "Required:\n"
+          "  -f TIFF        The GeoTIFF the DMR was built from\n"
+          "  -r DMR         The DMR for that GeoTIFF (from GeotiffToDmr)\n"
+          "\n"
+          "Options:\n"
+          "  -u URL         Value of dmrpp:href, the URL of the GeoTIFF (default: none;\n"
+          "                 the DMR++ then has no dmrpp:href)\n"
+          "  -o FILE        Write the DMR++ to FILE ('-' or omitted = stdout). FILE is\n"
+          "                 written only if the whole run succeeds\n"
+          "  -c BES_CONF    The BES configuration file used to build the DMR\n"
+          "  -M             Add production metadata (build_dmrpp_metadata) to the DMR++\n"
+          "  -v             Log progress to stderr\n"
+          "  -d             Turn on BES debug output for the dmrpp code\n"
+          "  -h, --help     Show this help\n"
+          "  -V, --version  Show version\n"
+          "\n"
+          "Variables whose TIFF layout a DMR++ cannot describe (e.g. JPEG\n"
+          "compression, pixel-interleaved bands) are "
+       << (kFailOnUnsupported ? "an error: the whole file fails.\n"
+                              : "left out of the DMR++ with a warning;\n"
+                                "if that leaves no band, no DMR++ is written.\n")
+       << "This copy was built to " << (kFailOnUnsupported ? "fail" : "skip")
+       << " (configure --enable-geodmrtodmrpp-fail-on-unsupported\n"
+          "selects fail). A DMR that does not match the TIFF always fails.\n"
+          "\n"
+          "Exit codes: 0 DMR++ written, 1 bad input/usage, 2 unsupported TIFF\n"
+          "layout, 3 DMR does not match the TIFF, 4 internal error.\n";
+}
+
+void print_version(ostream &os) {
+    os << "GeoDmrToDmrpp " << kVersion << " (bes-" << CVER << ", " << libdap::libdap_name() << "-"
+       << libdap::libdap_version() << "; unsupported layouts: " << (kFailOnUnsupported ? "fail" : "skip") << ")\n";
+}
+
+// ---------------------------------------------------------------------------
+// Command line
+// ---------------------------------------------------------------------------
+
+namespace {
+
+using ValueSetter = void (*)(CmdArgs &, const string &);
+using FlagSetter = void (*)(CmdArgs &);
+
+// Options that take a value.
+const map<string, ValueSetter> &value_options() {
+    static const map<string, ValueSetter> options = {
+        {"-f", [](CmdArgs &a, const string &v) { a.tiff_file = v; }},
+        {"-r", [](CmdArgs &a, const string &v) { a.dmr_file = v; }},
+        {"-u", [](CmdArgs &a, const string &v) { a.href = v; }},
+        {"-c", [](CmdArgs &a, const string &v) { a.bes_conf = v; }},
+        {"-o", [](CmdArgs &a, const string &v) { a.output = v; }},
+    };
+    return options;
+}
+
+// Options without a value, by every spelling.
+const map<string, FlagSetter> &flag_options() {
+    static const map<string, FlagSetter> options = {
+        {"-M", [](CmdArgs &a) { a.add_production_metadata = true; }},
+        {"-v", [](CmdArgs &a) { a.verbose = true; }},
+        {"-d", [](CmdArgs &a) { a.debug = true; }},
+        {"-h", [](CmdArgs &a) { a.show_help = true; }},
+        {"--help", [](CmdArgs &a) { a.show_help = true; }},
+        {"-V", [](CmdArgs &a) { a.show_version = true; }},
+        {"--version", [](CmdArgs &a) { a.show_version = true; }},
+    };
+    return options;
+}
+
+} // namespace
+
+CmdArgs parse_args(int argc, char **argv) {
+    CmdArgs args;
+    deque<string> rest;
+    for (int i = 1; i < argc; ++i)
+        rest.emplace_back(argv[i]);
+
+    while (!rest.empty()) {
+        string word = rest.front();
+        rest.pop_front();
+
+        auto flag = flag_options().find(word);
+        if (flag != flag_options().end()) {
+            flag->second(args);
+            continue;
+        }
+
+        auto option = value_options().find(word);
+        if (option != value_options().end()) {
+            if (rest.empty())
+                throw GeoDmrToDmrppError(kBadInput, "missing value for " + word + " (see --help)");
+            option->second(args, rest.front());
+            rest.pop_front();
+            continue;
+        }
+
+        if (!word.empty() && word[0] == '-' && word != "-")
+            throw GeoDmrToDmrppError(kBadInput, "unknown option: " + word + " (see --help)");
+        throw GeoDmrToDmrppError(kBadInput, "unexpected argument '" + word +
+                                                "'; give the TIFF with -f and the DMR with -r (see --help)");
+    }
+
+    if (args.show_help || args.show_version)
+        return args;
+
+    if (args.tiff_file.empty())
+        throw GeoDmrToDmrppError(kBadInput, "no TIFF file given; use -f TIFF (see --help)");
+    if (args.dmr_file.empty())
+        throw GeoDmrToDmrppError(kBadInput, "no DMR file given; use -r DMR (see --help)");
+
+    return args;
+}
+
+// ---------------------------------------------------------------------------
+// Steps
+// ---------------------------------------------------------------------------
+
+void setup_bes_keys(const CmdArgs &args) {
+    if (args.debug)
+        BESDebug::SetUp("cerr,dmrpp");
+
+    // INFO_LOG and friends in the dmrpp code create the BES log, which needs
+    // BES.LogName. This tool normally runs without a bes.conf, so load the -c
+    // file (if any) and, when no log name is configured, send the log to
+    // /dev/null. Same as build_dmrpp.
+    try {
+        if (!args.bes_conf.empty())
+            TheBESKeys::ConfigFile = args.bes_conf;
+        bool found = false;
+        string log_name;
+        TheBESKeys::TheKeys()->get_value("BES.LogName", log_name, found);
+        if (!found || log_name.empty())
+            TheBESKeys::TheKeys()->set_key("BES.LogName", "/dev/null");
+    } catch (const BESError &e) {
+        throw GeoDmrToDmrppError(kBadInput,
+                                 "cannot read the BES configuration '" + args.bes_conf + "': " + e.get_message());
+    }
+}
+
+namespace {
+
+// Canonical path of an existing, regular, readable file; 'what' names it in
+// messages ("TIFF", "DMR").
+string checked_regular_file(const string &file, const string &what) {
+    array<char, PATH_MAX> resolved{};
+    if (!::realpath(file.c_str(), resolved.data())) {
+        if (errno == ENOENT)
+            throw GeoDmrToDmrppError(kBadInput, what + " file '" + file + "': no such file");
+        throw GeoDmrToDmrppError(kBadInput, what + " file '" + file + "': " + strerror(errno));
+    }
+    string path = resolved.data();
+
+    struct stat st {};
+    if (::stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode))
+        throw GeoDmrToDmrppError(kBadInput, what + " file '" + file + "': not a regular file");
+    if (::access(path.c_str(), R_OK) != 0)
+        throw GeoDmrToDmrppError(kBadInput, what + " file '" + file + "': not readable");
+    return path;
+}
+
+string hex_bytes(const unsigned char *bytes, size_t n) {
+    ostringstream os;
+    for (size_t i = 0; i < n; ++i)
+        os << (i ? " " : "") << "0x" << hex << setw(2) << setfill('0') << static_cast<unsigned int>(bytes[i]);
+    return os.str();
+}
+
+} // namespace
+
+string qc_input_file(const string &tiff_file) {
+    string path = checked_regular_file(tiff_file, "TIFF");
+
+    // TIFF magic: "II*\0" / "MM\0*" (classic) or "II+\0" / "MM\0+" (BigTIFF).
+    array<unsigned char, 4> m{};
+    {
+        ifstream in(path, ios::binary);
+        in.read(reinterpret_cast<char *>(m.data()), m.size());
+        if (in.gcount() != 4)
+            throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + tiff_file + "': too short to be a TIFF (" +
+                                                    to_string(in.gcount()) + " bytes)");
+    }
+    bool le = m[0] == 'I' && m[1] == 'I' && (m[2] == 42 || m[2] == 43) && m[3] == 0;
+    bool be = m[0] == 'M' && m[1] == 'M' && m[2] == 0 && (m[3] == 42 || m[3] == 43);
+    if (!le && !be)
+        throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + tiff_file + "': not a TIFF; its first four bytes are " +
+                                                hex_bytes(m.data(), m.size()) +
+                                                ", expected II*\\0 or MM\\0* (TIFF) or II+\\0 or MM\\0+ (BigTIFF)");
+    return path;
+}
+
+string qc_dmr_file(const string &dmr_file) { return checked_regular_file(dmr_file, "DMR"); }
+
+void ingest_dmr(const string &dmr_file, dmrpp::DMRpp &dmrpp, dmrpp::DmrppTypeFactory &factory) {
+    ifstream in(dmr_file);
+    if (!in)
+        throw GeoDmrToDmrppError(kBadInput, "DMR file '" + dmr_file + "': cannot open: " + strerror(errno));
+
+    dmrpp.set_factory(&factory);
+    try {
+        libdap::D4ParserSax2 parser;
+        parser.intern(in, &dmrpp, false);
+    } catch (const libdap::Error &e) {
+        throw GeoDmrToDmrppError(kBadInput,
+                                 "DMR file '" + dmr_file + "': not a valid DAP4 DMR: " + e.get_error_message());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Problems and the skip/fail policy
+// ---------------------------------------------------------------------------
+
+unsigned int band_number(const string &name) {
+    const string prefix = "band_";
+    if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0)
+        return 0;
+    const string digits = name.substr(prefix.size());
+    if (digits[0] == '0' || digits.find_first_not_of("0123456789") != string::npos || digits.size() > 9)
+        return 0;
+    return static_cast<unsigned int>(stoul(digits));
+}
+
+vector<string> band_variable_names(dmrpp::DMRpp &dmrpp) {
+    vector<string> names;
+    libdap::D4Group *root = dmrpp.root();
+    for (auto i = root->var_begin(), e = root->var_end(); i != e; ++i) {
+        if (band_number((*i)->name()) > 0)
+            names.push_back((*i)->name());
+    }
+    return names;
+}
+
+namespace {
+
+string sample_format_name(unsigned int format) {
+    switch (format) {
+    case 1:
+        return "unsigned integer";
+    case 2:
+        return "signed integer";
+    case 3:
+        return "IEEE floating point";
+    case 4:
+        return "undefined";
+    case 5:
+        return "complex signed integer";
+    case 6:
+        return "complex IEEE floating point";
+    default:
+        return "unknown";
+    }
+}
+
+// The DAP type the GDAL handler (reader/gdal_utils.cc) gives a band with
+// these TIFF samples, when the handler serves the samples as they are stored.
+// For any other samples the handler declares Float64 and converts, which a
+// DMR++ (raw bytes from the file) cannot do; then this returns dods_null_c.
+libdap::Type handler_type_for(unsigned int bits, unsigned int format) {
+    const bool unsigned_int = format == 1 || format == 4; // GDAL reads "undefined" as unsigned
+    if (unsigned_int && bits == 8)
+        return libdap::dods_byte_c;
+    if (unsigned_int && bits == 16)
+        return libdap::dods_uint16_c;
+    if (unsigned_int && bits == 32)
+        return libdap::dods_uint32_c;
+    if (format == 2 && bits == 16)
+        return libdap::dods_int16_c;
+    if (format == 2 && bits == 32)
+        return libdap::dods_int32_c;
+    if (format == 3 && bits == 32)
+        return libdap::dods_float32_c;
+    if (format == 3 && bits == 64)
+        return libdap::dods_float64_c;
+    return libdap::dods_null_c;
+}
+
+string samples_text(const TiffLayout &l) {
+    return "BitsPerSample=" + to_string(l.bits_per_sample) + ", SampleFormat=" + to_string(l.sample_format) + " (" +
+           sample_format_name(l.sample_format) + ")";
+}
+
+const char *const kRegenerateDmr = "Regenerate the DMR from this TIFF: GeotiffToDmr <in>.tif";
+
+Problem unsupported_compression(const TiffLayout &l, const vector<string> &bands) {
+    Problem p;
+    p.code = kUnsupported;
+    p.variables = bands;
+    p.reason = "Compression=" + to_string(l.compression) + " (" + compression_name(l.compression) + ")";
+    p.detail = "the DMR++ reader (dmrpp_module) cannot decompress " + compression_name(l.compression) + " data";
+    p.supported = "Compression=1 (none), 5 (LZW), 8 or 32946 (Deflate)";
+    p.fix = "gdal_translate -co COMPRESS=DEFLATE <in>.tif <out>.tif (or COMPRESS=LZW)";
+    return p;
+}
+
+Problem interleaved_bands(const TiffLayout &l, const vector<string> &bands) {
+    Problem p;
+    p.code = kUnsupported;
+    p.variables = bands;
+    p.reason =
+        "pixel-interleaved samples (PlanarConfiguration=1, SamplesPerPixel=" + to_string(l.samples_per_pixel) + ")";
+    p.detail = string("each ") + (l.tiled ? "tile" : "strip") + " stores all " + to_string(l.samples_per_pixel) +
+               " bands interleaved; a DMR++ chunk must hold\nvalues of one variable only";
+    p.supported = "PlanarConfiguration=2 (separate planes), or SamplesPerPixel=1";
+    p.fix = "gdal_translate -co INTERLEAVE=BAND <in>.tif <out>.tif";
+    return p;
+}
+
+Problem unsupported_predictor(const TiffLayout &l, const vector<string> &bands) {
+    Problem p;
+    p.code = kUnsupported;
+    p.variables = bands;
+    p.reason = "Predictor=" + to_string(l.predictor);
+    p.detail = "the DMR++ reader undoes only horizontal (2) and floating-point (3) prediction";
+    p.supported = "Predictor=1 (none), 2 or 3";
+    p.fix = "gdal_translate -co COMPRESS=DEFLATE -co PREDICTOR=2 <in>.tif <out>.tif (PREDICTOR=3 for\nfloating point)";
+    return p;
+}
+
+Problem unsupported_samples(const TiffLayout &l, const vector<string> &bands) {
+    Problem p;
+    p.code = kUnsupported;
+    p.variables = bands;
+    p.reason = samples_text(l);
+    const bool complex = l.sample_format == 5 || l.sample_format == 6;
+    const bool whole_bytes =
+        l.bits_per_sample == 8 || l.bits_per_sample == 16 || l.bits_per_sample == 32 || l.bits_per_sample == 64;
+    if (complex)
+        p.detail = "the GDAL handler serves complex samples as Float64; the bytes in the file\nare not Float64 values";
+    else if (!whole_bytes)
+        p.detail = "the DMR++ reader reads only whole 8, 16, 32 and 64-bit values";
+    else
+        p.detail = "the GDAL handler serves these samples as Float64; the bytes in the file\nare not Float64 values";
+    p.supported = "8-bit unsigned; 16 or 32-bit signed or unsigned integer; 32 or 64-bit\nIEEE floating point";
+    p.fix = complex ? "None in this tool; serve the file with the GDAL handler"
+                    : "gdal_translate -ot <Byte|UInt16|Int16|UInt32|Int32|Float32|Float64> <in>.tif <out>.tif";
+    return p;
+}
+
+Problem band_count_mismatch(const TiffLayout &l, const vector<string> &bands) {
+    Problem p;
+    p.code = kMismatch;
+    p.variables = bands;
+    p.reason = "the DMR has " + to_string(bands.size()) + " band_N variable(s); GDAL finds " + to_string(l.band_count) +
+               " band(s) in the TIFF";
+    p.detail = "the DMR was not made from this TIFF, or the TIFF changed after it was";
+    p.fix = kRegenerateDmr;
+    return p;
+}
+
+Problem band_type_mismatch(const string &band, const string &dmr_type, libdap::Type tiff_type, const TiffLayout &l) {
+    Problem p;
+    p.code = kMismatch;
+    p.variables = {band};
+    p.reason = band + " is " + dmr_type + " in the DMR, but the TIFF holds " + libdap::type_name(tiff_type) +
+               " samples (" + samples_text(l) + ")";
+    p.detail = "the DMR was not made from this TIFF, or the TIFF changed after it was";
+    p.fix = kRegenerateDmr;
+    return p;
+}
+
+} // namespace
+
+vector<Problem> find_problems(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp) {
+    const TiffLayout &l = source.layout();
+    const vector<string> bands = band_variable_names(dmrpp);
+    vector<Problem> problems;
+
+    // Layouts a DMR++ cannot describe. Each holds for the whole IFD, so for
+    // every band.
+    const unsigned int c = l.compression;
+    if (c != 1 && c != 5 && c != 8 && c != 32946)
+        problems.push_back(unsupported_compression(l, bands));
+    if (l.samples_per_pixel > 1 && l.planar_config == 1)
+        problems.push_back(interleaved_bands(l, bands));
+    if (l.predictor != 1 && l.predictor != 2 && l.predictor != 3)
+        problems.push_back(unsupported_predictor(l, bands));
+    const libdap::Type tiff_type = handler_type_for(l.bits_per_sample, l.sample_format);
+    if (tiff_type == libdap::dods_null_c)
+        problems.push_back(unsupported_samples(l, bands));
+
+    // A DMR that does not describe this TIFF.
+    if (bands.size() != l.band_count)
+        problems.push_back(band_count_mismatch(l, bands));
+    if (tiff_type != libdap::dods_null_c) {
+        for (const auto &band : bands) {
+            libdap::BaseType *btp = dmrpp.root()->var(band);
+            const bool is_array = btp && btp->type() == libdap::dods_array_c && btp->var();
+            const libdap::Type dmr_type = is_array ? btp->var()->type() : libdap::dods_null_c;
+            if (dmr_type != tiff_type)
+                problems.push_back(band_type_mismatch(
+                    band, is_array ? libdap::type_name(dmr_type) : string("not an array"), tiff_type, l));
+        }
+    }
+
+    return problems;
+}
+
+void apply_unsupported_policy(const string &file, const vector<Problem> &problems, dmrpp::DMRpp &dmrpp,
+                              bool fail_on_unsupported, ostream &log) {
+    if (problems.empty())
+        return;
+
+    // Anything but an unsupported layout always fails; so does an unsupported
+    // layout in fail mode. Report every problem either way.
+    const bool only_unsupported =
+        all_of(problems.begin(), problems.end(), [](const Problem &p) { return p.code == kUnsupported; });
+    if (!only_unsupported || fail_on_unsupported)
+        throw GeoDmrToDmrppError(file, problems);
+
+    // Skip: log each problem and take its variables out of the DMR++.
+    libdap::D4Group *root = dmrpp.root();
+    for (const auto &p : problems) {
+        log << format_skipped(file, p) << flush;
+        for (const auto &name : p.variables) {
+            if (root->var(name)) {
+                root->del_var(name);
+                log_verbose("removed " + name + " from the DMR++ for '" + file + "'");
+            }
+        }
+    }
+
+    if (band_variable_names(dmrpp).empty()) {
+        Problem nothing_left;
+        nothing_left.code = kUnsupported;
+        nothing_left.reason = "every band_N variable was skipped (see the warnings above)";
+        nothing_left.detail = "a DMR++ without band data would serve nothing but coordinates";
+        throw GeoDmrToDmrppError(file, {nothing_left});
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Chunks and output
+// ---------------------------------------------------------------------------
+
+void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp & /*dmrpp*/) {
+    // Roadmap Phase 1: band_N strips (uncompressed), northing/easting values.
+    // Phase 2: tiles, compression, predictors, sparse chunks.
+    throw GeoDmrToDmrppError(kInternal, "adding TIFF chunk information to the DMR++ is not implemented yet "
+                                        "(roadmap Phase 1); no DMR++ was written for '" +
+                                            source.file_name() + "'");
+}
+
+void inject_production_metadata(const CmdArgs & /*args*/, dmrpp::DMRpp & /*dmrpp*/) {
+    // Roadmap Phase 3. build_dmrpp_util's inject_build_dmrpp_metadata() cannot
+    // be reused: build_dmrpp_util.cc needs HDF5.
+    throw GeoDmrToDmrppError(kInternal, "-M (production metadata) is not implemented yet (roadmap Phase 3)");
+}
+
+void write_dmrpp(dmrpp::DMRpp &dmrpp, const string &href, const string &output) {
+    libdap::XMLWriter writer;
+    dmrpp.print_dmrpp(writer, href);
+    const string doc = writer.get_doc();
+
+    if (output.empty() || output == "-") {
+        cout << doc;
+        cout.flush();
+        if (!cout)
+            throw GeoDmrToDmrppError(kInternal, "error writing the DMR++ to stdout");
+        return;
+    }
+
+    // Write next to the destination, then rename, so a failure never leaves
+    // a partial DMR++ (as GeotiffToDmr's write_output() does).
+    const string tmp = output + ".tmp." + to_string(::getpid());
+    {
+        ofstream out(tmp, ios::binary | ios::trunc);
+        if (!out)
+            throw GeoDmrToDmrppError(kInternal, "cannot write '" + tmp + "': " + strerror(errno));
+        out << doc;
+        out.close();
+        if (!out) {
+            ::remove(tmp.c_str());
+            throw GeoDmrToDmrppError(kInternal, "error writing '" + tmp + "'");
+        }
+    }
+    if (::rename(tmp.c_str(), output.c_str()) != 0) {
+        int e = errno;
+        ::remove(tmp.c_str());
+        throw GeoDmrToDmrppError(kInternal, "cannot write '" + output + "': " + strerror(e));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Driver
+// ---------------------------------------------------------------------------
+
+unique_ptr<GeoChunkSource> make_tiff_chunk_source(const string &tiff_file) {
+    return unique_ptr<GeoChunkSource>(new TiffChunkSource(tiff_file));
+}
+
+void build_dmrpp(const CmdArgs &args, const GeoChunkSource &source, dmrpp::DMRpp &dmrpp, ostream &log) {
+    // Name the file in messages as the user gave it.
+    const string &file = args.tiff_file.empty() ? source.file_name() : args.tiff_file;
+    log_verbose("TIFF layout: " + describe_layout(source.layout()));
+
+    apply_unsupported_policy(file, find_problems(source, dmrpp), dmrpp, kFailOnUnsupported, log);
+
+    add_chunk_information(source, dmrpp);
+
+    if (args.add_production_metadata)
+        inject_production_metadata(args, dmrpp);
+
+    write_dmrpp(dmrpp, args.href, args.output);
+    if (!args.output.empty() && args.output != "-")
+        log_verbose("wrote " + args.output);
+}
+
+void build_dmrpp_from_dmr_file(const CmdArgs &args, const ChunkSourceFactory &make_source) {
+    setup_bes_keys(args);
+
+    const string tiff = qc_input_file(args.tiff_file);
+    const string dmr = qc_dmr_file(args.dmr_file);
+    log_verbose("TIFF: " + tiff);
+    log_verbose("DMR: " + dmr);
+
+    dmrpp::DmrppTypeFactory factory;
+    dmrpp::DMRpp dmrpp;
+    ingest_dmr(dmr, dmrpp, factory);
+    log_verbose("read the DMR for dataset '" + dmrpp.name() + "'");
+
+    unique_ptr<GeoChunkSource> source = make_source(tiff);
+    if (!source)
+        throw GeoDmrToDmrppError(kInternal, "no chunk source for '" + args.tiff_file + "'");
+
+    build_dmrpp(args, *source, dmrpp, cerr);
+}
+
+} // namespace geo_dmr_to_dmrpp
