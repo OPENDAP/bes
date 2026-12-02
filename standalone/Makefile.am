@@ -1,11 +1,10 @@
 
-# Build bescmdln, part of the BES code.
+# Build besstandalone, part of the BES code.
 
 AUTOMAKE_OPTIONS = foreign subdir-objects
 
 AM_CPPFLAGS = -I$(top_srcdir)/xmlcommand -I$(top_srcdir)/cmdln -I$(top_srcdir)/dispatch $(XML2_CFLAGS)
-AM_CXXFLAGS = $(AM_CXX_FLAGS) 
-AM_LDFLAGS = -L$(top_builddir)/dispatch/.libs -L$(top_builddir)/xmlcommand/.libs $(AM_LD_FLAGS) 
+AM_LDFLAGS = $(AM_LD_FLAGS)
 
 if BES_DEVELOPER
 AM_CPPFLAGS += -DBES_DEVELOPER
@@ -22,12 +21,7 @@ include $(top_srcdir)/coverage.mk
 
 EXTRA_DIST = response-split.py
 
-# This installs the script
 noinst_SCRIPTS = response-split.py
-
-# This byte-compiles the script and installs the result in lib/python-3.9.
-# Since this code cannot function as a library, I'm going to leave it out.
-# python_PYTHON = response-split.py
 
 bin_PROGRAMS = besstandalone
 
@@ -37,5 +31,14 @@ besstandalone_SOURCES = besstandalone.cc StandAloneApp.cc StandAloneClient.cc \
 # This depends on building in bes/cmdln first. It's not a good way to write
 # the Makefile.am, but I cannot get distcheck to work otherwise. jhrg 9/8/23
 
-besstandalone_LDADD = $(top_builddir)/cmdln/CmdTranslation.o -lbes_dispatch -lbes_xml_command \
+# Linking to the .la files (not -lbes_dispatch, etc.) lets libtool build
+# standalone/besstandalone as a wrapper script that runs .libs/besstandalone
+# with the uninstalled libraries from this build tree. 'make install' installs
+# the real binary, which loads the installed libraries. Running .libs/besstandalone
+# directly (e.g., in a debugger) loads the *installed* libraries. In lldb on macOS,
+# 'libtool --mode=execute' does not help (SIP strips DYLD_* vars); instead use
+# 'settings set target.env-vars DYLD_LIBRARY_PATH=<bes>/dispatch/.libs:<bes>/xmlcommand/.libs'.
+besstandalone_LDADD = $(top_builddir)/cmdln/CmdTranslation.o \
+    $(top_builddir)/dispatch/libbes_dispatch.la \
+    $(top_builddir)/xmlcommand/libbes_xml_command.la \
     $(READLINE_LIBS) $(XML2_LIBS)
