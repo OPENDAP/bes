@@ -208,7 +208,9 @@ std::vector<std::string> band_variable_names(dmrpp::DMRpp &dmrpp);
 ///     integer, complex, or a bit depth other than 8, 16, 32, 64. These list
 ///     every band variable, since they hold for the whole IFD.
 ///   kMismatch: the DMR's band count differs from GDAL's; a band_N's type
-///     differs from the TIFF's (only checked when the TIFF type is supported).
+///     differs from the TIFF's (only checked when the TIFF type is supported);
+///     the DMR is not the flat set of band_N [ImageLength][ImageWidth] arrays
+///     and Float64 northing/easting maps GeotiffToDmr makes for this TIFF.
 std::vector<Problem> find_problems(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp);
 
 /// Act on find_problems() for 'file'. Problems other than kUnsupported always
@@ -221,8 +223,19 @@ std::vector<Problem> find_problems(const GeoChunkSource &source, dmrpp::DMRpp &d
 void apply_unsupported_policy(const std::string &file, const std::vector<Problem> &problems, dmrpp::DMRpp &dmrpp,
                               bool fail_on_unsupported, std::ostream &log);
 
-/// Add the chunk information for every variable in 'dmrpp' from 'source'.
-/// Not implemented yet (roadmap Phase 1): throws GeoDmrToDmrppError(kInternal).
+/// The values of the map 'map' ("northing" or "easting"), 'count' of them,
+/// computed from 'geotransform' exactly as the GDAL handler's
+/// read_map_array() does: northing[i] = gt[3] + gt[5] * i,
+/// easting[j] = gt[0] + j * gt[1].
+std::vector<double> map_values(const GeoTransform &geotransform, const std::string &map, unsigned long long count);
+
+/// Add the chunk information for every variable in 'dmrpp' from 'source':
+/// band_N arrays get one chunk per TIFF strip (RowsPerStrip x ImageWidth,
+/// byte order from the TIFF header); northing and easting get their values
+/// (map_values()) embedded as dmrpp:missingdata. Call after
+/// apply_unsupported_policy(). Roadmap Phase 1 handles uncompressed strips of
+/// single-band TIFFs; tiled or compressed TIFFs and sparse strips (Phase 2)
+/// and bands in separate planes (Phase 3) throw GeoDmrToDmrppError(kInternal).
 void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp);
 
 /// Add the build_dmrpp_metadata attribute container (-M).

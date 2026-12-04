@@ -219,11 +219,52 @@ void TiffChunkSource::read_gdal_info() {
 }
 
 vector<ChunkRecord> TiffChunkSource::chunks_for_band(unsigned int band) const {
-    // Roadmap Phase 1 (strips) and Phase 2 (tiles, sparse chunks): read
-    // StripOffsets/StripByteCounts or TileOffsets/TileByteCounts from
-    // d_tiff and compute each chunk's position.
-    throw GeoDmrToDmrppError(kInternal, "reading the chunks of band " + to_string(band) + " of '" + d_file +
-                                            "' is not implemented yet (roadmap Phase 1)");
+    if (band < 1 || band > d_layout.band_count)
+        throw GeoDmrToDmrppError(kInternal, "band " + to_string(band) + " does not exist in '" + d_file + "' (" +
+                                                to_string(d_layout.band_count) + " band(s))");
+    // Roadmap Phase 2: tiles (TileOffsets/TileByteCounts). Phase 3: bands in
+    // separate planes, where band N's strips follow those of bands 1..N-1.
+    if (d_layout.tiled)
+        throw GeoDmrToDmrppError(kInternal,
+                                 "reading the tiles of '" + d_file + "' is not implemented yet (roadmap Phase 2)");
+    if (d_layout.samples_per_pixel != 1)
+        throw GeoDmrToDmrppError(kInternal, "reading bands stored in separate planes in '" + d_file +
+                                                "' is not implemented yet (roadmap Phase 3)");
+    if (d_layout.chunk_rows == 0)
+        throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + d_file + "': the image has no rows");
+
+    TiffHandlerScope handlers;
+    TIFF *tif = d_tiff.get();
+
+    // One strip per RowsPerStrip rows; the last may hold fewer rows, and
+    // then its StripByteCounts value is smaller than the others'.
+    const uint64_t strips = TIFFNumberOfStrips(tif);
+    const uint64_t expected = (uint64_t{d_layout.height} + d_layout.chunk_rows - 1) / d_layout.chunk_rows;
+    if (strips != expected)
+        throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + d_file + "': has " + to_string(strips) +
+                                                " strips, but ImageLength=" + to_string(d_layout.height) +
+                                                " and RowsPerStrip=" + to_string(d_layout.chunk_rows) + " call for " +
+                                                to_string(expected));
+
+    // libtiff 4 returns 64-bit offsets and byte counts for TIFF and BigTIFF.
+    uint64_t *offsets = nullptr;
+    uint64_t *byte_counts = nullptr;
+    if (!TIFFGetField(tif, TIFFTAG_STRIPOFFSETS, &offsets) || !offsets ||
+        !TIFFGetField(tif, TIFFTAG_STRIPBYTECOUNTS, &byte_counts) || !byte_counts)
+        throw GeoDmrToDmrppError(
+            kBadInput, "TIFF file '" + d_file +
+                           "': cannot read StripOffsets or StripByteCounts: " + tiff_error_or("no reason given"));
+
+    vector<ChunkRecord> chunks;
+    chunks.reserve(strips);
+    for (uint64_t k = 0; k < strips; ++k) {
+        ChunkRecord c;
+        c.offset = offsets[k];
+        c.nbytes = byte_counts[k];
+        c.position = {k * d_layout.chunk_rows, 0};
+        chunks.push_back(c);
+    }
+    return chunks;
 }
 
 } // namespace geo_dmr_to_dmrpp

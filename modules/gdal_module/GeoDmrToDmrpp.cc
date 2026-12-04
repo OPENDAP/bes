@@ -50,8 +50,10 @@
 //      GDAL handler computes from the geotransform, get their values embedded.
 //   6. Writes the DMR++ with DMRpp::print_dmrpp() (write_dmrpp()).
 //
-// Status: roadmap Phase 0. Steps 1-4 and 6 are in place; step 5 and the -M
-// production metadata throw "not implemented" until Phases 1 and 3.
+// Status: roadmap Phase 1. Every step works for uncompressed, stripped,
+// single-band GeoTIFFs. Tiles, compression and sparse strips (Phase 2), bands
+// in separate planes and -M production metadata (Phase 3) throw "not
+// implemented".
 //
 // Exit codes: 0 DMR++ written (variables may have been skipped), 1 bad
 // input/usage, 2 unsupported TIFF layout (fail mode, or every band skipped),
@@ -79,6 +81,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <libdap/Array.h>
 #include <libdap/BaseType.h>
 #include <libdap/D4Group.h>
 #include <libdap/D4ParserSax2.h>
@@ -92,6 +95,7 @@
 #include "TheBESKeys.h"
 
 #include "DMRpp.h"
+#include "DmrppArray.h"
 #include "DmrppTypeFactory.h"
 
 #include "GeoChunkSource.h"
@@ -102,7 +106,7 @@ using namespace std;
 
 namespace geo_dmr_to_dmrpp {
 
-const char *const kVersion = "0.2.0";
+const char *const kVersion = "0.3.0";
 
 // configure --enable-geodmrtodmrpp-fail-on-unsupported defines this in config.h.
 #ifndef GEODMRTODMRPP_FAIL_ON_UNSUPPORTED
@@ -608,6 +612,66 @@ Problem band_type_mismatch(const string &band, const string &dmr_type, libdap::T
     return p;
 }
 
+Problem structure_mismatch(const vector<string> &variables, const string &reason) {
+    Problem p;
+    p.code = kMismatch;
+    p.variables = variables;
+    p.reason = reason;
+    p.detail = "GeotiffToDmr makes a flat DMR of band_N arrays [northing][easting] and the\n"
+               "Float64 maps northing and easting, sized to the TIFF";
+    p.fix = kRegenerateDmr;
+    return p;
+}
+
+// The shape of 'btp' as "a x b", or "" if it is not an array.
+string shape_of(libdap::BaseType *btp) {
+    auto *a = dynamic_cast<libdap::Array *>(btp);
+    if (!a)
+        return "";
+    string shape;
+    for (auto d = a->dim_begin(), e = a->dim_end(); d != e; ++d)
+        shape += (shape.empty() ? "" : " x ") + to_string(a->dimension_size_ll(d, false));
+    return shape;
+}
+
+// The DMR's structure against the TIFF's size: what the GDAL handler makes
+// for a GeoTIFF and nothing else, so every variable gets chunks or values.
+void add_structure_problems(const TiffLayout &l, dmrpp::DMRpp &dmrpp, vector<Problem> &problems) {
+    libdap::D4Group *root = dmrpp.root();
+    if (root->grp_begin() != root->grp_end())
+        problems.push_back(structure_mismatch({}, "the DMR has groups; a GeoTIFF DMR has none"));
+
+    const string image = to_string(l.height) + " x " + to_string(l.width);
+    for (auto i = root->var_begin(), e = root->var_end(); i != e; ++i) {
+        libdap::BaseType *btp = *i;
+        const string &name = btp->name();
+        const string shape = shape_of(btp);
+
+        if (band_number(name) > 0) {
+            if (shape != image)
+                problems.push_back(structure_mismatch(
+                    {name}, name + " is " + (shape.empty() ? string("not an array") : shape) +
+                                " in the DMR; the TIFF is " + image + " (ImageLength x ImageWidth)"));
+        } else if (name == "northing" || name == "easting") {
+            const string want = to_string(name == "northing" ? l.height : l.width);
+            const bool float64 =
+                btp->type() == libdap::dods_array_c && btp->var() && btp->var()->type() == libdap::dods_float64_c;
+            if (!float64 || shape != want)
+                problems.push_back(structure_mismatch(
+                    {name}, name + " is " + (shape.empty() ? string("not an array") : shape) +
+                                (float64 ? "" : ", not Float64,") + " in the DMR; expected Float64 of " + want));
+        } else {
+            problems.push_back(structure_mismatch({name}, "the DMR has a variable named '" + name +
+                                                              "'; a GeoTIFF DMR has only band_N, northing "
+                                                              "and easting"));
+        }
+    }
+    for (const char *map : {"northing", "easting"}) {
+        if (!root->var(map))
+            problems.push_back(structure_mismatch({}, string("the DMR has no '") + map + "' variable"));
+    }
+}
+
 } // namespace
 
 vector<Problem> find_problems(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp) {
@@ -641,6 +705,7 @@ vector<Problem> find_problems(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp)
                     band, is_array ? libdap::type_name(dmr_type) : string("not an array"), tiff_type, l));
         }
     }
+    add_structure_problems(l, dmrpp, problems);
 
     return problems;
 }
@@ -682,12 +747,93 @@ void apply_unsupported_policy(const string &file, const vector<Problem> &problem
 // Chunks and output
 // ---------------------------------------------------------------------------
 
-void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp & /*dmrpp*/) {
-    // Roadmap Phase 1: band_N strips (uncompressed), northing/easting values.
-    // Phase 2: tiles, compression, predictors, sparse chunks.
-    throw GeoDmrToDmrppError(kInternal, "adding TIFF chunk information to the DMR++ is not implemented yet "
-                                        "(roadmap Phase 1); no DMR++ was written for '" +
-                                            source.file_name() + "'");
+namespace {
+
+GeoDmrToDmrppError later_phase(const GeoChunkSource &source, const string &what, const string &phase) {
+    return GeoDmrToDmrppError(kInternal, what + " is not implemented yet (roadmap " + phase +
+                                             "); no DMR++ was written for '" + source.file_name() + "'");
+}
+
+dmrpp::DmrppArray &dmrpp_array(libdap::BaseType *btp) {
+    auto *da = dynamic_cast<dmrpp::DmrppArray *>(btp);
+    if (!da)
+        throw GeoDmrToDmrppError(kInternal, "the DMR variable '" + btp->name() + "' is not a dmrpp array");
+    return *da;
+}
+
+// band_N: one dmrpp:chunk per TIFF strip, shaped RowsPerStrip x ImageWidth.
+// The last strip may be short (fewer rows, fewer bytes); the dmrpp reader
+// reads nBytes and copies only the rows inside the array.
+void add_band_chunks(const GeoChunkSource &source, unsigned int band, dmrpp::DmrppArray &da) {
+    const TiffLayout &l = source.layout();
+    const string byte_order = l.big_endian ? "BE" : "LE";
+    const vector<ChunkRecord> chunks = source.chunks_for_band(band);
+
+    for (const auto &c : chunks) {
+        if (c.is_sparse())
+            throw later_phase(source, "a TIFF with strips that were never written (sparse)", "Phase 2");
+    }
+
+    da.set_chunk_dimension_sizes({l.chunk_rows, l.chunk_cols});
+    da.set_byte_order(byte_order);
+    for (const auto &c : chunks)
+        da.add_chunk(byte_order, c.nbytes, c.offset, c.position);
+
+    log_verbose(da.name() + ": " + to_string(chunks.size()) + " chunk(s) of " + to_string(l.chunk_rows) + " x " +
+                to_string(l.chunk_cols));
+}
+
+} // namespace
+
+vector<double> map_values(const GeoTransform &geotransform, const string &map, unsigned long long count) {
+    // The same expressions, in the same order, as the GDAL handler's
+    // read_map_array(), so the values are identical to the last bit.
+    const auto &gt = geotransform.gt;
+    vector<double> values(count);
+    for (unsigned long long i = 0; i < count; ++i) {
+        const double n = static_cast<double>(i);
+        values[i] = map == "northing" ? gt[3] + gt[5] * n : gt[0] + n * gt[1];
+    }
+    return values;
+}
+
+void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp) {
+    const TiffLayout &l = source.layout();
+
+    // Phase 1 handles uncompressed strips of single-band TIFFs. Files these
+    // checks stop passed find_problems(): later phases add them.
+    if (l.tiled)
+        throw later_phase(source, "a tiled TIFF", "Phase 2");
+    if (l.compression != 1)
+        throw later_phase(source,
+                          "a TIFF with Compression=" + to_string(l.compression) + " (" +
+                              compression_name(l.compression) + ")",
+                          "Phase 2");
+    if (l.samples_per_pixel != 1)
+        throw later_phase(source, "a TIFF with bands in separate planes", "Phase 3");
+
+    const GeoTransform gt = source.geotransform();
+    libdap::D4Group *root = dmrpp.root();
+    for (auto i = root->var_begin(), e = root->var_end(); i != e; ++i) {
+        const string &name = (*i)->name();
+        const unsigned int band = band_number(name);
+        if (band > 0) {
+            add_band_chunks(source, band, dmrpp_array(*i));
+        } else if (name == "northing" || name == "easting") {
+            // Not stored in the TIFF: the GDAL handler computes these from
+            // the geotransform. Embed them as dmrpp:missingdata.
+            dmrpp::DmrppArray &da = dmrpp_array(*i);
+            vector<double> values = map_values(gt, name, name == "northing" ? l.height : l.width);
+            da.set_value(values.data(), static_cast<int>(values.size()));
+            da.set_missing_data(true);
+            da.set_read_p(true);
+            log_verbose(name + ": " + to_string(values.size()) + " values from the geotransform" +
+                        (gt.from_file ? "" : " (none in the file; GDAL's default)"));
+        } else {
+            // find_problems() reports these as kMismatch, which always fails.
+            throw GeoDmrToDmrppError(kInternal, "no chunk information for the DMR variable '" + name + "'");
+        }
+    }
 }
 
 void inject_production_metadata(const CmdArgs & /*args*/, dmrpp::DMRpp & /*dmrpp*/) {
@@ -746,6 +892,12 @@ void build_dmrpp(const CmdArgs &args, const GeoChunkSource &source, dmrpp::DMRpp
     apply_unsupported_policy(file, find_problems(source, dmrpp), dmrpp, kFailOnUnsupported, log);
 
     add_chunk_information(source, dmrpp);
+
+    // Mark the DMR++ with this BES version (dmrpp:version), as build_dmrpp
+    // does. Without it the dmrpp reader treats the file as an old-style DMR++
+    // and reorders filters into HDF5 order (DmrppCommon::set_filter()), which
+    // would break TIFF filter chains such as "tiffpred:2:1:256 lzw".
+    dmrpp.set_version(CVER);
 
     if (args.add_production_metadata)
         inject_production_metadata(args, dmrpp);

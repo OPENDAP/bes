@@ -26,8 +26,10 @@
 // link libgeodmrtodmrpp.la, the same code the GeoDmrToDmrpp program links.
 //
 // GeoDmrToDmrppTest covers the command line, the error-message format, the
-// input checks, reading a DMR into an in-memory DMRpp and writing a DMR++.
-// It uses FakeChunkSource where a GeoChunkSource is needed.
+// input checks, reading a DMR into an in-memory DMRpp, the layout checks and
+// skip/fail policy, the strip chunks and embedded map values (roadmap
+// Phase 1), and writing a DMR++. It uses FakeChunkSource where a
+// GeoChunkSource is needed.
 //
 // TiffChunkSourceTest opens the sample GeoTIFFs in ../data with libtiff and
 // GDAL in one process (roadmap Phase 0: prove the two libraries link and run
@@ -41,6 +43,7 @@
 
 #include "config.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <climits>
 #include <cmath>
@@ -60,6 +63,7 @@
 #include <libdap/D4Group.h>
 
 #include "DMRpp.h"
+#include "DmrppArray.h"
 #include "DmrppCommon.h"
 #include "DmrppTypeFactory.h"
 
@@ -110,20 +114,37 @@ struct LoadedDmr {
     dmrpp::DMRpp dmrpp;
 };
 
-// A layout every check accepts: 8-bit unsigned, uncompressed strips, 'bands'
-// bands in separate planes.
-static TiffLayout supported_layout(unsigned int bands = 1) {
+// A layout every check accepts: 8-bit unsigned, uncompressed strips of 11
+// rows, 'bands' bands in separate planes. The default size is SP27GTIF.TIF's;
+// pass 1024 x 1024 for the DIGEST DMR.
+static TiffLayout supported_layout(unsigned int bands = 1, unsigned int width = 699, unsigned int height = 929) {
     TiffLayout l;
-    l.width = 699;
-    l.height = 929;
+    l.width = width;
+    l.height = height;
     l.chunk_rows = 11;
-    l.chunk_cols = 699;
+    l.chunk_cols = width;
     l.bits_per_sample = 8;
     l.sample_format = 1;
     l.samples_per_pixel = bands;
     l.planar_config = bands > 1 ? 2 : 1;
     l.band_count = bands;
     return l;
+}
+
+// The strips of 'l', stored back to back from byte 8: every strip holds
+// chunk_rows full rows, except a shorter last one.
+static vector<ChunkRecord> back_to_back_strips(const TiffLayout &l) {
+    vector<ChunkRecord> strips;
+    unsigned long long offset = 8;
+    for (unsigned long long row = 0; row < l.height; row += l.chunk_rows) {
+        ChunkRecord c;
+        c.offset = offset;
+        c.nbytes = min<unsigned long long>(l.chunk_rows, l.height - row) * l.width;
+        c.position = {row, 0};
+        strips.push_back(c);
+        offset += c.nbytes;
+    }
+    return strips;
 }
 
 // Require that f() throws GeoDmrToDmrppError with this code and a message
@@ -439,14 +460,122 @@ public:
         CPPUNIT_ASSERT(!file_exists("/no/such/dir/out.dmrpp"));
     }
 
-    // ---- not implemented yet ---------------------------------------------
+    // ---- chunks and map values (Phase 1) ---------------------------------
 
-    void test_add_chunk_information_not_implemented() {
-        dmrpp::DmrppTypeFactory factory;
-        dmrpp::DMRpp dmrpp;
-        ingest_dmr(kDmrBaseline, dmrpp, factory);
-        FakeChunkSource source(TiffLayout(), "SP27GTIF.TIF");
-        assert_error([&] { add_chunk_information(source, dmrpp); }, kInternal, "not implemented yet (roadmap Phase 1)");
+    void test_map_values() {
+        GeoTransform gt;
+        gt.gt = {{681480.0, 32.8, 0.0, 1913050.0, 0.0, -32.8}};
+        const vector<double> northing = map_values(gt, "northing", 929);
+        const vector<double> easting = map_values(gt, "easting", 699);
+        CPPUNIT_ASSERT_EQUAL(size_t(929), northing.size());
+        CPPUNIT_ASSERT_EQUAL(size_t(699), easting.size());
+        // Bit for bit what read_map_array() computes.
+        for (int i : {0, 1, 500, 928})
+            CPPUNIT_ASSERT_EQUAL(gt.gt[3] + gt.gt[5] * i, northing.at(i));
+        for (int j : {0, 1, 300, 698})
+            CPPUNIT_ASSERT_EQUAL(gt.gt[0] + j * gt.gt[1], easting.at(j));
+
+        // No geotransform in the file: GDAL's default, pixel and line numbers.
+        const vector<double> plain = map_values(GeoTransform(), "northing", 3);
+        CPPUNIT_ASSERT(plain == vector<double>({0.0, 1.0, 2.0}));
+    }
+
+    void test_add_chunk_information() {
+        LoadedDmr dmr(kDmrBaseline);
+        const TiffLayout l = supported_layout();
+        FakeChunkSource src(l);
+        src.d_chunks = back_to_back_strips(l);
+        src.d_gt.gt = {{100.0, 2.0, 0.0, 500.0, 0.0, -3.0}};
+        src.d_gt.from_file = true;
+
+        add_chunk_information(src, dmr.dmrpp);
+
+        // band_1: one chunk per strip, as the source listed them.
+        auto *band = dynamic_cast<dmrpp::DmrppArray *>(dmr.dmrpp.root()->var("band_1"));
+        CPPUNIT_ASSERT(band);
+        CPPUNIT_ASSERT(band->get_chunk_dimension_sizes() == vector<unsigned long long>({11, 699}));
+        CPPUNIT_ASSERT_EQUAL(string("LE"), band->get_byte_order());
+        const auto &chunks = band->get_immutable_chunks();
+        CPPUNIT_ASSERT_EQUAL(size_t(85), chunks.size());
+        CPPUNIT_ASSERT_EQUAL(8ULL, chunks.front()->get_offset());
+        CPPUNIT_ASSERT_EQUAL(7689ULL, chunks.front()->get_size());
+        CPPUNIT_ASSERT(chunks.back()->get_position_in_array() == vector<unsigned long long>({924, 0}));
+        CPPUNIT_ASSERT_EQUAL(3495ULL, chunks.back()->get_size()); // the short last strip: 5 rows
+        CPPUNIT_ASSERT(!band->is_missing_data());
+
+        // northing and easting: values embedded, computed from the geotransform.
+        for (const char *name : {"northing", "easting"}) {
+            auto *map = dynamic_cast<dmrpp::DmrppArray *>(dmr.dmrpp.root()->var(name));
+            CPPUNIT_ASSERT(map);
+            CPPUNIT_ASSERT(map->is_missing_data());
+            CPPUNIT_ASSERT(map->read_p());
+            CPPUNIT_ASSERT_EQUAL(size_t(0), map->get_chunk_count());
+            const auto *values = reinterpret_cast<const double *>(map->get_buf());
+            const bool northing = string(name) == "northing";
+            const vector<double> want = map_values(src.d_gt, name, northing ? 929 : 699);
+            CPPUNIT_ASSERT_EQUAL(want.front(), values[0]);
+            CPPUNIT_ASSERT_EQUAL(want.back(), values[want.size() - 1]);
+        }
+    }
+
+    void test_add_chunk_information_big_endian() {
+        LoadedDmr dmr(kDmrBaseline);
+        TiffLayout l = supported_layout();
+        l.big_endian = true;
+        FakeChunkSource src(l);
+        src.d_chunks = back_to_back_strips(l);
+        add_chunk_information(src, dmr.dmrpp);
+        auto *band = dynamic_cast<dmrpp::DmrppArray *>(dmr.dmrpp.root()->var("band_1"));
+        CPPUNIT_ASSERT_EQUAL(string("BE"), band->get_byte_order());
+    }
+
+    // Layouts find_problems() accepts but Phase 1 cannot describe yet.
+    void test_add_chunk_information_later_phases() {
+        TiffLayout tiled = supported_layout();
+        tiled.tiled = true;
+        TiffLayout lzw = supported_layout();
+        lzw.compression = 5;
+        TiffLayout sparse = supported_layout();
+
+        LoadedDmr a(kDmrBaseline), b(kDmrBaseline), c(kDmrBaseline), d(kDigestDmr);
+        assert_error([&] { add_chunk_information(FakeChunkSource(tiled), a.dmrpp); }, kInternal,
+                     "a tiled TIFF is not implemented yet (roadmap Phase 2)");
+        assert_error([&] { add_chunk_information(FakeChunkSource(lzw), b.dmrpp); }, kInternal,
+                     "Compression=5 (LZW) is not implemented yet (roadmap Phase 2)");
+
+        FakeChunkSource with_hole(sparse);
+        with_hole.d_chunks = back_to_back_strips(sparse);
+        with_hole.d_chunks.at(3).offset = 0;
+        with_hole.d_chunks.at(3).nbytes = 0;
+        assert_error([&] { add_chunk_information(with_hole, c.dmrpp); }, kInternal,
+                     "never written (sparse) is not implemented yet (roadmap Phase 2)");
+
+        assert_error([&] { add_chunk_information(FakeChunkSource(supported_layout(3, 1024, 1024)), d.dmrpp); },
+                     kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
+    }
+
+    // The DMR must be the one GeotiffToDmr makes for this TIFF.
+    void test_find_problems_structure() {
+        // A TIFF one column wider than the DMR: band_1 and easting are both off.
+        LoadedDmr dmr(kDmrBaseline);
+        auto problems = find_problems(FakeChunkSource(supported_layout(1, 700, 929)), dmr.dmrpp);
+        CPPUNIT_ASSERT_EQUAL(size_t(2), problems.size());
+        for (const auto &p : problems)
+            CPPUNIT_ASSERT_EQUAL(static_cast<int>(kMismatch), static_cast<int>(p.code));
+        CPPUNIT_ASSERT_EQUAL(string("easting is 699 in the DMR; expected Float64 of 700"), problems.at(0).reason);
+        CPPUNIT_ASSERT_EQUAL(string("band_1 is 929 x 699 in the DMR; the TIFF is 929 x 700 (ImageLength x ImageWidth)"),
+                             problems.at(1).reason);
+
+        // A variable GeotiffToDmr never makes.
+        ScratchDir dir;
+        string doc = read_file(kDmrBaseline);
+        doc.insert(doc.rfind("</Dataset>"), "    <Int32 name=\"extra\"/>\n");
+        write_bytes(dir.file("bad.dmr"), doc);
+        LoadedDmr extra(dir.file("bad.dmr"));
+        problems = find_problems(FakeChunkSource(supported_layout()), extra.dmrpp);
+        CPPUNIT_ASSERT_EQUAL(size_t(1), problems.size());
+        CPPUNIT_ASSERT(problems.at(0).variables == vector<string>({"extra"}));
+        CPPUNIT_ASSERT(problems.at(0).reason.find("a variable named 'extra'") != string::npos);
     }
 
     void test_inject_production_metadata_not_implemented() {
@@ -455,11 +584,24 @@ public:
                      "not implemented yet (roadmap Phase 3)");
     }
 
-    void test_build_reports_phase_1_and_writes_nothing() {
+    // The whole program on a real file: SP27GTIF.TIF (uncompressed strips).
+    void test_build_writes_dmrpp() {
         ScratchDir dir;
-        CmdArgs args = parse({"-f", kData + "/SP27GTIF.TIF", "-r", kDmrBaseline, "-o", dir.file("out.dmrpp")});
-        assert_error([&] { build_dmrpp_from_dmr_file(args); }, kInternal, "not implemented yet (roadmap Phase 1)");
-        CPPUNIT_ASSERT(!file_exists(dir.file("out.dmrpp")));
+        CmdArgs args = parse({"-f", kData + "/SP27GTIF.TIF", "-r", kDmrBaseline, "-u",
+                              "https://example.com/SP27GTIF.TIF", "-o", dir.file("out.dmrpp")});
+        build_dmrpp_from_dmr_file(args);
+
+        const string doc = read_file(dir.file("out.dmrpp"));
+        CPPUNIT_ASSERT(doc.find("dmrpp:href=\"https://example.com/SP27GTIF.TIF\"") != string::npos);
+        CPPUNIT_ASSERT(doc.find(string("dmrpp:version=\"") + CVER + "\"") != string::npos);
+        CPPUNIT_ASSERT(doc.find("<dmrpp:chunkDimensionSizes>11 699</dmrpp:chunkDimensionSizes>") != string::npos);
+        CPPUNIT_ASSERT(doc.find("<dmrpp:chunk offset=\"645884\" nBytes=\"3495\" chunkPositionInArray=\"[924,0]\"/>") !=
+                       string::npos);
+        size_t missing = 0;
+        for (size_t at = doc.find("<dmrpp:missingdata>"); at != string::npos;
+             at = doc.find("<dmrpp:missingdata>", at + 1))
+            ++missing;
+        CPPUNIT_ASSERT_EQUAL(size_t(2), missing); // northing and easting
     }
 
     // ---- band naming -----------------------------------------------------
@@ -507,7 +649,7 @@ public:
 
     void test_find_problems_interleaved() {
         LoadedDmr dmr(kDigestDmr);
-        TiffLayout l = supported_layout(3);
+        TiffLayout l = supported_layout(3, 1024, 1024);
         l.planar_config = 1;
         auto problems = find_problems(FakeChunkSource(l), dmr.dmrpp);
         CPPUNIT_ASSERT_EQUAL(size_t(1), problems.size());
@@ -678,13 +820,14 @@ public:
         args.tiff_file = "digest.tif";
         ostringstream log;
 
-        // Supported layout: through the checks to Phase 1.
-        assert_error([&] { build_dmrpp(args, FakeChunkSource(supported_layout(3)), dmr.dmrpp, log); }, kInternal,
-                     "not implemented yet (roadmap Phase 1)");
+        // Supported layout: through the checks to add_chunk_information(),
+        // which does not handle separate planes until Phase 3.
+        assert_error([&] { build_dmrpp(args, FakeChunkSource(supported_layout(3, 1024, 1024)), dmr.dmrpp, log); },
+                     kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
 
         // JPEG: every band is unsupported, so the file fails in either mode
         // (fail mode: the JPEG error; skip mode: nothing left to write).
-        TiffLayout jpeg = supported_layout(3);
+        TiffLayout jpeg = supported_layout(3, 1024, 1024);
         jpeg.compression = 7;
         assert_error([&] { build_dmrpp(args, FakeChunkSource(jpeg), dmr.dmrpp, log); }, kUnsupported,
                      kFailOnUnsupported ? "Compression=7 (JPEG)" : "every band_N variable was skipped");
@@ -697,10 +840,14 @@ public:
         string asked_for;
         ChunkSourceFactory fake_factory = [&](const string &tiff) {
             asked_for = tiff;
-            return unique_ptr<GeoChunkSource>(new FakeChunkSource(supported_layout(), "from-the-fake.tif"));
+            TiffLayout l = supported_layout();
+            l.tiled = true; // SP27GTIF.TIF is stripped: only the fake says tiled
+            return unique_ptr<GeoChunkSource>(new FakeChunkSource(l, "from-the-fake.tif"));
         };
-        // The Phase 1 message names the source's file: the fake was used.
-        assert_error([&] { build_dmrpp_from_dmr_file(args, fake_factory); }, kInternal, "'from-the-fake.tif'");
+        // The message names the fake's file and its tiled layout: the fake was used.
+        assert_error([&] { build_dmrpp_from_dmr_file(args, fake_factory); }, kInternal,
+                     "a tiled TIFF is not implemented yet (roadmap Phase 2); no DMR++ was written for "
+                     "'from-the-fake.tif'");
         CPPUNIT_ASSERT(asked_for.size() > 12 && asked_for.compare(asked_for.size() - 12, 12, "SP27GTIF.TIF") == 0);
 
         ChunkSourceFactory no_source = [](const string &) { return unique_ptr<GeoChunkSource>(); };
@@ -729,9 +876,13 @@ public:
     CPPUNIT_TEST(test_ingest_dmr_invalid);
     CPPUNIT_TEST(test_write_dmrpp_file);
     CPPUNIT_TEST(test_write_dmrpp_unwritable);
-    CPPUNIT_TEST(test_add_chunk_information_not_implemented);
+    CPPUNIT_TEST(test_map_values);
+    CPPUNIT_TEST(test_add_chunk_information);
+    CPPUNIT_TEST(test_add_chunk_information_big_endian);
+    CPPUNIT_TEST(test_add_chunk_information_later_phases);
+    CPPUNIT_TEST(test_find_problems_structure);
     CPPUNIT_TEST(test_inject_production_metadata_not_implemented);
-    CPPUNIT_TEST(test_build_reports_phase_1_and_writes_nothing);
+    CPPUNIT_TEST(test_build_writes_dmrpp);
     CPPUNIT_TEST(test_band_number);
     CPPUNIT_TEST(test_band_variable_names);
     CPPUNIT_TEST(test_find_problems_none);
@@ -834,9 +985,32 @@ public:
         assert_error([] { TiffChunkSource src(kDmrBaseline); }, kBadInput, "libtiff cannot open it");
     }
 
-    void test_chunks_for_band_not_implemented() {
+    void test_strips_short_last() {
+        TiffChunkSource src(kData + "/SP27GTIF.TIF");
+        const vector<ChunkRecord> strips = src.chunks_for_band(1);
+        CPPUNIT_ASSERT_EQUAL(size_t(85), strips.size()); // 929 rows, 11 per strip
+        CPPUNIT_ASSERT_EQUAL(8ULL, strips.front().offset);
+        CPPUNIT_ASSERT_EQUAL(7689ULL, strips.front().nbytes);
+        for (size_t k = 0; k < strips.size(); ++k)
+            CPPUNIT_ASSERT(strips.at(k).position == vector<unsigned long long>({11 * k, 0}));
+        CPPUNIT_ASSERT_EQUAL(645884ULL, strips.back().offset);
+        CPPUNIT_ASSERT_EQUAL(3495ULL, strips.back().nbytes); // 5 rows of 699
+    }
+
+    void test_strips_padded_last() {
         TiffChunkSource src(kData + "/cea.tif");
-        assert_error([&] { src.chunks_for_band(1); }, kInternal, "not implemented yet (roadmap Phase 1)");
+        const vector<ChunkRecord> strips = src.chunks_for_band(1);
+        CPPUNIT_ASSERT_EQUAL(size_t(35), strips.size()); // 515 rows, 15 per strip
+        // cea.tif stores its last strip (5 rows) at full size.
+        for (const auto &c : strips)
+            CPPUNIT_ASSERT_EQUAL(7710ULL, c.nbytes);
+        CPPUNIT_ASSERT(strips.back().position == vector<unsigned long long>({510, 0}));
+    }
+
+    void test_chunks_for_band_errors() {
+        TiffChunkSource src(kData + "/cea.tif");
+        assert_error([&] { src.chunks_for_band(2); }, kInternal, "band 2 does not exist");
+        assert_error([&] { src.chunks_for_band(0); }, kInternal, "band 0 does not exist");
     }
 
     CPPUNIT_TEST_SUITE(TiffChunkSourceTest);
@@ -846,7 +1020,9 @@ public:
     CPPUNIT_TEST(test_digest_layout);
     CPPUNIT_TEST(test_digest_is_reported_interleaved);
     CPPUNIT_TEST(test_not_a_tiff);
-    CPPUNIT_TEST(test_chunks_for_band_not_implemented);
+    CPPUNIT_TEST(test_strips_short_last);
+    CPPUNIT_TEST(test_strips_padded_last);
+    CPPUNIT_TEST(test_chunks_for_band_errors);
 
     CPPUNIT_TEST_SUITE_END();
 };

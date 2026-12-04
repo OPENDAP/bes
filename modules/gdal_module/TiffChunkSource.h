@@ -23,7 +23,7 @@
 // TiffChunkSource.h
 //
 // GeoChunkSource for a GeoTIFF on disk. libtiff reads the layout of IFD 0 and
-// (from roadmap Phase 1) the offset and size of each strip or tile; GDAL
+// the offset and size of each strip (tiles: roadmap Phase 2); GDAL
 // reads the band count, the geotransform and the no-data value, so these
 // match what the GDAL handler put in the DMR.
 
@@ -56,7 +56,9 @@ public:
     const std::string &file_name() const override { return d_file; }
     const TiffLayout &layout() const override { return d_layout; }
 
-    /// Not implemented yet (roadmap Phase 1): throws GeoDmrToDmrppError(kInternal).
+    /// The strips of 'band' (1-based), in TIFF order, from StripOffsets and
+    /// StripByteCounts. Throws GeoDmrToDmrppError(kInternal) for tiled TIFFs
+    /// (roadmap Phase 2) and bands in separate planes (Phase 3).
     std::vector<ChunkRecord> chunks_for_band(unsigned int band) const override;
 
     GeoTransform geotransform() const override { return d_geotransform; }
