@@ -109,6 +109,7 @@ long long NgapOwnedContainer::d_dmrpp_file_cache_purge_size_mb = 2'000; // 2,000
 string NgapOwnedContainer::d_dmrpp_file_cache_dir = "/tmp/hyrax_dmrpp_cache";
 
 FileCache NgapOwnedContainer::d_dmrpp_file_cache;
+
 #ifdef ENABLE_REDIS_CACHE
 RedisCache NgapOwnedContainer::d_dmrpp_redis_cache;
 #endif
@@ -170,10 +171,11 @@ NgapOwnedContainer::NgapOwnedContainer(const string &sym_name, const string &rea
             TheBESKeys::read_ulong_key(DMRPP_FILE_CACHE_SPACE, NgapOwnedContainer::d_dmrpp_file_cache_purge_size_mb);
 
         // Set up the redis cache if it is enabled. kln 10/27/26
-        #ifdef ENABLE_REDIS_CACHE
+#ifdef ENABLE_REDIS_CACHE
         const std::string redis_host = TheBESKeys::read_string_key("BES.RedisCache.Host", "127.0.0.1");
         const std::string redis_cache_dir = TheBESKeys::read_string_key("BES.RedisCache.Directory", "/mnt/shared/bes-cache");
 
+        // TODO Fix this so that the redis cache size, purge size, etc., are read from the bes.conf file. jhrg 12/4/26
         if (!NgapOwnedContainer::d_dmrpp_redis_cache.initialize(
                 redis_cache_dir,
                 redis_host,
@@ -187,7 +189,7 @@ NgapOwnedContainer::NgapOwnedContainer(const string &sym_name, const string &rea
         }
 
         // Setup the file cache if redis is NOT enabled. kln 10/27/26
-        #else
+#endif
         NgapOwnedContainer::d_dmrpp_file_cache_dir =
             TheBESKeys::read_string_key(DMRPP_FILE_CACHE_DIR, NgapOwnedContainer::d_dmrpp_file_cache_dir);
 
@@ -204,7 +206,6 @@ NgapOwnedContainer::NgapOwnedContainer(const string &sym_name, const string &rea
 
             ERROR_LOG("NgapOwnedContainer::NgapOwnedContainer() - failed to initialize DMR++ file cache");
         }
-        #endif
     }
 }
 
@@ -363,7 +364,7 @@ bool NgapOwnedContainer::get_item_from_dmrpp_cache(string &dmrpp_string) const {
         CACHE_LOG(prolog + "Memory Cache miss, DMR++: " + get_real_name() + '\n');
     }
 
-    #ifdef ENABLE_REDIS_CACHE
+ #ifdef ENABLE_REDIS_CACHE
     RedisCache::Item item;
 
     if (NgapOwnedContainer::d_dmrpp_redis_cache.get(RedisCache::hash_key(get_real_name()), item)) {
@@ -380,8 +381,7 @@ bool NgapOwnedContainer::get_item_from_dmrpp_cache(string &dmrpp_string) const {
     }
 
     CACHE_LOG(prolog + "Redis Cache miss, DMR++: " + get_real_name() + '\n');
-
-    #else
+#else
     // Before going over the network to get the DMR++, look in the FileCache.
     // If found, put it in the memory cache and return it as a string.
     FileCache::Item item;
@@ -400,14 +400,14 @@ bool NgapOwnedContainer::get_item_from_dmrpp_cache(string &dmrpp_string) const {
     } else {
         CACHE_LOG(prolog + "File Cache miss, DMR++: " + get_real_name() + '\n');
     }
+#endif
 
-    #endif
     return false;
 }
 
 bool NgapOwnedContainer::put_item_in_dmrpp_cache(const std::string &dmrpp_string) const {
     // Use Redis Cache if enabled, otherwise default to File Cache put
-    #ifdef ENABLE_REDIS_CACHE
+#ifdef ENABLE_REDIS_CACHE
     const std::string key = RedisCache::hash_key(get_real_name());
 
     if (NgapOwnedContainer::d_dmrpp_redis_cache.put_data(key, dmrpp_string)) {
@@ -420,7 +420,7 @@ bool NgapOwnedContainer::put_item_in_dmrpp_cache(const std::string &dmrpp_string
     if (!NgapOwnedContainer::d_dmrpp_redis_cache.purge()) {
         ERROR_LOG(prolog + "Call to RedisCache::purge() failed\n");
     }
-    #else
+#else
     const std::string key = FileCache::hash_key(get_real_name());
 
     if (NgapOwnedContainer::d_dmrpp_file_cache.put_data(key, dmrpp_string)) {
@@ -433,10 +433,10 @@ bool NgapOwnedContainer::put_item_in_dmrpp_cache(const std::string &dmrpp_string
     if (!NgapOwnedContainer::d_dmrpp_file_cache.purge()) {
         ERROR_LOG(prolog + "Call to FileCache::purge() failed\n");
     }
-    #endif
 
     NgapOwnedContainer::d_dmrpp_mem_cache.put(get_real_name(), dmrpp_string);
     CACHE_LOG(prolog + "Memory Cache put, DMR++: " + get_real_name() + '\n');
+#endif
 
     return true;
 }

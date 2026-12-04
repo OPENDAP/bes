@@ -9,7 +9,7 @@ ACLOCAL_AMFLAGS = -I conf
 AM_CPPFLAGS = -I$(top_srcdir) -I$(top_srcdir)/dispatch -I$(top_srcdir)/dap -I$(top_srcdir)/xmlcommand \
 -I$(top_srcdir)/http -I$(top_srcdir)/pugixml/src -I$(top_srcdir)/aws $(DAP_CFLAGS)
 
-LIBADD =
+LIBADD = -lhiredis
 
 AM_CXXFLAGS=
 include $(top_srcdir)/coverage.mk
