@@ -11,6 +11,14 @@ AM_CPPFLAGS = -I$(top_srcdir) -I$(top_srcdir)/dispatch -I$(top_srcdir)/dap -I$(t
 
 LIBADD =
 
+# RedisCache is built, and hiredis linked, only for --enable-redis-cache.
+if ENABLE_REDIS_CACHE
+REDIS_SRC = RedisCache.cc
+LIBADD += $(HIREDIS_LIBS)
+else
+REDIS_SRC =
+endif
+
 AM_CXXFLAGS=
 include $(top_srcdir)/coverage.mk
 
@@ -21,10 +29,11 @@ libngap_la_SOURCES = $(NGAP_SRC) $(NGAP_HDR)
 libngap_la_LDFLAGS =
 libngap_la_LIBADD = $(LIBADD)
 
-NGAP_SRC = NgapOwnedContainer.cc NgapOwnedContainerStorage.cc  NgapApi.cc NgapServiceChaining.cc
+NGAP_SRC = NgapOwnedContainer.cc NgapOwnedContainerStorage.cc  NgapApi.cc NgapServiceChaining.cc \
+    $(REDIS_SRC)
 
 NGAP_HDR = NgapNames.h NgapOwnedContainer.h NgapOwnedContainerStorage.h \
-    NgapApi.h MemoryCache.h NgapServiceChaining.h
+    NgapApi.h MemoryCache.h NgapServiceChaining.h RedisCache.h
 
 EXTRA_DIST = ngap.conf.in
 

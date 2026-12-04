@@ -50,6 +50,8 @@ addons:
       - grep
       - libfl-dev   # needed for focal, but not xenial. jhrg 1/18/24
       - openjdk-21-jdk-headless
+      #
+      - libhiredis-dev  # needed for Redis caching. kln 12/1/26
 
 git:
   depth: 1
@@ -197,7 +199,7 @@ jobs:
           echo "BUILDING: $BES_BUILD"
           echo "branch name ${TRAVIS_PULL_REQUEST_BRANCH:-$TRAVIS_BRANCH}"
           export DOCKER_NAME="bes_core"
-          export BUILDER_BASE_IMAGE="opendap/rocky9_hyrax_builder:latest"
+          export BUILDER_BASE_IMAGE="opendap/rocky9_hyrax_builder:hiredis"
           export FINAL_BASE_IMAGE="rockylinux:9"
           export DIST=el9
           export OS=rocky9
@@ -246,7 +248,7 @@ jobs:
         - export STAGE=hyrax-olfs
         - echo $STAGE
         - autoreconf --force --install --verbose
-        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --with-build=$BES_BUILD_NUMBER
+        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-redis-cache --with-build=$BES_BUILD_NUMBER
         - ./travis/trigger-olfs-build.sh
 
 
