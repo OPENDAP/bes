@@ -248,7 +248,7 @@ jobs:
         - export STAGE=hyrax-olfs
         - echo $STAGE
         - autoreconf --force --install --verbose
-        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --with-build=$BES_BUILD_NUMBER
+        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-redis-cache --with-build=$BES_BUILD_NUMBER
         - ./travis/trigger-olfs-build.sh
 
 

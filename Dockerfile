@@ -82,7 +82,8 @@ RUN echo "Sanity check: CPPFLAGS=$CPPFLAGS LDFLAGS=$LDFLAGS prefix=$PREFIX" \
     && ./configure --disable-dependency-tracking \
     --with-dependencies="$DEPS_PREFIX/deps" \
     --prefix="$PREFIX" $CONFIGURE_OPTIONS \
-    --with-build=$BES_BUILD_NUMBER
+    --enable-redis-cache \
+    --with-build=$BES_BUILD_NUMBER   
 RUN make -j$(nproc --ignore=1)
 RUN sudo make install
 
