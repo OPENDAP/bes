@@ -174,11 +174,11 @@ NgapOwnedContainer::NgapOwnedContainer(const string &sym_name, const string &rea
 #ifdef ENABLE_REDIS_CACHE
         const std::string redis_host = TheBESKeys::read_string_key("BES.RedisCache.Host", "127.0.0.1");
         const std::string redis_cache_dir = TheBESKeys::read_string_key("BES.RedisCache.Directory", "/mnt/shared/bes-cache");
-        const std::int redis_port = TheBESKeys::read_int_key("BES.RedisCache.Port", 6379);
-        const std::int redis_db = TheBESKeys::read_int_key("BES.RedisCache.Database", 7);
-        const std::string redis_namespace = TheBESKeys::read_string_key("BES.RedisCache.Namespace", "ngap-dmrpp")
-        const std::long long dmrpp_cache_size_mb = TheBESKeys::read_ulong_key("BES.RedisCache.FileCacheSize", 1'000'000)
-        const std::long long dmrpp_purge_size_mb = TheBESKeys::read_ulong_key("BES.RedisCache.PurgeSize", 10'000)
+        const int redis_port = TheBESKeys::read_int_key("BES.RedisCache.Port", 6379);
+        const int redis_db = TheBESKeys::read_int_key("BES.RedisCache.Database", 7);
+        const std::string redis_namespace = TheBESKeys::read_string_key("BES.RedisCache.Namespace", "ngap-dmrpp");
+        const long long dmrpp_cache_size_mb = TheBESKeys::read_ulong_key("BES.RedisCache.CacheSizeMB", 1'000'000);
+        const long long dmrpp_purge_size_mb = TheBESKeys::read_ulong_key("BES.RedisCache.PurgeSizeMB", 10'000);
 
         // TODO Fix this so that the redis cache size, purge size, etc., are read from the bes.conf file. jhrg 12/4/26
         if (!NgapOwnedContainer::d_dmrpp_redis_cache.initialize(
