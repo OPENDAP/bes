@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<Dataset xmlns="http://xml.opendap.org/ns/DAP/4.0#" xmlns:dmrpp="http://xml.opendap.org/dap/dmrpp/1.0.0#" dapVersion="4.0" dmrVersion="removed" name="UTM2GTIF.TIF" dmrpp:href="OPeNDAP_DMRpp_DATA_ACCESS_URL" dmrpp:version="removed">
+    <Dimension name="northing" size="929"/>
+    <Dimension name="easting" size="699"/>
+    <Float64 name="northing">
+        <Dim name="/northing"/>
+        <dmrpp:missingdata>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</dmrpp:missingdata>
+    </Float64>
+    <Float64 name="easting">
+        <Dim name="/easting"/>
+        <dmrpp:missingdata>eJwtzzn0uAQBAGBGRkbec+G9vDrMq8xK0395ZZakHXQpZQeVB5YaWhllB2oHIyMjIyMjIyMjIyMjI2PD75u++QuCIBg+cdutIAiClReT2298hiU7zjwY3XHjw8zZcOTG4M4b72bKij0XnozvuvFxFmw5cWd49433MWPNgSsvJp/0Z8mOMw9Gn/JnzoYjNwaf9mfKij0Xnow/48+CLSfuDO/xZ8aaA1deTD7rz5IdZx6M7vVnzoYjNwb3+TNlxZ4LT8b3+7Ngy4k7wwf8mbHmwJUXkwf9WbLjzIPR5/yZs+HIjcHn/ZmyYs+FJ+OH/Fmw5cSd4Rf8mbHmwJUXk4f9WbLjzIPRF/2Zs+HIjcGX/JmyYs+FJ+Mv+7Ngy4k7w0f8mbHmwJUXk0f9WbLjzIPRV/yZs+HIjcFj/kxZsefCk/Hj/izYcuLO8JY/M9YcuPJi8lV/luw482D0NX/mbDhyY/CEP1NW7LnwZPykPwu2nLgzfMqfGWsOXHkxedqfJTvOPBg948+cDUduDL7uz5QVey48GT/rz4ItJ+4Mv+HPjDUHrryYPOfPkh1nHoy+6c+cDUduDL7lz5QVey48GT/vz4ItJ+4MU39mrDlw5cXk2/4s2XHmwegFf+ZsOHJj8KI/U1bsufBk/B1/Fmw5cWf4XX9mrDlw5cXke/4s2XHmwej7/szZcOTGIPNnyoo9F56Mf+DPgi0n7gx/6M+MNQeuvJj8yJ8lO848GP3YnzkbjtwY/MSfKSv2XHgyfsmfBVtO3Bm+7M+MNQeuvJjk/izZcebB6Kf+zNlw5MbgZ/5MWbHnwpPxK/4s2HLizvDn/sxYc+DKi8kv/Fmy48yD0S/9mbPhyI3Br/yZsmLPhSfjwp8FW07cGf7anxlrDlx5MfmNP0t2nHkw+q0/czYcuTF41Z8pK/ZceDJ+zZ8FW07cGb7uz4w1B668mLzhz5IdZx6MSn/mbDhyY/CmP1NW7LnwZPw7fxZsOXFn+Ht/Zqw5cOXF5C1/luw482D0tj9zNhy5MXjHnykr9lx4Mv6DPwu2nLgzrPyZsebAlReTd/1ZsuPMg9F7/szZcOTG4I/+TFmx58KT8Z/8WbDlxJ3hn/2ZsebAlReT9/1ZsuPMg9Ff/Jmz4ciNQe3PlBV7LjwZ/9WfBVtO3Bn+zZ8Zaw5ceTH5wJ8lO848GP3dnzkbjtwY/MOfKSv2XHgy/qc/C7acuDP8lz8z1hy48mLS+LNkx5kHow/9mbPhyI3BR/5MWbHnwpPxx/4s2HLizvDf/sxYc+DKi8l//Fmy48yD0X/9mbPhyI3B//yZsmLPhSfj1p8FW07tbbf+D+x6Q2A=</dmrpp:missingdata>
+    </Float64>
+    <Byte name="band_1">
+        <Dim name="/northing"/>
+        <Dim name="/easting"/>
+        <Attribute name="PhotometricInterpretation" type="String">
+            <Value>Gray</Value>
+        </Attribute>
+        <Map name="/northing"/>
+        <Map name="/easting"/>
+        <dmrpp:chunks byteOrder="LE">
+            <dmrpp:chunkDimensionSizes>11 699</dmrpp:chunkDimensionSizes>
+            <dmrpp:chunk offset="8" nBytes="7689" chunkPositionInArray="[0,0]"/>
+            <dmrpp:chunk offset="7697" nBytes="7689" chunkPositionInArray="[11,0]"/>
+            <dmrpp:chunk offset="15386" nBytes="7689" chunkPositionInArray="[22,0]"/>
+            <dmrpp:chunk offset="23075" nBytes="7689" chunkPositionInArray="[33,0]"/>
+            <dmrpp:chunk offset="30764" nBytes="7689" chunkPositionInArray="[44,0]"/>
+            <dmrpp:chunk offset="38453" nBytes="7689" chunkPositionInArray="[55,0]"/>
+            <dmrpp:chunk offset="46142" nBytes="7689" chunkPositionInArray="[66,0]"/>
+            <dmrpp:chunk offset="53831" nBytes="7689" chunkPositionInArray="[77,0]"/>
+            <dmrpp:chunk offset="61520" nBytes="7689" chunkPositionInArray="[88,0]"/>
+            <dmrpp:chunk offset="69209" nBytes="7689" chunkPositionInArray="[99,0]"/>
+            <dmrpp:chunk offset="76898" nBytes="7689" chunkPositionInArray="[110,0]"/>
+            <dmrpp:chunk offset="84587" nBytes="7689" chunkPositionInArray="[121,0]"/>
+            <dmrpp:chunk offset="92276" nBytes="7689" chunkPositionInArray="[132,0]"/>
+            <dmrpp:chunk offset="99965" nBytes="7689" chunkPositionInArray="[143,0]"/>
+            <dmrpp:chunk offset="107654" nBytes="7689" chunkPositionInArray="[154,0]"/>
+            <dmrpp:chunk offset="115343" nBytes="7689" chunkPositionInArray="[165,0]"/>
+            <dmrpp:chunk offset="123032" nBytes="7689" chunkPositionInArray="[176,0]"/>
+            <dmrpp:chunk offset="130721" nBytes="7689" chunkPositionInArray="[187,0]"/>
+            <dmrpp:chunk offset="138410" nBytes="7689" chunkPositionInArray="[198,0]"/>
+            <dmrpp:chunk offset="146099" nBytes="7689" chunkPositionInArray="[209,0]"/>
+            <dmrpp:chunk offset="153788" nBytes="7689" chunkPositionInArray="[220,0]"/>
+            <dmrpp:chunk offset="161477" nBytes="7689" chunkPositionInArray="[231,0]"/>
+            <dmrpp:chunk offset="169166" nBytes="7689" chunkPositionInArray="[242,0]"/>
+            <dmrpp:chunk offset="176855" nBytes="7689" chunkPositionInArray="[253,0]"/>
+            <dmrpp:chunk offset="184544" nBytes="7689" chunkPositionInArray="[264,0]"/>
+            <dmrpp:chunk offset="192233" nBytes="7689" chunkPositionInArray="[275,0]"/>
+            <dmrpp:chunk offset="199922" nBytes="7689" chunkPositionInArray="[286,0]"/>
+            <dmrpp:chunk offset="207611" nBytes="7689" chunkPositionInArray="[297,0]"/>
+            <dmrpp:chunk offset="215300" nBytes="7689" chunkPositionInArray="[308,0]"/>
+            <dmrpp:chunk offset="222989" nBytes="7689" chunkPositionInArray="[319,0]"/>
+            <dmrpp:chunk offset="230678" nBytes="7689" chunkPositionInArray="[330,0]"/>
+            <dmrpp:chunk offset="238367" nBytes="7689" chunkPositionInArray="[341,0]"/>
+            <dmrpp:chunk offset="246056" nBytes="7689" chunkPositionInArray="[352,0]"/>
+            <dmrpp:chunk offset="253745" nBytes="7689" chunkPositionInArray="[363,0]"/>
+            <dmrpp:chunk offset="261434" nBytes="7689" chunkPositionInArray="[374,0]"/>
+            <dmrpp:chunk offset="269123" nBytes="7689" chunkPositionInArray="[385,0]"/>
+            <dmrpp:chunk offset="276812" nBytes="7689" chunkPositionInArray="[396,0]"/>
+            <dmrpp:chunk offset="284501" nBytes="7689" chunkPositionInArray="[407,0]"/>
+            <dmrpp:chunk offset="292190" nBytes="7689" chunkPositionInArray="[418,0]"/>
+            <dmrpp:chunk offset="299879" nBytes="7689" chunkPositionInArray="[429,0]"/>
+            <dmrpp:chunk offset="307568" nBytes="7689" chunkPositionInArray="[440,0]"/>
+            <dmrpp:chunk offset="315257" nBytes="7689" chunkPositionInArray="[451,0]"/>
+            <dmrpp:chunk offset="322946" nBytes="7689" chunkPositionInArray="[462,0]"/>
+            <dmrpp:chunk offset="330635" nBytes="7689" chunkPositionInArray="[473,0]"/>
+            <dmrpp:chunk offset="338324" nBytes="7689" chunkPositionInArray="[484,0]"/>
+            <dmrpp:chunk offset="346013" nBytes="7689" chunkPositionInArray="[495,0]"/>
+            <dmrpp:chunk offset="353702" nBytes="7689" chunkPositionInArray="[506,0]"/>
+            <dmrpp:chunk offset="361391" nBytes="7689" chunkPositionInArray="[517,0]"/>
+            <dmrpp:chunk offset="369080" nBytes="7689" chunkPositionInArray="[528,0]"/>
+            <dmrpp:chunk offset="376769" nBytes="7689" chunkPositionInArray="[539,0]"/>
+            <dmrpp:chunk offset="384458" nBytes="7689" chunkPositionInArray="[550,0]"/>
+            <dmrpp:chunk offset="392147" nBytes="7689" chunkPositionInArray="[561,0]"/>
+            <dmrpp:chunk offset="399836" nBytes="7689" chunkPositionInArray="[572,0]"/>
+            <dmrpp:chunk offset="407525" nBytes="7689" chunkPositionInArray="[583,0]"/>
+            <dmrpp:chunk offset="415214" nBytes="7689" chunkPositionInArray="[594,0]"/>
+            <dmrpp:chunk offset="422903" nBytes="7689" chunkPositionInArray="[605,0]"/>
+            <dmrpp:chunk offset="430592" nBytes="7689" chunkPositionInArray="[616,0]"/>
+            <dmrpp:chunk offset="438281" nBytes="7689" chunkPositionInArray="[627,0]"/>
+            <dmrpp:chunk offset="445970" nBytes="7689" chunkPositionInArray="[638,0]"/>
+            <dmrpp:chunk offset="453659" nBytes="7689" chunkPositionInArray="[649,0]"/>
+            <dmrpp:chunk offset="461348" nBytes="7689" chunkPositionInArray="[660,0]"/>
+            <dmrpp:chunk offset="469037" nBytes="7689" chunkPositionInArray="[671,0]"/>
+            <dmrpp:chunk offset="476726" nBytes="7689" chunkPositionInArray="[682,0]"/>
+            <dmrpp:chunk offset="484415" nBytes="7689" chunkPositionInArray="[693,0]"/>
+            <dmrpp:chunk offset="492104" nBytes="7689" chunkPositionInArray="[704,0]"/>
+            <dmrpp:chunk offset="499793" nBytes="7689" chunkPositionInArray="[715,0]"/>
+            <dmrpp:chunk offset="507482" nBytes="7689" chunkPositionInArray="[726,0]"/>
+            <dmrpp:chunk offset="515171" nBytes="7689" chunkPositionInArray="[737,0]"/>
+            <dmrpp:chunk offset="522860" nBytes="7689" chunkPositionInArray="[748,0]"/>
+            <dmrpp:chunk offset="530549" nBytes="7689" chunkPositionInArray="[759,0]"/>
+            <dmrpp:chunk offset="538238" nBytes="7689" chunkPositionInArray="[770,0]"/>
+            <dmrpp:chunk offset="545927" nBytes="7689" chunkPositionInArray="[781,0]"/>
+            <dmrpp:chunk offset="553616" nBytes="7689" chunkPositionInArray="[792,0]"/>
+            <dmrpp:chunk offset="561305" nBytes="7689" chunkPositionInArray="[803,0]"/>
+            <dmrpp:chunk offset="568994" nBytes="7689" chunkPositionInArray="[814,0]"/>
+            <dmrpp:chunk offset="576683" nBytes="7689" chunkPositionInArray="[825,0]"/>
+            <dmrpp:chunk offset="584372" nBytes="7689" chunkPositionInArray="[836,0]"/>
+            <dmrpp:chunk offset="592061" nBytes="7689" chunkPositionInArray="[847,0]"/>
+            <dmrpp:chunk offset="599750" nBytes="7689" chunkPositionInArray="[858,0]"/>
+            <dmrpp:chunk offset="607439" nBytes="7689" chunkPositionInArray="[869,0]"/>
+            <dmrpp:chunk offset="615128" nBytes="7689" chunkPositionInArray="[880,0]"/>
+            <dmrpp:chunk offset="622817" nBytes="7689" chunkPositionInArray="[891,0]"/>
+            <dmrpp:chunk offset="630506" nBytes="7689" chunkPositionInArray="[902,0]"/>
+            <dmrpp:chunk offset="638195" nBytes="7689" chunkPositionInArray="[913,0]"/>
+            <dmrpp:chunk offset="645884" nBytes="3495" chunkPositionInArray="[924,0]"/>
+        </dmrpp:chunks>
+    </Byte>
+    <Attribute name="GLOBAL" type="Container">
+        <Attribute name="Northernmost_Northing" type="Float64">
+            <Value>4640510</Value>
+        </Attribute>
+        <Attribute name="Southernmost_Northing" type="Float64">
+            <Value>4631220</Value>
+        </Attribute>
+        <Attribute name="Easternmost_Easting" type="Float64">
+            <Value>451640</Value>
+        </Attribute>
+        <Attribute name="Westernmost_Easting" type="Float64">
+            <Value>444650</Value>
+        </Attribute>
+        <Attribute name="GeoTransform" type="String">
+            <Value>444650 10 0 4640510 0 -10</Value>
+        </Attribute>
+        <Attribute name="Metadata" type="Container">
+            <Attribute name="AREA_OR_POINT" type="String">
+                <Value>Area</Value>
+            </Attribute>
+            <Attribute name="TIFFTAG_RESOLUTIONUNIT" type="String">
+                <Value>1 (unitless)</Value>
+            </Attribute>
+            <Attribute name="TIFFTAG_XRESOLUTION" type="String">
+                <Value>72</Value>
+            </Attribute>
+            <Attribute name="TIFFTAG_YRESOLUTION" type="String">
+                <Value>72</Value>
+            </Attribute>
+        </Attribute>
+        <Attribute name="spatial_ref" type="String">
+            <Value>PROJCS[&quot;NAD27 / UTM zone 16N&quot;,GEOGCS[&quot;NAD27&quot;,DATUM[&quot;North_American_Datum_1927&quot;,SPHEROID[&quot;Clarke 1866&quot;,6378206.4,294.978698213898,AUTHORITY[&quot;EPSG&quot;,&quot;7008&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;6267&quot;]],PRIMEM[&quot;Greenwich&quot;,0,AUTHORITY[&quot;EPSG&quot;,&quot;8901&quot;]],UNIT[&quot;degree&quot;,0.0174532925199433,AUTHORITY[&quot;EPSG&quot;,&quot;9122&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;4267&quot;]],PROJECTION[&quot;Transverse_Mercator&quot;],PARAMETER[&quot;latitude_of_origin&quot;,0],PARAMETER[&quot;central_meridian&quot;,-87],PARAMETER[&quot;scale_factor&quot;,0.9996],PARAMETER[&quot;false_easting&quot;,500000],PARAMETER[&quot;false_northing&quot;,0],UNIT[&quot;metre&quot;,1,AUTHORITY[&quot;EPSG&quot;,&quot;9001&quot;]],AXIS[&quot;Easting&quot;,EAST],AXIS[&quot;Northing&quot;,NORTH],AUTHORITY[&quot;EPSG&quot;,&quot;26716&quot;]]</Value>
+        </Attribute>
+    </Attribute>
+</Dataset>
