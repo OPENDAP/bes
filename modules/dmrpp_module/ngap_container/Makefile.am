@@ -9,7 +9,15 @@ ACLOCAL_AMFLAGS = -I conf
 AM_CPPFLAGS = -I$(top_srcdir) -I$(top_srcdir)/dispatch -I$(top_srcdir)/dap -I$(top_srcdir)/xmlcommand \
 -I$(top_srcdir)/http -I$(top_srcdir)/pugixml/src -I$(top_srcdir)/aws $(DAP_CFLAGS)
 
-LIBADD = -lhiredis
+LIBADD =
+
+# RedisCache is built, and hiredis linked, only for --enable-redis-cache.
+if ENABLE_REDIS_CACHE
+REDIS_SRC = RedisCache.cc
+LIBADD += $(HIREDIS_LIBS)
+else
+REDIS_SRC =
+endif
 
 AM_CXXFLAGS=
 include $(top_srcdir)/coverage.mk
@@ -22,7 +30,7 @@ libngap_la_LDFLAGS =
 libngap_la_LIBADD = $(LIBADD)
 
 NGAP_SRC = NgapOwnedContainer.cc NgapOwnedContainerStorage.cc  NgapApi.cc NgapServiceChaining.cc \
-    RedisCache.cc
+    $(REDIS_SRC)
 
 NGAP_HDR = NgapNames.h NgapOwnedContainer.h NgapOwnedContainerStorage.h \
     NgapApi.h MemoryCache.h NgapServiceChaining.h RedisCache.h

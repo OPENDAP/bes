@@ -32,15 +32,18 @@
 
 #include "BESContainer.h"
 #include "FileCache.h"
-#include "RedisCache.h"
 #include "MemoryCache.h"
 #include "NgapApi.h"
+
+// ENABLE_REDIS_CACHE comes from config.h (configure --enable-redis-cache). Every file
+// that includes this header must include config.h first.
+#ifdef ENABLE_REDIS_CACHE
+#include "RedisCache.h"
+#endif
 
 namespace http {
 class RemoteResource;
 }
-
-#define ENABLE_REDIS_CACHE 1    // Enable RedisCache for DMR++ caching. If not defined, FileCache is used.
 
 namespace ngap {
 

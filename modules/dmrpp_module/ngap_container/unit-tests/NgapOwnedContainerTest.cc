@@ -23,6 +23,8 @@
 
 #include "config.h"
 
+#include <unistd.h>
+
 #include <memory>
 
 #include "BESContextManager.h"
@@ -52,6 +54,24 @@ namespace ngap {
 
 class NgapOwnedContainerTest : public CppUnit::TestFixture {
     string d_cache_dir = string(TEST_BUILD_DIR) + "/owned-cache";
+#ifdef ENABLE_REDIS_CACHE
+    // Tests that need the shared DMR++ cache skip themselves when no Redis server is
+    // reachable. The namespace keeps test keys apart from production ('ngap-dmrpp') and
+    // from other test runs on the same server. TASK-006
+    bool d_redis_available = false;
+    const string d_redis_namespace = "ngap-dmrpp-unit-test-" + to_string(getpid());
+#endif
+
+    /// @return True if the shared DMR++ cache is unavailable and the calling test should return.
+    bool skip_without_cache(const string &test_name) const {
+#ifdef ENABLE_REDIS_CACHE
+        if (!d_redis_available) {
+            DBG(cerr << "Skipping " << test_name << ": no Redis server\n");
+            return true;
+        }
+#endif
+        return false;
+    }
 
 public:
     // Called once before everything gets tested
@@ -71,7 +91,7 @@ public:
         TheBESKeys::TheKeys()->set_key("CredentialsManager.config", "ENV_CREDS");
     }
 
-    void configure_ngap_handler() const {
+    void configure_ngap_handler() {
         NgapOwnedContainer::d_use_dmrpp_cache = true;
         NgapOwnedContainer::d_dmrpp_file_cache_dir = d_cache_dir;             // This is made if it doesn't exist
         NgapOwnedContainer::d_dmrpp_file_cache_size_mb = 100 * MEGABYTE;      // MB
@@ -80,6 +100,11 @@ public:
                                                           NgapOwnedContainer::d_dmrpp_file_cache_size_mb,
                                                           NgapOwnedContainer::d_dmrpp_file_cache_purge_size_mb);
         NgapOwnedContainer::d_dmrpp_mem_cache.initialize(100, 20);
+#ifdef ENABLE_REDIS_CACHE
+        // d_cache_dir must exist; the FileCache initialize() call above makes it.
+        d_redis_available = NgapOwnedContainer::d_dmrpp_redis_cache.initialize(
+            d_cache_dir, "127.0.0.1", 6379, 0, d_redis_namespace, 100 * MEGABYTE, 20 * MEGABYTE);
+#endif
     }
 
     void setUp() override {
@@ -95,6 +120,10 @@ public:
     void tearDown() override {
         NgapOwnedContainer::d_dmrpp_file_cache.clear();
         NgapOwnedContainer::d_dmrpp_mem_cache.clear();
+#ifdef ENABLE_REDIS_CACHE
+        if (d_redis_available)
+            NgapOwnedContainer::d_dmrpp_redis_cache.clear();
+#endif
         NgapOwnedContainer::d_enable_dmrpp_local_files_for_testing = false;
         NgapOwnedContainer::d_data_source_location = "";
     }
@@ -256,6 +285,8 @@ public:
 
     void test_item_in_cache() {
         TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
         string dmrpp_string;
         NgapOwnedContainer container;
         container.set_real_name("/data/dmrpp/a2_local_twoD.h5");
@@ -266,6 +297,8 @@ public:
 
     void test_cache_item() {
         TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
         string dmrpp_string = "cached DMR++";
         NgapOwnedContainer container;
         container.set_real_name("/data/dmrpp/a2_local_twoD.h5");
@@ -278,6 +311,8 @@ public:
 
     void test_cache_item_stomp() {
         TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
         string dmrpp_string = "cached DMR++";
         NgapOwnedContainer container;
         container.set_real_name("/data/dmrpp/a2_local_twoD.h5");
@@ -297,6 +332,8 @@ public:
 
     void test_get_dmrpp_from_cache_or_remote_source() {
         TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
         string dmrpp_string;
         NgapOwnedContainer container;
         // The REST path will become TEST_DATA_LOCATION/data/d_int.h5
@@ -311,6 +348,8 @@ public:
 
     void test_get_dmrpp_from_cache_or_remote_source_cache_consistency() {
         TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
         string dmrpp_string;
         NgapOwnedContainer container;
         // The REST path will become TEST_DATA_LOCATION/data/d_int.h5
@@ -332,7 +371,8 @@ public:
         CPPUNIT_ASSERT_MESSAGE("The DMR++ should be in the cached value", !cache_value.empty());
     }
 
-    void test_get_dmrpp_from_cache_or_remote_source_test_both_caches() {
+#ifndef ENABLE_REDIS_CACHE
+    void test_get_dmrpp_from_cache_or_remote_source_test_both_caches_file() {
         TEST_NAME;
         string dmrpp_string;
         NgapOwnedContainer container;
@@ -357,14 +397,58 @@ public:
         CPPUNIT_ASSERT_MESSAGE("The DMR++ should be in the string", !dmrpp_string.empty());
 
         result = NgapOwnedContainer::d_dmrpp_file_cache.get(key, item, LOCK_SH);
-        CPPUNIT_ASSERT_MESSAGE("The DMR++ should not be in the file cache.", result);
+        CPPUNIT_ASSERT_MESSAGE("The DMR++ should be in the file cache.", result);
 
         result = NgapOwnedContainer::d_dmrpp_mem_cache.get(real_name, cache_value);
-        CPPUNIT_ASSERT_MESSAGE("The DMR++ should not be in the memory cache.", result);
+        CPPUNIT_ASSERT_MESSAGE("The DMR++ should be in the memory cache.", result);
     }
+#else
+    // The memory-cache check after the fetch is the regression test for BUG-007.
+    void test_get_dmrpp_from_cache_or_remote_source_test_both_caches_redis() {
+        TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
+        string dmrpp_string;
+        NgapOwnedContainer container;
+        // The REST path will become TEST_DATA_LOCATION/data/d_int.h5
+        string real_name = "/data/d_int.h5";
+        container.set_real_name(real_name);
+        // Set the location of the data as a file for this test.
+        container.set_data_source_location(TEST_DATA_LOCATION);
+
+        string key = RedisCache::hash_key(real_name);
+        bool result;
+        {
+            // Scoped so the Item's read lock is released before the fetch below.
+            RedisCache::Item item;
+            result = NgapOwnedContainer::d_dmrpp_redis_cache.get(key, item);
+        }
+        CPPUNIT_ASSERT_MESSAGE("The DMR++ should not be in the Redis cache.", !result);
+
+        string cache_value;
+        result = NgapOwnedContainer::d_dmrpp_mem_cache.get(real_name, cache_value);
+        CPPUNIT_ASSERT_MESSAGE("The DMR++ should not be in the memory cache.", !result);
+
+        CPPUNIT_ASSERT_MESSAGE("The DMR++ should be found",
+                               container.get_dmrpp_from_cache_or_remote_source(dmrpp_string));
+        DBG2(cerr << "DMR++: " << dmrpp_string << '\n');
+        CPPUNIT_ASSERT_MESSAGE("The DMR++ should be in the string", !dmrpp_string.empty());
+
+        {
+            RedisCache::Item item;
+            result = NgapOwnedContainer::d_dmrpp_redis_cache.get(key, item);
+        }
+        CPPUNIT_ASSERT_MESSAGE("The DMR++ should be in the Redis cache.", result);
+
+        result = NgapOwnedContainer::d_dmrpp_mem_cache.get(real_name, cache_value);
+        CPPUNIT_ASSERT_MESSAGE("The DMR++ should be in the memory cache (BUG-007).", result);
+    }
+#endif
 
     void test_get_dmrpp_from_cache_or_remote_source_test_cache_use() {
         TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
         string dmrpp_string;
         NgapOwnedContainer container;
         // The REST path will become TEST_DATA_LOCATION/data/d_int.h5
@@ -390,6 +474,8 @@ public:
 
     void test_get_dmrpp_from_cache_or_remote_source_empty_dmrpp() {
         TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
         string dmrpp_string = "";
         NgapOwnedContainer container;
         container.set_real_name("/data/dmrpp/empty.h5");
@@ -528,6 +614,8 @@ public:
 
     void test_filter_response_injects_s3_data_urls() {
         TEST_NAME;
+        if (skip_without_cache(__func__))
+            return;
 
         NgapOwnedContainer container;
         // The REST path will become TEST_DATA_LOCATION/data/ATL08_20200716202251.h5
@@ -680,7 +768,11 @@ public:
 
     CPPUNIT_TEST(test_get_dmrpp_from_cache_or_remote_source);
     CPPUNIT_TEST(test_get_dmrpp_from_cache_or_remote_source_cache_consistency);
-    CPPUNIT_TEST(test_get_dmrpp_from_cache_or_remote_source_test_both_caches);
+#ifndef ENABLE_REDIS_CACHE
+    CPPUNIT_TEST(test_get_dmrpp_from_cache_or_remote_source_test_both_caches_file);
+#else
+    CPPUNIT_TEST(test_get_dmrpp_from_cache_or_remote_source_test_both_caches_redis);
+#endif
     CPPUNIT_TEST(test_get_dmrpp_from_cache_or_remote_source_test_cache_use);
     CPPUNIT_TEST(test_get_dmrpp_from_cache_or_remote_source_empty_dmrpp);
     CPPUNIT_TEST(test_get_dmrpp_from_cache_or_remote_source_no_uri);

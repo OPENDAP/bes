@@ -433,10 +433,11 @@ bool NgapOwnedContainer::put_item_in_dmrpp_cache(const std::string &dmrpp_string
     if (!NgapOwnedContainer::d_dmrpp_file_cache.purge()) {
         ERROR_LOG(prolog + "Call to FileCache::purge() failed\n");
     }
+#endif
 
+    // Both backends also put the DMR++ in this process's memory cache.
     NgapOwnedContainer::d_dmrpp_mem_cache.put(get_real_name(), dmrpp_string);
     CACHE_LOG(prolog + "Memory Cache put, DMR++: " + get_real_name() + '\n');
-#endif
 
     return true;
 }
