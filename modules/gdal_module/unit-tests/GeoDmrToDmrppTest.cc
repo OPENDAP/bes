@@ -320,6 +320,18 @@ public:
         CPPUNIT_ASSERT_EQUAL(expected, format_problem("x.tif", p));
     }
 
+    // Lines split as getline() splits them: a blank line is kept, a trailing
+    // newline adds nothing.
+    void test_format_problem_line_splitting() {
+        Problem p;
+        p.reason = "first\n\nthird\n";
+        const string expected = "GeoDmrToDmrpp: error: cannot build a DMR++ for 'x.tif'\n"
+                                "  Reason:    first\n"
+                                "             \n"
+                                "             third\n";
+        CPPUNIT_ASSERT_EQUAL(expected, format_problem("x.tif", p));
+    }
+
     void test_error_with_problems() {
         Problem unsupported;
         unsupported.code = ExitCode::kUnsupported;
@@ -959,6 +971,7 @@ public:
     CPPUNIT_TEST(test_format_problem_all_fields);
     CPPUNIT_TEST(test_format_problem_skips_empty_fields);
     CPPUNIT_TEST(test_format_problem_escapes_control_characters);
+    CPPUNIT_TEST(test_format_problem_line_splitting);
     CPPUNIT_TEST(test_error_with_problems);
     CPPUNIT_TEST(test_error_simple_and_empty);
     CPPUNIT_TEST(test_worst_code);

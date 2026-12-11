@@ -43,10 +43,9 @@
 
 #include <libdap/Type.h>
 
-namespace dmrpp {
-class DMRpp;
-class DmrppTypeFactory;
-} // namespace dmrpp
+// LoadedInputs holds a DMRpp and its type factory.
+#include "DMRpp.h"
+#include "DmrppTypeFactory.h"
 
 namespace geo_dmr_to_dmrpp {
 
@@ -292,12 +291,12 @@ public:
 
     /// The checked path of the TIFF.
     const std::string &tiff_file() const { return d_tiff_file; }
-    dmrpp::DMRpp &dmrpp() { return *d_dmrpp; }
+    dmrpp::DMRpp &dmrpp() { return d_dmrpp; }
 
 private:
     std::string d_tiff_file;
-    std::unique_ptr<dmrpp::DmrppTypeFactory> d_factory; // must outlive d_dmrpp
-    std::unique_ptr<dmrpp::DMRpp> d_dmrpp;
+    dmrpp::DmrppTypeFactory d_factory; // declared first: must outlive d_dmrpp
+    dmrpp::DMRpp d_dmrpp;
 };
 
 /// The error for a chunk source factory that returned no source.

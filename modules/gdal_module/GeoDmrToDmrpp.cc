@@ -180,15 +180,18 @@ void add_field(ostringstream &os, const string &label, const string &value) {
     if (value.empty())
         return;
 
-    istringstream lines(value);
-    string line;
-    bool first = true;
-    while (getline(lines, line)) {
-        if (first)
-            os << "  " << left << setw(static_cast<int>(kLabelWidth)) << label << printable(line) << '\n';
+    // Split on '\n' as getline() would: a trailing newline adds no empty line.
+    size_t start = 0;
+    while (start < value.size()) {
+        size_t end = value.find('\n', start);
+        if (end == string::npos)
+            end = value.size();
+        const string line = printable(value.substr(start, end - start));
+        if (start == 0)
+            os << "  " << left << setw(static_cast<int>(kLabelWidth)) << label << line << '\n';
         else
-            os << "  " << string(kLabelWidth, ' ') << printable(line) << '\n';
-        first = false;
+            os << "  " << string(kLabelWidth, ' ') << line << '\n';
+        start = end + 1;
     }
 }
 
@@ -1005,8 +1008,7 @@ void build_dmrpp(const CmdArgs &args, const GeoChunkSource &source, dmrpp::DMRpp
         log_verbose("wrote " + args.output);
 }
 
-LoadedInputs::LoadedInputs(const CmdArgs &args)
-    : d_factory(make_unique<dmrpp::DmrppTypeFactory>()), d_dmrpp(make_unique<dmrpp::DMRpp>()) {
+LoadedInputs::LoadedInputs(const CmdArgs &args) {
     setup_bes_keys(args);
 
     d_tiff_file = qc_input_file(args.tiff_file);
@@ -1014,8 +1016,8 @@ LoadedInputs::LoadedInputs(const CmdArgs &args)
     log_verbose("TIFF: " + d_tiff_file);
     log_verbose("DMR: " + dmr);
 
-    ingest_dmr(dmr, *d_dmrpp, *d_factory);
-    log_verbose("read the DMR for dataset '" + d_dmrpp->name() + "'");
+    ingest_dmr(dmr, d_dmrpp, d_factory);
+    log_verbose("read the DMR for dataset '" + d_dmrpp.name() + "'");
 }
 
 LoadedInputs::~LoadedInputs() = default;
