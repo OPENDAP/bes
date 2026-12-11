@@ -31,6 +31,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,19 @@ namespace {
 // are called from C, so they must not throw. The last error is kept so a
 // failed call can say why; warnings (e.g. about GeoTIFF tags libtiff does not
 // know) are shown only with -v.
+
+// True when the file starts with a BigTIFF header. libtiff has
+// TIFFIsBigTIFF() only from 4.5.0, and the BES builds against libtiff 4.0 and
+// later, so this reads the version word (42 classic, 43 BigTIFF) itself. The
+// word is in the byte order named by the first two bytes ("II" or "MM").
+bool file_is_big_tiff(const string &file) {
+    unsigned char h[4] = {0, 0, 0, 0};
+    ifstream in(file, ios::binary);
+    if (!in.read(reinterpret_cast<char *>(h), sizeof(h)))
+        return false;
+    const unsigned version = (h[0] == 'M') ? (h[2] << 8 | h[3]) : (h[3] << 8 | h[2]);
+    return version == 43;
+}
 
 string &last_tiff_error() {
     static string message;
@@ -154,7 +168,7 @@ void TiffChunkSource::read_tiff_layout() {
     TIFFGetField(tif, TIFFTAG_PREDICTOR, &predictor);
 
     d_layout.big_endian = TIFFIsBigEndian(tif) != 0;
-    d_layout.big_tiff = TIFFIsBigTIFF(tif) != 0;
+    d_layout.big_tiff = file_is_big_tiff(d_file);
     d_layout.tiled = TIFFIsTiled(tif) != 0;
     d_layout.width = width;
     d_layout.height = height;
