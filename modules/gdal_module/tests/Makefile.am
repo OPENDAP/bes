@@ -4,7 +4,8 @@ AUTOMAKE_OPTIONS = foreign
 TESTSUITE = $(srcdir)/testsuite
 
 EXTRA_DIST = $(TESTSUITE).at $(TESTSUITE) $(srcdir)/package.m4		\
-atlocal.in $(BES_CONF_IN) gdal GeotiffToDmr_macros.m4 GeotiffToDmr
+atlocal.in $(BES_CONF_IN) gdal GeotiffToDmr_macros.m4 GeotiffToDmr \
+GeoDmrToDmrpp_macros.m4 GeoDmrToDmrpp
 
 noinst_DATA = bes.conf
 
@@ -36,7 +37,7 @@ clean-local:
 AUTOTEST = $(AUTOM4TE) --language=autotest
 
 $(TESTSUITE): $(TESTSUITE).at $(srcdir)/package.m4 $(top_srcdir)/modules/common/handler_tests_macros.m4 \
-	$(srcdir)/GeotiffToDmr_macros.m4
+	$(srcdir)/GeotiffToDmr_macros.m4 $(srcdir)/GeoDmrToDmrpp_macros.m4
 
 % : %.at
 	$(AUTOTEST) -I '$(srcdir)' -o $@ $@.at

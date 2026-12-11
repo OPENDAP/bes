@@ -1,0 +1,28 @@
+Files for the GeoDmrToDmrpp tests in ../testsuite.at (macros in
+../GeoDmrToDmrpp_macros.m4).
+
+GeoDmrToDmrpp (../../GeoDmrToDmrpp.cc) builds a DMR++ for a GeoTIFF from the
+DMR that GeotiffToDmr wrote for it.
+
+<file>.dmrpp.baseline
+    The DMR++ GeoDmrToDmrpp writes for ../../data/<file>, with
+    dmrpp:href="OPeNDAP_DMRpp_DATA_ACCESS_URL", versions removed, and the
+    dmrpp:missingdata text replaced by removed_missing_data
+    (AT_GEODMRTODMRPP_BASELINE_TEST). That text is the map values compressed
+    with zlib, and zlib and zlib-ng compress differently; the data tests
+    check the values themselves. Make or update them with
+    ./testsuite -k baseline --baselines=yes, check the <baseline>.tmp files,
+    then rename them. Never edit a baseline by hand.
+
+cea.tif.dmr, UTM2GTIF.TIF.dmr, cea_*.tif.dmr
+    Input DMRs, written by GeotiffToDmr (GDAL 3.8.4). The cea_*.tif fixtures
+    they describe, and the commands that made them, are in ../../data (see
+    ../../data/README). SP27GTIF.TIF uses the GeotiffToDmr
+    baseline (../GeotiffToDmr/SP27GTIF.TIF.dmr.baseline) instead. They are
+    inputs, not baselines: the DMR++ carries their attributes as they are.
+
+bes.conf.in, data.bescmd.in
+    Templates for the data-equality tests (AT_GEODMRTODMRPP_DATA_TEST), which
+    serve the same GeoTIFF with the GDAL handler and, through its DMR++, with
+    the dmrpp handler, and require the same values. The test fills in @BUILD@,
+    @ROOT@, @FILE@ and @CE@.

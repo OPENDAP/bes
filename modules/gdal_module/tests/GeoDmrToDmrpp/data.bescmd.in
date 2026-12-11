@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<request reqID="GeoDmrToDmrpp_data_test">
+    <setContainer name="c" space="catalog">@FILE@</setContainer>
+    <define name="d">
+        <container name="c"><dap4constraint>@CE@</dap4constraint></container>
+    </define>
+    <get type="dap" definition="d"/>
+</request>
