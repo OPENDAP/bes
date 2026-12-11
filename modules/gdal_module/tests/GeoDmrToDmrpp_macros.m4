@@ -64,12 +64,27 @@ m4_define([AT_GEODMRTODMRPP_ERROR_TEST], [dnl
     AT_CLEANUP
 ])
 
+# _AT_GEODMRTODMRPP_REMOVE_MISSING_DATA(<file>)
+#
+# Replace the text of every dmrpp:missingdata element in <file> with
+# 'removed_missing_data'. See AT_GEODMRTODMRPP_BASELINE_TEST for why.
+m4_define([_AT_GEODMRTODMRPP_REMOVE_MISSING_DATA], [dnl
+  sed -e 's|<dmrpp:missingdata>[[^<]]*</dmrpp:missingdata>|<dmrpp:missingdata>removed_missing_data</dmrpp:missingdata>|g' < $1 > $1.sed
+  mv $1.sed $1
+])
+
 # AT_GEODMRTODMRPP_BASELINE_TEST(<tiff in data/>, <DMR, relative to modules/gdal_module>)
 #
 # Run 'GeoDmrToDmrpp -f data/<tiff> -r <DMR> -u OPeNDAP_DMRpp_DATA_ACCESS_URL'
 # and diff the DMR++ against GeoDmrToDmrpp/<tiff>.dmrpp.baseline (versions
 # removed). OPeNDAP_DMRpp_DATA_ACCESS_URL is the href placeholder get_dmrpp and
 # the NGAP services replace. With --baselines=yes, write <baseline>.tmp instead.
+#
+# The contents of dmrpp:missingdata (the northing/easting values, zlib
+# compressed and base64 encoded) are blanked before the diff: zlib and zlib-ng
+# compress the same bytes differently, so the text depends on the host's zlib.
+# The values are checked by AT_GEODMRTODMRPP_DATA_TEST, which reads them back
+# through the dmrpp handler and compares them with the GDAL handler's.
 m4_define([AT_GEODMRTODMRPP_BASELINE_TEST], [dnl
 
     AT_SETUP([GeoDmrToDmrpp DMR++: $1])
@@ -80,6 +95,7 @@ m4_define([AT_GEODMRTODMRPP_BASELINE_TEST], [dnl
 
     AT_CHECK([$GeoDmrToDmrpp -f $gdd_module/data/$1 -r $gdd_module/$2 -u OPeNDAP_DMRpp_DATA_ACCESS_URL], [0], [stdout])
     REMOVE_VERSIONS([stdout])
+    _AT_GEODMRTODMRPP_REMOVE_MISSING_DATA([stdout])
     AS_IF([test -n "$baselines" -a x$baselines = xyes],
         [AT_CHECK([mv stdout $baseline.tmp])],
         [AT_CHECK([diff -b -B $baseline stdout])])
