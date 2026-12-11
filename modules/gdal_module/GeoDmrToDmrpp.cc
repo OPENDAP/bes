@@ -50,10 +50,11 @@
 //      GDAL handler computes from the geotransform, get their values embedded.
 //   6. Writes the DMR++ with DMRpp::print_dmrpp() (write_dmrpp()).
 //
-// Status: roadmap Phase 1. Every step works for uncompressed, stripped,
-// single-band GeoTIFFs. Tiles, compression and sparse strips (Phase 2), bands
-// in separate planes and -M production metadata (Phase 3) throw "not
-// implemented".
+// Status: roadmap Phase 2. Every step works for single-band GeoTIFFs, stripped
+// or tiled, uncompressed or LZW or Deflate (with or without predictor 2 or
+// 3), either byte order, classic TIFF or BigTIFF, with or without sparse
+// chunks. Bands in separate planes and -M production metadata (Phase 3) throw
+// "not implemented".
 //
 // Exit codes: 0 DMR++ written (variables may have been skipped), 1 bad
 // input/usage, 2 unsupported TIFF layout (fail mode, or every band skipped),
@@ -65,6 +66,7 @@
 #include <array>
 #include <cerrno>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -106,7 +108,7 @@ using namespace std;
 
 namespace geo_dmr_to_dmrpp {
 
-const char *const kVersion = "0.3.0";
+const char *const kVersion = "0.4.0";
 
 // configure --enable-geodmrtodmrpp-fail-on-unsupported defines this in config.h.
 #ifndef GEODMRTODMRPP_FAIL_ON_UNSUPPORTED
@@ -761,29 +763,81 @@ dmrpp::DmrppArray &dmrpp_array(libdap::BaseType *btp) {
     return *da;
 }
 
-// band_N: one dmrpp:chunk per TIFF strip, shaped RowsPerStrip x ImageWidth.
-// The last strip may be short (fewer rows, fewer bytes); the dmrpp reader
-// reads nBytes and copies only the rows inside the array.
+// band_N: one dmrpp:chunk per TIFF strip or tile, shaped like it, with the
+// TIFF's byte order and filters. A last strip may be short (fewer rows, fewer
+// bytes); the dmrpp reader reads nBytes and copies only the rows inside the
+// array (LZW and Deflate output that ends early is zero-filled). Edge tiles
+// reach past the array; the reader copies only the part inside it. Chunks
+// that were never written are left out, and the reader fills their place
+// with fillValue, as GDAL returns its no-data value (or 0) for them.
 void add_band_chunks(const GeoChunkSource &source, unsigned int band, dmrpp::DmrppArray &da) {
     const TiffLayout &l = source.layout();
     const string byte_order = l.big_endian ? "BE" : "LE";
     const vector<ChunkRecord> chunks = source.chunks_for_band(band);
 
-    for (const auto &c : chunks) {
-        if (c.is_sparse())
-            throw later_phase(source, "a TIFF with strips that were never written (sparse)", "Phase 2");
-    }
-
     da.set_chunk_dimension_sizes({l.chunk_rows, l.chunk_cols});
     da.set_byte_order(byte_order);
-    for (const auto &c : chunks)
-        da.add_chunk(byte_order, c.nbytes, c.offset, c.position);
+    const string filters = tiff_filters(l);
+    if (!filters.empty())
+        da.set_filter(filters);
 
-    log_verbose(da.name() + ": " + to_string(chunks.size()) + " chunk(s) of " + to_string(l.chunk_rows) + " x " +
-                to_string(l.chunk_cols));
+    size_t sparse = 0;
+    for (const auto &c : chunks) {
+        if (c.is_sparse())
+            ++sparse;
+        else
+            da.add_chunk(byte_order, c.nbytes, c.offset, c.position);
+    }
+    if (sparse > 0) {
+        da.set_uses_fill_value(true);
+        da.set_fill_value_string(fill_value_string(l, da.var()->type()));
+    }
+
+    log_verbose(da.name() + ": " + to_string(chunks.size() - sparse) + " " + (l.tiled ? "tile" : "strip") + "(s) of " +
+                to_string(l.chunk_rows) + " x " + to_string(l.chunk_cols) +
+                (filters.empty() ? "" : ", filters '" + filters + "'") +
+                (sparse ? ", " + to_string(sparse) + " never written (fillValue " + da.get_fill_value() + ")" : ""));
 }
 
 } // namespace
+
+string tiff_filters(const TiffLayout &layout) {
+    string compression;
+    if (layout.compression == 5)
+        compression = "lzw";
+    else if (layout.compression == 8 || layout.compression == 32946)
+        compression = "deflate";
+    else
+        return ""; // none; libtiff applies a predictor only inside LZW, Deflate and the like
+
+    // The predictor is applied before compression when writing, so it comes
+    // first: the dmrpp reader undoes the filters in reverse order. Each chunk
+    // row has chunk_cols samples, one sample per pixel (a single band, or one
+    // plane of a planar-separate file).
+    if (layout.predictor == 2 || layout.predictor == 3)
+        return "tiffpred:" + to_string(layout.predictor) + ":1:" + to_string(layout.chunk_cols) + " " + compression;
+    return compression;
+}
+
+string fill_value_string(const TiffLayout &layout, libdap::Type type) {
+    const double v = layout.has_nodata ? layout.nodata : 0.0;
+    switch (type) {
+    case libdap::dods_float32_c:
+    case libdap::dods_float64_c: {
+        if (std::isnan(v))
+            return "nan";
+        // Enough digits that stof()/stod() give back the same value.
+        ostringstream os;
+        os << setprecision(type == libdap::dods_float32_c ? 9 : 17) << v;
+        return os.str();
+    }
+    default:
+        // Integer types: the dmrpp reader parses the value with stoi()/stoll().
+        // GDAL keeps an integer band's no-data value as a double holding an
+        // integer.
+        return to_string(static_cast<long long>(std::llround(v)));
+    }
+}
 
 vector<double> map_values(const GeoTransform &geotransform, const string &map, unsigned long long count) {
     // The same expressions, in the same order, as the GDAL handler's
@@ -800,15 +854,9 @@ vector<double> map_values(const GeoTransform &geotransform, const string &map, u
 void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp) {
     const TiffLayout &l = source.layout();
 
-    // Phase 1 handles uncompressed strips of single-band TIFFs. Files these
-    // checks stop passed find_problems(): later phases add them.
-    if (l.tiled)
-        throw later_phase(source, "a tiled TIFF", "Phase 2");
-    if (l.compression != 1)
-        throw later_phase(source,
-                          "a TIFF with Compression=" + to_string(l.compression) + " (" +
-                              compression_name(l.compression) + ")",
-                          "Phase 2");
+    // Phases 1 and 2 handle single-band TIFFs: strips or tiles, uncompressed,
+    // LZW or Deflate, with or without a predictor. These passed
+    // find_problems(); Phase 3 adds them.
     if (l.samples_per_pixel != 1)
         throw later_phase(source, "a TIFF with bands in separate planes", "Phase 3");
 

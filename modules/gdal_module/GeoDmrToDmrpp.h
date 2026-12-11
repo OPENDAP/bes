@@ -41,6 +41,8 @@
 // complete type wherever the factory is used.
 #include "GeoChunkSource.h"
 
+#include <libdap/Type.h>
+
 namespace dmrpp {
 class DMRpp;
 class DmrppTypeFactory;
@@ -229,13 +231,24 @@ void apply_unsupported_policy(const std::string &file, const std::vector<Problem
 /// easting[j] = gt[0] + j * gt[1].
 std::vector<double> map_values(const GeoTransform &geotransform, const std::string &map, unsigned long long count);
 
+/// The dmrpp filter list for a chunk of 'layout': "" (uncompressed), "lzw" or
+/// "deflate", preceded by "tiffpred:<P>:1:<chunk_cols>" when Predictor is 2
+/// or 3. Filters are listed in the order they were applied when writing.
+std::string tiff_filters(const TiffLayout &layout);
+
+/// The fillValue for missing (sparse) chunks of a band of DAP type 'type':
+/// GDAL's no-data value if the band has one, else 0, which is what GDAL
+/// returns for chunks that were never written. Integers are written as
+/// integers; floats with enough digits to read back exactly; NaN as "nan".
+std::string fill_value_string(const TiffLayout &layout, libdap::Type type);
+
 /// Add the chunk information for every variable in 'dmrpp' from 'source':
-/// band_N arrays get one chunk per TIFF strip (RowsPerStrip x ImageWidth,
-/// byte order from the TIFF header); northing and easting get their values
-/// (map_values()) embedded as dmrpp:missingdata. Call after
-/// apply_unsupported_policy(). Roadmap Phase 1 handles uncompressed strips of
-/// single-band TIFFs; tiled or compressed TIFFs and sparse strips (Phase 2)
-/// and bands in separate planes (Phase 3) throw GeoDmrToDmrppError(kInternal).
+/// band_N arrays get one chunk per TIFF strip or tile (its shape, the TIFF's
+/// byte order, the tiff_filters()); chunks never written are left out and
+/// fillValue (fill_value_string()) stands in for them. northing and easting
+/// get their values (map_values()) embedded as dmrpp:missingdata. Call after
+/// apply_unsupported_policy(). Bands in separate planes (roadmap Phase 3)
+/// throw GeoDmrToDmrppError(kInternal).
 void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp);
 
 /// Add the build_dmrpp_metadata attribute container (-M).

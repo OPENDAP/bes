@@ -245,7 +245,7 @@ m4_include([GeoDmrToDmrpp_macros.m4])
 
 AT_GEODMRTODMRPP_STDOUT_TEST([--help], [--help], [0], [Usage: GeoDmrToDmrpp -f TIFF -r DMR])
 AT_GEODMRTODMRPP_STDOUT_TEST([-h], [-h], [0], [Usage: GeoDmrToDmrpp -f TIFF -r DMR])
-AT_GEODMRTODMRPP_STDOUT_TEST([--version], [--version], [0], [GeoDmrToDmrpp 0.3.0])
+AT_GEODMRTODMRPP_STDOUT_TEST([--version], [--version], [0], [GeoDmrToDmrpp 0.4.0])
 
 AT_GEODMRTODMRPP_ERROR_TEST([no arguments], [], [1], [no TIFF file given; use -f TIFF])
 AT_GEODMRTODMRPP_ERROR_TEST([no DMR], [-f $gdd_module/data/SP27GTIF.TIF], [1], [no DMR file given; use -r DMR])
@@ -274,27 +274,41 @@ AT_GEODMRTODMRPP_ERROR_TEST([DMR does not match the TIFF],
     [3], [the DMR has 3 band_N variable(s); GDAL finds 1 band(s) in the TIFF],
     [AT_CHECK([test ! -e out.dmrpp])])
 
-# A layout Phase 1 does not handle yet (tiles arrive in Phase 2): exit 4,
-# no DMR++. The tiled copy of cea.tif is made with GDAL in the test.
-AT_SETUP([GeoDmrToDmrpp error: tiled TIFF not implemented yet (Phase 2)])
-AT_KEYWORDS([GeoDmrToDmrpp error])
-_AT_GEODMRTODMRPP_VARS
-AT_SKIP_IF([! command -v gdal_translate > /dev/null 2>&1])
-AT_CHECK([gdal_translate -q -co TILED=YES $gdd_module/data/cea.tif tiled.tif])
-AT_CHECK([$GeoDmrToDmrpp -f tiled.tif -r $gdd_module/tests/GeoDmrToDmrpp/cea.tif.dmr -o out.dmrpp], [4], [], [stderr])
-AT_CHECK([grep -F "a tiled TIFF is not implemented yet (roadmap Phase 2)" stderr], [0], [ignore])
-AT_CHECK([test ! -e out.dmrpp])
-AT_CLEANUP
+# Unsupported compression (roadmap Phase 0 policy, on real files): JPEG and
+# PackBits copies of cea.tif, made with GDAL in the test. The one band is
+# unsupported, so the file fails with exit 2 in both build modes (skip mode:
+# the band is skipped with a warning and nothing is left). No DMR++.
+m4_define([_AT_GEODMRTODMRPP_UNSUPPORTED_COMPRESSION], [dnl
+    AT_SETUP([GeoDmrToDmrpp error: unsupported compression $1])
+    AT_KEYWORDS([GeoDmrToDmrpp error])
+    _AT_GEODMRTODMRPP_VARS
+    AT_SKIP_IF([! command -v gdal_translate > /dev/null 2>&1])
+    AT_CHECK([gdal_translate -q -co COMPRESS=$1 $gdd_module/data/cea.tif in.tif])
+    AT_CHECK([$GeoDmrToDmrpp -f in.tif -r $gdd_module/tests/GeoDmrToDmrpp/cea.tif.dmr -o out.dmrpp], [2], [], [stderr])
+    AT_CHECK([grep -F "Reason:    Compression=$2" stderr], [0], [ignore])
+    AT_CHECK([test ! -e out.dmrpp])
+    AT_CLEANUP
+])
+_AT_GEODMRTODMRPP_UNSUPPORTED_COMPRESSION([JPEG], [7 (JPEG)])
+_AT_GEODMRTODMRPP_UNSUPPORTED_COMPRESSION([PACKBITS], [32773 (PackBits)])
 
-# Roadmap Phase 1: uncompressed, stripped, single-band GeoTIFFs.
+# Roadmap Phases 1 and 2: single-band GeoTIFFs, stripped or tiled,
+# uncompressed or LZW or Deflate, with or without predictor 2 or 3, either
+# byte order, classic TIFF or BigTIFF, with or without sparse tiles.
 #
 # DMR++ baselines. The input DMRs are GeotiffToDmr's: the GeotiffToDmr
 # baseline for SP27GTIF.TIF, and copies in GeoDmrToDmrpp/ for the others.
 # SP27GTIF.TIF and UTM2GTIF.TIF have a short last strip (929 rows, 11 per
-# strip); cea.tif's last strip is stored full size.
+# strip); cea.tif's last strip is stored full size. The cea_*.tif fixtures
+# (see ../data/README) are 300 x 301 crops of cea.tif.
 AT_GEODMRTODMRPP_BASELINE_TEST([SP27GTIF.TIF], [tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline])
 AT_GEODMRTODMRPP_BASELINE_TEST([cea.tif], [tests/GeoDmrToDmrpp/cea.tif.dmr])
 AT_GEODMRTODMRPP_BASELINE_TEST([UTM2GTIF.TIF], [tests/GeoDmrToDmrpp/UTM2GTIF.TIF.dmr])
+m4_foreach_w([fixture], [cea_tiled_deflate.tif cea_lzw.tif cea_lzw_pred2.tif cea_uint16_deflate.tif
+        cea_int16_be_tiled_deflate_pred2.tif cea_float32_tiled_lzw_pred3.tif cea_float32_be_deflate_pred3.tif
+        cea_bigtiff_tiled.tif cea_int16_sparse.tif],
+    [AT_GEODMRTODMRPP_BASELINE_TEST(fixture, [tests/GeoDmrToDmrpp/]fixture[.dmr])
+])
 
 # -o writes the same DMR++ as stdout.
 AT_SETUP([GeoDmrToDmrpp: -o writes the DMR++])
@@ -306,27 +320,47 @@ AT_CHECK([cmp out.dmrpp stdout])
 AT_CLEANUP
 
 # Data equality: the dmrpp handler serves the same values from the DMR++ as
-# the GDAL handler serves from the GeoTIFF. Whole datasets, a band subset that
-# starts and ends inside strips and reaches the short last strip, and map
-# subsets (the maps are embedded as dmrpp:missingdata).
+# the GDAL handler serves from the GeoTIFF: every variable whole, and subsets
+# of a band that start and end inside strips or tiles, reach the short last
+# strip or the partial edge tiles, and cover tiles that were never written
+# (they read as the no-data value). The maps are embedded as
+# dmrpp:missingdata.
 #
 # Not tested here:
 # - Strided subsets of a band (e.g. band_1[5:7:928]): the GDAL handler reads
 #   them with GDALRasterIO into a smaller buffer, so GDAL resamples the window
 #   instead of taking every Nth pixel; the dmrpp handler returns the exact
 #   pixels. The two responses differ although the DMR++ is right.
-# - A constrained band together with another variable in one request: the
-#   dmrpp handler sometimes puts the values of the variable before the band at
-#   the start of the band's data. This happens with any DMR++ (it reproduces
-#   without GeoTIFF data), so it is a dmrpp handler problem, not a GeoDmrToDmrpp
-#   one; see the Phase 1 notes in the GeoDmrToDmrpp roadmap.
-AT_GEODMRTODMRPP_DATA_TEST([SP27GTIF.TIF, whole dataset], [SP27GTIF.TIF], [tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline], [])
-AT_GEODMRTODMRPP_DATA_TEST([cea.tif, whole dataset], [cea.tif], [tests/GeoDmrToDmrpp/cea.tif.dmr], [])
-AT_GEODMRTODMRPP_DATA_TEST([UTM2GTIF.TIF, whole dataset], [UTM2GTIF.TIF], [tests/GeoDmrToDmrpp/UTM2GTIF.TIF.dmr], [])
+# - Several variables in one request: libdap's threaded DAP4 writer
+#   (D4StreamMarshaller built with USE_POSIX_THREADS) sometimes corrupts such
+#   responses, with either handler. Each test requests one variable at a
+#   time. See the roadmap's Phase 2 notes.
+AT_GEODMRTODMRPP_DATA_TEST([SP27GTIF.TIF], [SP27GTIF.TIF], [tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline], [])
+AT_GEODMRTODMRPP_DATA_TEST([cea.tif], [cea.tif], [tests/GeoDmrToDmrpp/cea.tif.dmr], [])
+AT_GEODMRTODMRPP_DATA_TEST([UTM2GTIF.TIF], [UTM2GTIF.TIF], [tests/GeoDmrToDmrpp/UTM2GTIF.TIF.dmr], [])
+m4_foreach_w([fixture], [cea_tiled_deflate.tif cea_lzw.tif cea_lzw_pred2.tif cea_uint16_deflate.tif
+        cea_int16_be_tiled_deflate_pred2.tif cea_float32_tiled_lzw_pred3.tif cea_float32_be_deflate_pred3.tif
+        cea_bigtiff_tiled.tif cea_int16_sparse.tif],
+    [AT_GEODMRTODMRPP_DATA_TEST(fixture, fixture, [tests/GeoDmrToDmrpp/]fixture[.dmr], [])
+])
 AT_GEODMRTODMRPP_DATA_TEST([SP27GTIF.TIF, band subset across strips],
     [SP27GTIF.TIF], [tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline], [/band_1@<:@3:928@:>@@<:@10:690@:>@])
 AT_GEODMRTODMRPP_DATA_TEST([cea.tif, band subset across strips],
     [cea.tif], [tests/GeoDmrToDmrpp/cea.tif.dmr], [/band_1@<:@14:514@:>@@<:@0:200@:>@])
+AT_GEODMRTODMRPP_DATA_TEST([cea_tiled_deflate.tif, band subsets across tiles],
+    [cea_tiled_deflate.tif], [tests/GeoDmrToDmrpp/cea_tiled_deflate.tif.dmr],
+    [/band_1@<:@100:300@:>@@<:@120:299@:>@ /band_1@<:@127:128@:>@@<:@0:299@:>@])
+AT_GEODMRTODMRPP_DATA_TEST([cea_lzw_pred2.tif, band subset into the short last strip],
+    [cea_lzw_pred2.tif], [tests/GeoDmrToDmrpp/cea_lzw_pred2.tif.dmr], [/band_1@<:@250:300@:>@@<:@7:211@:>@])
+AT_GEODMRTODMRPP_DATA_TEST([cea_float32_tiled_lzw_pred3.tif, band subset across tiles],
+    [cea_float32_tiled_lzw_pred3.tif], [tests/GeoDmrToDmrpp/cea_float32_tiled_lzw_pred3.tif.dmr],
+    [/band_1@<:@60:200@:>@@<:@100:290@:>@])
+AT_GEODMRTODMRPP_DATA_TEST([cea_int16_be_tiled_deflate_pred2.tif, band subset across tiles],
+    [cea_int16_be_tiled_deflate_pred2.tif], [tests/GeoDmrToDmrpp/cea_int16_be_tiled_deflate_pred2.tif.dmr],
+    [/band_1@<:@63:65@:>@@<:@0:299@:>@])
+AT_GEODMRTODMRPP_DATA_TEST([cea_int16_sparse.tif, band subsets over sparse tiles],
+    [cea_int16_sparse.tif], [tests/GeoDmrToDmrpp/cea_int16_sparse.tif.dmr],
+    [/band_1@<:@0:127@:>@@<:@0:127@:>@ /band_1@<:@30:100@:>@@<:@350:427@:>@ /band_1@<:@60:70@:>@@<:@0:427@:>@])
 AT_GEODMRTODMRPP_DATA_TEST([SP27GTIF.TIF, northing subset],
     [SP27GTIF.TIF], [tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline], [/northing@<:@920:928@:>@])
 AT_GEODMRTODMRPP_DATA_TEST([cea.tif, easting with stride],

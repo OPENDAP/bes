@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<Dataset xmlns="http://xml.opendap.org/ns/DAP/4.0#" xmlns:dmrpp="http://xml.opendap.org/dap/dmrpp/1.0.0#" dapVersion="4.0" dmrVersion="removed" name="cea_int16_sparse.tif" dmrpp:href="OPeNDAP_DMRpp_DATA_ACCESS_URL" dmrpp:version="removed">
+    <Dimension name="northing" size="429"/>
+    <Dimension name="easting" size="428"/>
+    <Float64 name="northing">
+        <Dim name="/northing"/>
+        <dmrpp:missingdata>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</dmrpp:missingdata>
+    </Float64>
+    <Float64 name="easting">
+        <Dim name="/easting"/>
+        <dmrpp:missingdata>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</dmrpp:missingdata>
+    </Float64>
+    <Int16 name="band_1">
+        <Dim name="/northing"/>
+        <Dim name="/easting"/>
+        <Attribute name="missing_value" type="Float64">
+            <Value>-9999</Value>
+        </Attribute>
+        <Attribute name="PhotometricInterpretation" type="String">
+            <Value>Gray</Value>
+        </Attribute>
+        <Map name="/northing"/>
+        <Map name="/easting"/>
+        <dmrpp:chunks compressionType="deflate" fillValue="-9999" byteOrder="LE">
+            <dmrpp:chunkDimensionSizes>64 64</dmrpp:chunkDimensionSizes>
+            <dmrpp:chunk offset="911" nBytes="2933" chunkPositionInArray="[64,64]"/>
+            <dmrpp:chunk offset="3844" nBytes="2871" chunkPositionInArray="[64,128]"/>
+            <dmrpp:chunk offset="6715" nBytes="2946" chunkPositionInArray="[64,192]"/>
+            <dmrpp:chunk offset="9661" nBytes="3077" chunkPositionInArray="[64,256]"/>
+            <dmrpp:chunk offset="12738" nBytes="2353" chunkPositionInArray="[64,320]"/>
+            <dmrpp:chunk offset="15091" nBytes="3248" chunkPositionInArray="[128,64]"/>
+            <dmrpp:chunk offset="18339" nBytes="3056" chunkPositionInArray="[128,128]"/>
+            <dmrpp:chunk offset="21395" nBytes="3168" chunkPositionInArray="[128,192]"/>
+            <dmrpp:chunk offset="24563" nBytes="3125" chunkPositionInArray="[128,256]"/>
+            <dmrpp:chunk offset="27688" nBytes="2331" chunkPositionInArray="[128,320]"/>
+            <dmrpp:chunk offset="30019" nBytes="2979" chunkPositionInArray="[192,64]"/>
+            <dmrpp:chunk offset="32998" nBytes="2875" chunkPositionInArray="[192,128]"/>
+            <dmrpp:chunk offset="35873" nBytes="3102" chunkPositionInArray="[192,192]"/>
+            <dmrpp:chunk offset="38975" nBytes="3123" chunkPositionInArray="[192,256]"/>
+            <dmrpp:chunk offset="42098" nBytes="2223" chunkPositionInArray="[192,320]"/>
+            <dmrpp:chunk offset="44321" nBytes="2874" chunkPositionInArray="[256,64]"/>
+            <dmrpp:chunk offset="47195" nBytes="2910" chunkPositionInArray="[256,128]"/>
+            <dmrpp:chunk offset="50105" nBytes="2924" chunkPositionInArray="[256,192]"/>
+            <dmrpp:chunk offset="53029" nBytes="3172" chunkPositionInArray="[256,256]"/>
+            <dmrpp:chunk offset="56201" nBytes="2453" chunkPositionInArray="[256,320]"/>
+            <dmrpp:chunk offset="58654" nBytes="2107" chunkPositionInArray="[320,64]"/>
+            <dmrpp:chunk offset="60761" nBytes="2094" chunkPositionInArray="[320,128]"/>
+            <dmrpp:chunk offset="62855" nBytes="2100" chunkPositionInArray="[320,192]"/>
+            <dmrpp:chunk offset="64955" nBytes="2192" chunkPositionInArray="[320,256]"/>
+            <dmrpp:chunk offset="67147" nBytes="1775" chunkPositionInArray="[320,320]"/>
+        </dmrpp:chunks>
+    </Int16>
+    <Attribute name="GLOBAL" type="Container">
+        <Attribute name="Northernmost_Northing" type="Float64">
+            <Value>4259065.717062301</Value>
+        </Attribute>
+        <Attribute name="Southernmost_Northing" type="Float64">
+            <Value>4233316.22029651</Value>
+        </Attribute>
+        <Attribute name="Easternmost_Easting" type="Float64">
+            <Value>-6224.953963647644</Value>
+        </Attribute>
+        <Attribute name="Westernmost_Easting" type="Float64">
+            <Value>-31914.42859245457</Value>
+        </Attribute>
+        <Attribute name="GeoTransform" type="String">
+            <Value>-31914.42859245457 60.02213698319374 0 4259065.717062301 0 -60.02213698319374</Value>
+        </Attribute>
+        <Attribute name="Metadata" type="Container">
+            <Attribute name="AREA_OR_POINT" type="String">
+                <Value>Area</Value>
+            </Attribute>
+        </Attribute>
+        <Attribute name="spatial_ref" type="String">
+            <Value>PROJCS[&quot;unnamed&quot;,GEOGCS[&quot;NAD27&quot;,DATUM[&quot;North_American_Datum_1927&quot;,SPHEROID[&quot;Clarke 1866&quot;,6378206.4,294.978698213898,AUTHORITY[&quot;EPSG&quot;,&quot;7008&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;6267&quot;]],PRIMEM[&quot;Greenwich&quot;,0],UNIT[&quot;degree&quot;,0.0174532925199433,AUTHORITY[&quot;EPSG&quot;,&quot;9122&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;4267&quot;]],PROJECTION[&quot;Cylindrical_Equal_Area&quot;],PARAMETER[&quot;standard_parallel_1&quot;,33.75],PARAMETER[&quot;central_meridian&quot;,-117.333333333333],PARAMETER[&quot;false_easting&quot;,0],PARAMETER[&quot;false_northing&quot;,0],UNIT[&quot;metre&quot;,1,AUTHORITY[&quot;EPSG&quot;,&quot;9001&quot;]],AXIS[&quot;Easting&quot;,EAST],AXIS[&quot;Northing&quot;,NORTH]]</Value>
+        </Attribute>
+    </Attribute>
+</Dataset>

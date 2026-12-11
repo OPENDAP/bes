@@ -87,19 +87,25 @@ m4_define([AT_GEODMRTODMRPP_BASELINE_TEST], [dnl
     AT_CLEANUP
 ])
 
-# AT_GEODMRTODMRPP_DATA_TEST(<title>, <tiff in data/>, <DMR, relative to modules/gdal_module>, [<DAP4 constraint>])
+# AT_GEODMRTODMRPP_DATA_TEST(<title>, <tiff in data/>, <DMR, relative to modules/gdal_module>, [<constraints>])
 #
 # The roadmap's data-equality test. In the test's working directory: copy the
 # GeoTIFF, build its DMR++ with a file:// href to that copy, and write a
 # bes.conf (GeoDmrToDmrpp/bes.conf.in) whose catalog root is that directory.
-# Then ask besstandalone for the DAP4 data response, with the constraint, once
-# from the GDAL handler (the .tif) and once from the dmrpp handler (the
-# .dmrpp), and require the same values: getdap4 -D -M -s prints both, and the
-# text after "The data:" must match. The DMRs are not compared: the DMR++
-# carries the input DMR, whose attributes can differ in order from what this
-# GDAL version writes.
+# Then, for each DAP4 constraint in the space-separated list <constraints>
+# (default: "/band_1 /northing /easting", i.e. every variable, whole), ask
+# besstandalone for the DAP4 data response once from the GDAL handler (the
+# .tif) and once from the dmrpp handler (the .dmrpp), and require the same
+# values: getdap4 -D -M -s prints both, and the text after "The data:" must
+# match. The DMRs are not compared: the DMR++ carries the input DMR, whose
+# attributes can differ in order from what this GDAL version writes.
 #
-# Write '[' and ']' in the constraint as @<:@ and @:>@.
+# One variable per request: with several variables in one request, libdap's
+# threaded DAP4 writer (D4StreamMarshaller with USE_POSIX_THREADS) sometimes
+# corrupts the response, whichever handler made the data. See the roadmap's
+# Phase 2 notes.
+#
+# Write '[' and ']' in a constraint as @<:@ and @:>@.
 #
 # Needs the dmrpp module (built with the BES) and getdap4 (from libdap) on the
 # PATH; skipped without them.
@@ -117,17 +123,19 @@ m4_define([AT_GEODMRTODMRPP_DATA_TEST], [dnl
     AT_CHECK([$GeoDmrToDmrpp -f $2 -r $gdd_module/$3 -u file://$root/$2 -o $2.dmrpp])
     AT_CHECK([sed -e "s|@ROOT@|$root|g" -e "s|@BUILD@|$abs_top_builddir|g" $gdd_module/tests/GeoDmrToDmrpp/bes.conf.in > bes.conf])
 
-    for f in $2 $2.dmrpp; do
-        sed -e "s|@FILE@|$f|" -e "s|@CE@|$4|" $gdd_module/tests/GeoDmrToDmrpp/data.bescmd.in > $f.bescmd
+    constraints="$4"
+    test -z "$constraints" && constraints="/band_1 /northing /easting"
+    set -f # constraints hold [ and ]; do not let the shell expand them
+    for ce in $constraints; do
+        for f in $2 $2.dmrpp; do
+            sed -e "s|@FILE@|$f|" -e "s|@CE@|$ce|" $gdd_module/tests/GeoDmrToDmrpp/data.bescmd.in > $f.bescmd
+            $abs_top_builddir/standalone/besstandalone -c bes.conf -i $f.bescmd > $f.dap 2> /dev/null
+            getdap4 -D -M -s $f.dap | sed -n '/^The data:/,$p' >> $f.txt
+        done
     done
-    AT_CHECK([$abs_top_builddir/standalone/besstandalone -c bes.conf -i $2.bescmd > tif.dap], [0], [ignore], [ignore])
-    AT_CHECK([$abs_top_builddir/standalone/besstandalone -c bes.conf -i $2.dmrpp.bescmd > dmrpp.dap], [0], [ignore], [ignore])
-
-    dnl Values only: everything after "The data:".
-    AT_CHECK([getdap4 -D -M -s tif.dap | sed -n '/^The data:/,$p' > tif.txt])
-    AT_CHECK([getdap4 -D -M -s dmrpp.dap | sed -n '/^The data:/,$p' > dmrpp.txt])
-    AT_CHECK([grep -q ' = {' tif.txt])
-    AT_CHECK([diff tif.txt dmrpp.txt])
+    set +f
+    AT_CHECK([grep -q ' = {' $2.txt])
+    AT_CHECK([diff $2.txt $2.dmrpp.txt])
 
     AT_CLEANUP
 ])

@@ -222,46 +222,52 @@ vector<ChunkRecord> TiffChunkSource::chunks_for_band(unsigned int band) const {
     if (band < 1 || band > d_layout.band_count)
         throw GeoDmrToDmrppError(kInternal, "band " + to_string(band) + " does not exist in '" + d_file + "' (" +
                                                 to_string(d_layout.band_count) + " band(s))");
-    // Roadmap Phase 2: tiles (TileOffsets/TileByteCounts). Phase 3: bands in
-    // separate planes, where band N's strips follow those of bands 1..N-1.
-    if (d_layout.tiled)
-        throw GeoDmrToDmrppError(kInternal,
-                                 "reading the tiles of '" + d_file + "' is not implemented yet (roadmap Phase 2)");
+    // Roadmap Phase 3: bands in separate planes, where band N's chunks follow
+    // those of bands 1..N-1.
     if (d_layout.samples_per_pixel != 1)
         throw GeoDmrToDmrppError(kInternal, "reading bands stored in separate planes in '" + d_file +
                                                 "' is not implemented yet (roadmap Phase 3)");
-    if (d_layout.chunk_rows == 0)
-        throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + d_file + "': the image has no rows");
+    if (d_layout.chunk_rows == 0 || d_layout.chunk_cols == 0)
+        throw GeoDmrToDmrppError(kBadInput,
+                                 "TIFF file '" + d_file + "': the image or its tiles have no rows or columns");
 
     TiffHandlerScope handlers;
     TIFF *tif = d_tiff.get();
 
-    // One strip per RowsPerStrip rows; the last may hold fewer rows, and
-    // then its StripByteCounts value is smaller than the others'.
-    const uint64_t strips = TIFFNumberOfStrips(tif);
-    const uint64_t expected = (uint64_t{d_layout.height} + d_layout.chunk_rows - 1) / d_layout.chunk_rows;
-    if (strips != expected)
-        throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + d_file + "': has " + to_string(strips) +
-                                                " strips, but ImageLength=" + to_string(d_layout.height) +
-                                                " and RowsPerStrip=" + to_string(d_layout.chunk_rows) + " call for " +
-                                                to_string(expected));
+    // Strips are a column of chunks RowsPerStrip x ImageWidth; tiles a grid
+    // of TileLength x TileWidth chunks, row by row. Tiles at the right and
+    // bottom edges are stored full size and reach past the image; a last
+    // strip may be stored with only the rows that remain.
+    const char *what = d_layout.tiled ? "tiles" : "strips";
+    const uint64_t across = (uint64_t{d_layout.width} + d_layout.chunk_cols - 1) / d_layout.chunk_cols;
+    const uint64_t down = (uint64_t{d_layout.height} + d_layout.chunk_rows - 1) / d_layout.chunk_rows;
+    const uint64_t count = d_layout.tiled ? TIFFNumberOfTiles(tif) : TIFFNumberOfStrips(tif);
+    if (count != across * down)
+        throw GeoDmrToDmrppError(
+            kBadInput, "TIFF file '" + d_file + "': has " + to_string(count) + " " + what + ", but the image (" +
+                           to_string(d_layout.height) + " x " + to_string(d_layout.width) + ") and " + what + " (" +
+                           to_string(d_layout.chunk_rows) + " x " + to_string(d_layout.chunk_cols) + ") call for " +
+                           to_string(across * down));
 
     // libtiff 4 returns 64-bit offsets and byte counts for TIFF and BigTIFF.
+    const uint32_t offsets_tag = d_layout.tiled ? TIFFTAG_TILEOFFSETS : TIFFTAG_STRIPOFFSETS;
+    const uint32_t counts_tag = d_layout.tiled ? TIFFTAG_TILEBYTECOUNTS : TIFFTAG_STRIPBYTECOUNTS;
     uint64_t *offsets = nullptr;
     uint64_t *byte_counts = nullptr;
-    if (!TIFFGetField(tif, TIFFTAG_STRIPOFFSETS, &offsets) || !offsets ||
-        !TIFFGetField(tif, TIFFTAG_STRIPBYTECOUNTS, &byte_counts) || !byte_counts)
+    if (!TIFFGetField(tif, offsets_tag, &offsets) || !offsets || !TIFFGetField(tif, counts_tag, &byte_counts) ||
+        !byte_counts)
         throw GeoDmrToDmrppError(
-            kBadInput, "TIFF file '" + d_file +
-                           "': cannot read StripOffsets or StripByteCounts: " + tiff_error_or("no reason given"));
+            kBadInput, "TIFF file '" + d_file + "': cannot read the " +
+                           (d_layout.tiled ? "TileOffsets or TileByteCounts" : "StripOffsets or StripByteCounts") +
+                           ": " + tiff_error_or("no reason given"));
 
     vector<ChunkRecord> chunks;
-    chunks.reserve(strips);
-    for (uint64_t k = 0; k < strips; ++k) {
+    chunks.reserve(count);
+    for (uint64_t k = 0; k < count; ++k) {
         ChunkRecord c;
         c.offset = offsets[k];
         c.nbytes = byte_counts[k];
-        c.position = {k * d_layout.chunk_rows, 0};
+        c.position = {(k / across) * d_layout.chunk_rows, (k % across) * d_layout.chunk_cols};
         chunks.push_back(c);
     }
     return chunks;

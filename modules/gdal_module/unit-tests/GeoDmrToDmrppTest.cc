@@ -27,8 +27,8 @@
 //
 // GeoDmrToDmrppTest covers the command line, the error-message format, the
 // input checks, reading a DMR into an in-memory DMRpp, the layout checks and
-// skip/fail policy, the strip chunks and embedded map values (roadmap
-// Phase 1), and writing a DMR++. It uses FakeChunkSource where a
+// skip/fail policy, the strip and tile chunks, filters, sparse chunks and
+// embedded map values (roadmap Phases 1 and 2), and writing a DMR++. It uses FakeChunkSource where a
 // GeoChunkSource is needed.
 //
 // TiffChunkSourceTest opens the sample GeoTIFFs in ../data with libtiff and
@@ -529,29 +529,109 @@ public:
         CPPUNIT_ASSERT_EQUAL(string("BE"), band->get_byte_order());
     }
 
-    // Layouts find_problems() accepts but Phase 1 cannot describe yet.
+    // Layouts find_problems() accepts but Phase 2 cannot describe yet.
     void test_add_chunk_information_later_phases() {
-        TiffLayout tiled = supported_layout();
-        tiled.tiled = true;
-        TiffLayout lzw = supported_layout();
-        lzw.compression = 5;
-        TiffLayout sparse = supported_layout();
-
-        LoadedDmr a(kDmrBaseline), b(kDmrBaseline), c(kDmrBaseline), d(kDigestDmr);
-        assert_error([&] { add_chunk_information(FakeChunkSource(tiled), a.dmrpp); }, kInternal,
-                     "a tiled TIFF is not implemented yet (roadmap Phase 2)");
-        assert_error([&] { add_chunk_information(FakeChunkSource(lzw), b.dmrpp); }, kInternal,
-                     "Compression=5 (LZW) is not implemented yet (roadmap Phase 2)");
-
-        FakeChunkSource with_hole(sparse);
-        with_hole.d_chunks = back_to_back_strips(sparse);
-        with_hole.d_chunks.at(3).offset = 0;
-        with_hole.d_chunks.at(3).nbytes = 0;
-        assert_error([&] { add_chunk_information(with_hole, c.dmrpp); }, kInternal,
-                     "never written (sparse) is not implemented yet (roadmap Phase 2)");
-
+        LoadedDmr d(kDigestDmr);
         assert_error([&] { add_chunk_information(FakeChunkSource(supported_layout(3, 1024, 1024)), d.dmrpp); },
                      kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
+    }
+
+    // ---- Phase 2: filters, tiles, sparse chunks ----------------------------
+
+    void test_tiff_filters() {
+        TiffLayout l = supported_layout(1, 300, 301);
+        CPPUNIT_ASSERT_EQUAL(string(""), tiff_filters(l));
+        l.compression = 5;
+        CPPUNIT_ASSERT_EQUAL(string("lzw"), tiff_filters(l));
+        l.compression = 8;
+        CPPUNIT_ASSERT_EQUAL(string("deflate"), tiff_filters(l));
+        l.compression = 32946;
+        CPPUNIT_ASSERT_EQUAL(string("deflate"), tiff_filters(l));
+
+        // The predictor comes first (applied before compression when writing);
+        // each row of a chunk has chunk_cols samples.
+        l.compression = 5;
+        l.predictor = 2;
+        CPPUNIT_ASSERT_EQUAL(string("tiffpred:2:1:300 lzw"), tiff_filters(l));
+        l.compression = 8;
+        l.predictor = 3;
+        l.tiled = true;
+        l.chunk_rows = 128;
+        l.chunk_cols = 128;
+        CPPUNIT_ASSERT_EQUAL(string("tiffpred:3:1:128 deflate"), tiff_filters(l));
+
+        // A predictor without compression is ignored, as libtiff does.
+        l.compression = 1;
+        CPPUNIT_ASSERT_EQUAL(string(""), tiff_filters(l));
+    }
+
+    void test_fill_value_string() {
+        TiffLayout l;
+        CPPUNIT_ASSERT_EQUAL(string("0"), fill_value_string(l, libdap::dods_int16_c)); // no no-data: GDAL gives 0
+        CPPUNIT_ASSERT_EQUAL(string("0"), fill_value_string(l, libdap::dods_float32_c));
+        l.has_nodata = true;
+        l.nodata = -9999;
+        CPPUNIT_ASSERT_EQUAL(string("-9999"), fill_value_string(l, libdap::dods_int16_c));
+        l.nodata = 255;
+        CPPUNIT_ASSERT_EQUAL(string("255"), fill_value_string(l, libdap::dods_byte_c));
+        l.nodata = -1.5;
+        CPPUNIT_ASSERT_EQUAL(string("-1.5"), fill_value_string(l, libdap::dods_float32_c));
+        l.nodata = std::nan("");
+        CPPUNIT_ASSERT_EQUAL(string("nan"), fill_value_string(l, libdap::dods_float64_c));
+        // Floats read back exactly with stof()/stod(), as the dmrpp reader does.
+        l.nodata = 0.1;
+        CPPUNIT_ASSERT_EQUAL(0.1, stod(fill_value_string(l, libdap::dods_float64_c)));
+        CPPUNIT_ASSERT_EQUAL(0.1f, stof(fill_value_string(l, libdap::dods_float32_c)));
+        l.nodata = 3.4028234663852886e38; // FLT_MAX, a common Float32 no-data value
+        CPPUNIT_ASSERT_EQUAL(3.4028234663852886e38f, stof(fill_value_string(l, libdap::dods_float32_c)));
+    }
+
+    // Tiles on a grid, with filters, and two tiles that were never written.
+    void test_add_chunk_information_tiles_and_sparse() {
+        LoadedDmr dmr(kDmrBaseline); // band_1 is Byte [929][699]
+        TiffLayout l = supported_layout();
+        l.tiled = true;
+        l.chunk_rows = 256;
+        l.chunk_cols = 256;
+        l.compression = 8;
+        l.predictor = 2;
+        l.has_nodata = true;
+        l.nodata = 7;
+        FakeChunkSource src(l);
+        // 3 across (699 / 256) x 4 down (929 / 256) = 12 tiles, row by row.
+        for (unsigned long long k = 0; k < 12; ++k) {
+            ChunkRecord c;
+            c.offset = k == 4 || k == 9 ? 0 : 1000 + 100 * k;
+            c.nbytes = k == 4 || k == 9 ? 0 : 50 + k;
+            c.position = {(k / 3) * 256, (k % 3) * 256};
+            src.d_chunks.push_back(c);
+        }
+
+        add_chunk_information(src, dmr.dmrpp);
+
+        auto *band = dynamic_cast<dmrpp::DmrppArray *>(dmr.dmrpp.root()->var("band_1"));
+        CPPUNIT_ASSERT(band->get_chunk_dimension_sizes() == vector<unsigned long long>({256, 256}));
+        CPPUNIT_ASSERT_EQUAL(string("tiffpred:2:1:256 deflate"), band->get_filters());
+        const auto &chunks = band->get_immutable_chunks();
+        CPPUNIT_ASSERT_EQUAL(size_t(10), chunks.size()); // the two sparse tiles are left out
+        CPPUNIT_ASSERT(chunks.at(4)->get_position_in_array() == vector<unsigned long long>({256, 512}));
+        CPPUNIT_ASSERT_EQUAL(1500ULL, chunks.at(4)->get_offset());
+        CPPUNIT_ASSERT(band->get_uses_fill_value());
+        CPPUNIT_ASSERT_EQUAL(string("7"), band->get_fill_value());
+    }
+
+    // Without sparse chunks no fillValue is written.
+    void test_no_fill_value_without_sparse_chunks() {
+        LoadedDmr dmr(kDmrBaseline);
+        TiffLayout l = supported_layout();
+        l.has_nodata = true;
+        l.nodata = 7;
+        FakeChunkSource src(l);
+        src.d_chunks = back_to_back_strips(l);
+        add_chunk_information(src, dmr.dmrpp);
+        auto *band = dynamic_cast<dmrpp::DmrppArray *>(dmr.dmrpp.root()->var("band_1"));
+        CPPUNIT_ASSERT(!band->get_uses_fill_value());
+        CPPUNIT_ASSERT(band->is_filters_empty());
     }
 
     // The DMR must be the one GeotiffToDmr makes for this TIFF.
@@ -840,14 +920,17 @@ public:
         string asked_for;
         ChunkSourceFactory fake_factory = [&](const string &tiff) {
             asked_for = tiff;
+            // SP27GTIF.TIF has one sample per pixel; only the fake says two
+            // samples in separate planes, which Phase 2 does not handle.
             TiffLayout l = supported_layout();
-            l.tiled = true; // SP27GTIF.TIF is stripped: only the fake says tiled
+            l.samples_per_pixel = 2;
+            l.planar_config = 2;
             return unique_ptr<GeoChunkSource>(new FakeChunkSource(l, "from-the-fake.tif"));
         };
-        // The message names the fake's file and its tiled layout: the fake was used.
+        // The message names the fake's file and its layout: the fake was used.
         assert_error([&] { build_dmrpp_from_dmr_file(args, fake_factory); }, kInternal,
-                     "a tiled TIFF is not implemented yet (roadmap Phase 2); no DMR++ was written for "
-                     "'from-the-fake.tif'");
+                     "a TIFF with bands in separate planes is not implemented yet (roadmap Phase 3); no DMR++ was "
+                     "written for 'from-the-fake.tif'");
         CPPUNIT_ASSERT(asked_for.size() > 12 && asked_for.compare(asked_for.size() - 12, 12, "SP27GTIF.TIF") == 0);
 
         ChunkSourceFactory no_source = [](const string &) { return unique_ptr<GeoChunkSource>(); };
@@ -880,6 +963,10 @@ public:
     CPPUNIT_TEST(test_add_chunk_information);
     CPPUNIT_TEST(test_add_chunk_information_big_endian);
     CPPUNIT_TEST(test_add_chunk_information_later_phases);
+    CPPUNIT_TEST(test_tiff_filters);
+    CPPUNIT_TEST(test_fill_value_string);
+    CPPUNIT_TEST(test_add_chunk_information_tiles_and_sparse);
+    CPPUNIT_TEST(test_no_fill_value_without_sparse_chunks);
     CPPUNIT_TEST(test_find_problems_structure);
     CPPUNIT_TEST(test_inject_production_metadata_not_implemented);
     CPPUNIT_TEST(test_build_writes_dmrpp);
@@ -1007,6 +1094,56 @@ public:
         CPPUNIT_ASSERT(strips.back().position == vector<unsigned long long>({510, 0}));
     }
 
+    // Phase 2 fixtures (../data/README): 300 x 301 crops of cea.tif.
+    void test_tiles_with_partial_edges() {
+        TiffChunkSource src(kData + "/cea_tiled_deflate.tif");
+        const TiffLayout &l = src.layout();
+        CPPUNIT_ASSERT(l.tiled);
+        CPPUNIT_ASSERT_EQUAL(128u, l.chunk_rows);
+        CPPUNIT_ASSERT_EQUAL(128u, l.chunk_cols);
+        CPPUNIT_ASSERT_EQUAL(8u, l.compression);
+        const vector<ChunkRecord> tiles = src.chunks_for_band(1);
+        CPPUNIT_ASSERT_EQUAL(size_t(9), tiles.size()); // 3 x 3; the last row and column are partial
+        CPPUNIT_ASSERT(tiles.at(1).position == vector<unsigned long long>({0, 128}));
+        CPPUNIT_ASSERT(tiles.at(3).position == vector<unsigned long long>({128, 0}));
+        CPPUNIT_ASSERT(tiles.at(8).position == vector<unsigned long long>({256, 256}));
+        for (const auto &t : tiles)
+            CPPUNIT_ASSERT(!t.is_sparse());
+    }
+
+    void test_sparse_tiles() {
+        TiffChunkSource src(kData + "/cea_int16_sparse.tif");
+        const TiffLayout &l = src.layout();
+        CPPUNIT_ASSERT(l.has_nodata);
+        CPPUNIT_ASSERT_EQUAL(-9999.0, l.nodata);
+        const vector<ChunkRecord> tiles = src.chunks_for_band(1);
+        CPPUNIT_ASSERT_EQUAL(size_t(49), tiles.size()); // 7 x 7 tiles of 64
+        size_t sparse = 0;
+        for (const auto &t : tiles)
+            sparse += t.is_sparse() ? 1 : 0;
+        CPPUNIT_ASSERT(sparse > 0 && sparse < 49);
+        CPPUNIT_ASSERT(tiles.at(0).is_sparse()); // the top-left tile lies outside the crop
+    }
+
+    void test_big_endian_and_bigtiff() {
+        TiffChunkSource be(kData + "/cea_int16_be_tiled_deflate_pred2.tif");
+        CPPUNIT_ASSERT(be.layout().big_endian);
+        CPPUNIT_ASSERT(!be.layout().big_tiff);
+        CPPUNIT_ASSERT_EQUAL(2u, be.layout().predictor);
+        CPPUNIT_ASSERT_EQUAL(16u, be.layout().bits_per_sample);
+
+        TiffChunkSource big(kData + "/cea_bigtiff_tiled.tif");
+        CPPUNIT_ASSERT(big.layout().big_tiff);
+        CPPUNIT_ASSERT(!big.layout().big_endian);
+        CPPUNIT_ASSERT_EQUAL(size_t(9), big.chunks_for_band(1).size());
+
+        TiffChunkSource fp(kData + "/cea_float32_be_deflate_pred3.tif");
+        CPPUNIT_ASSERT_EQUAL(3u, fp.layout().predictor);
+        CPPUNIT_ASSERT_EQUAL(3u, fp.layout().sample_format);
+        CPPUNIT_ASSERT(!fp.layout().tiled);
+        CPPUNIT_ASSERT_EQUAL(16u, fp.layout().chunk_rows);
+    }
+
     void test_chunks_for_band_errors() {
         TiffChunkSource src(kData + "/cea.tif");
         assert_error([&] { src.chunks_for_band(2); }, kInternal, "band 2 does not exist");
@@ -1022,6 +1159,9 @@ public:
     CPPUNIT_TEST(test_not_a_tiff);
     CPPUNIT_TEST(test_strips_short_last);
     CPPUNIT_TEST(test_strips_padded_last);
+    CPPUNIT_TEST(test_tiles_with_partial_edges);
+    CPPUNIT_TEST(test_sparse_tiles);
+    CPPUNIT_TEST(test_big_endian_and_bigtiff);
     CPPUNIT_TEST(test_chunks_for_band_errors);
 
     CPPUNIT_TEST_SUITE_END();

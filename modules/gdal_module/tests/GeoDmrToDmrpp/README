@@ -11,8 +11,10 @@ DMR that GeotiffToDmr wrote for it.
     ./testsuite -k baseline --baselines=yes, check the <baseline>.tmp files,
     then rename them. Never edit a baseline by hand.
 
-cea.tif.dmr, UTM2GTIF.TIF.dmr
-    Input DMRs, written by GeotiffToDmr. SP27GTIF.TIF uses the GeotiffToDmr
+cea.tif.dmr, UTM2GTIF.TIF.dmr, cea_*.tif.dmr
+    Input DMRs, written by GeotiffToDmr (GDAL 3.8.4). The cea_*.tif fixtures
+    they describe, and the commands that made them, are in ../../data (see
+    ../../data/README). SP27GTIF.TIF uses the GeotiffToDmr
     baseline (../GeotiffToDmr/SP27GTIF.TIF.dmr.baseline) instead. They are
     inputs, not baselines: the DMR++ carries their attributes as they are.
 
