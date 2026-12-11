@@ -46,34 +46,34 @@ int main(int argc, char **argv) {
         CmdArgs args = parse_args(argc, argv);
         if (args.show_help) {
             print_usage(cout);
-            return kOk;
+            return exit_status(ExitCode::kOk);
         }
         if (args.show_version) {
             print_version(cout);
-            return kOk;
+            return exit_status(ExitCode::kOk);
         }
-        g_verbose = args.verbose;
+        set_verbose(args.verbose);
 
         build_dmrpp_from_dmr_file(args);
-        return kOk;
+        return exit_status(ExitCode::kOk);
     } catch (const GeoDmrToDmrppError &e) {
         cerr << e.what() << '\n';
-        return e.code();
+        return exit_status(e.code());
     }
     // Errors from the BES framework, the dmrpp code and libdap that the steps
     // did not turn into a GeoDmrToDmrppError are internal errors.
     catch (const BESError &e) {
         cerr << "GeoDmrToDmrpp: error: internal error: " << e.get_message() << " (" << e.get_file() << ":"
              << e.get_line() << ")\n";
-        return kInternal;
+        return exit_status(ExitCode::kInternal);
     } catch (const libdap::Error &e) {
         cerr << "GeoDmrToDmrpp: error: internal error: " << e.get_error_message() << '\n';
-        return kInternal;
+        return exit_status(ExitCode::kInternal);
     } catch (const std::exception &e) {
         cerr << "GeoDmrToDmrpp: error: internal error: " << e.what() << '\n';
-        return kInternal;
+        return exit_status(ExitCode::kInternal);
     } catch (...) {
         cerr << "GeoDmrToDmrpp: error: internal error: unknown exception\n";
-        return kInternal;
+        return exit_status(ExitCode::kInternal);
     }
 }

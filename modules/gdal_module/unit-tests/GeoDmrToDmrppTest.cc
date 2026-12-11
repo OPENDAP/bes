@@ -223,7 +223,7 @@ private:
 class GeoDmrToDmrppTest : public CppUnit::TestFixture {
 public:
     void setUp() override {
-        g_verbose = false;
+        set_verbose(false);
         // The dmrpp code logs through the BES log, which needs BES.LogName.
         CmdArgs args;
         setup_bes_keys(args);
@@ -262,11 +262,11 @@ public:
     }
 
     void test_parse_args_errors() {
-        assert_error([] { parse({}); }, kBadInput, "no TIFF file given; use -f TIFF");
-        assert_error([] { parse({"-f", "x.tif"}); }, kBadInput, "no DMR file given; use -r DMR");
-        assert_error([] { parse({"-f"}); }, kBadInput, "missing value for -f");
-        assert_error([] { parse({"-f", "x.tif", "-r", "x.dmr", "-x"}); }, kBadInput, "unknown option: -x");
-        assert_error([] { parse({"x.tif"}); }, kBadInput, "unexpected argument 'x.tif'");
+        assert_error([] { parse({}); }, ExitCode::kBadInput, "no TIFF file given; use -f TIFF");
+        assert_error([] { parse({"-f", "x.tif"}); }, ExitCode::kBadInput, "no DMR file given; use -r DMR");
+        assert_error([] { parse({"-f"}); }, ExitCode::kBadInput, "missing value for -f");
+        assert_error([] { parse({"-f", "x.tif", "-r", "x.dmr", "-x"}); }, ExitCode::kBadInput, "unknown option: -x");
+        assert_error([] { parse({"x.tif"}); }, ExitCode::kBadInput, "unexpected argument 'x.tif'");
     }
 
     void test_usage_and_version_text() {
@@ -283,7 +283,7 @@ public:
 
     void test_format_problem_all_fields() {
         Problem p;
-        p.code = kUnsupported;
+        p.code = ExitCode::kUnsupported;
         p.variables = {"band_1", "band_2", "band_3"};
         p.reason = "pixel-interleaved samples (PlanarConfiguration=1, SamplesPerPixel=3)";
         p.detail = "each strip stores all 3 bands interleaved; a DMR++ chunk must hold\nvalues of one variable only";
@@ -308,16 +308,28 @@ public:
         CPPUNIT_ASSERT_EQUAL(expected, format_problem("x.tif", p));
     }
 
+    // Text from the DMR or TIFF cannot add escapes or carriage returns to the
+    // report; tabs are kept and newlines still start indented lines.
+    void test_format_problem_escapes_control_characters() {
+        Problem p;
+        p.variables = {"band_1\x1b[31m"};
+        p.reason = "bad\rname\twith tab\x7f";
+        const string expected = "GeoDmrToDmrpp: error: cannot build a DMR++ for 'x.tif'\n"
+                                "  Variable:  band_1\\x1b[31m\n"
+                                "  Reason:    bad\\x0dname\twith tab\\x7f\n";
+        CPPUNIT_ASSERT_EQUAL(expected, format_problem("x.tif", p));
+    }
+
     void test_error_with_problems() {
         Problem unsupported;
-        unsupported.code = kUnsupported;
+        unsupported.code = ExitCode::kUnsupported;
         unsupported.reason = "Compression=7 (JPEG)";
         Problem mismatch;
-        mismatch.code = kMismatch;
+        mismatch.code = ExitCode::kMismatch;
         mismatch.reason = "the DMR has 1 band_N variable; the TIFF has 3 bands";
 
         GeoDmrToDmrppError e("x.tif", {unsupported, mismatch});
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kMismatch), static_cast<int>(e.code()));
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kMismatch), static_cast<int>(e.code()));
         CPPUNIT_ASSERT_EQUAL(string("x.tif"), e.file());
         CPPUNIT_ASSERT_EQUAL(size_t(2), e.problems().size());
 
@@ -333,20 +345,20 @@ public:
     }
 
     void test_error_simple_and_empty() {
-        GeoDmrToDmrppError simple(kBadInput, "something");
+        GeoDmrToDmrppError simple(ExitCode::kBadInput, "something");
         CPPUNIT_ASSERT_EQUAL(string("GeoDmrToDmrpp: error: something"), string(simple.what()));
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kBadInput), static_cast<int>(simple.code()));
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kBadInput), static_cast<int>(simple.code()));
 
         GeoDmrToDmrppError empty("x.tif", vector<Problem>{});
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kInternal), static_cast<int>(empty.code()));
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kInternal), static_cast<int>(empty.code()));
     }
 
     void test_worst_code() {
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kOk), static_cast<int>(worst_code({})));
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kOk), static_cast<int>(worst_code({})));
         Problem a, b;
-        a.code = kUnsupported;
-        b.code = kBadInput;
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kUnsupported), static_cast<int>(worst_code({a, b})));
+        a.code = ExitCode::kUnsupported;
+        b.code = ExitCode::kBadInput;
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kUnsupported), static_cast<int>(worst_code({a, b})));
     }
 
     void test_compression_name() {
@@ -392,22 +404,22 @@ public:
 
     void test_qc_input_file_errors() {
         ScratchDir dir;
-        assert_error([&] { qc_input_file(dir.file("missing.tif")); }, kBadInput, "no such file");
+        assert_error([&] { qc_input_file(dir.file("missing.tif")); }, ExitCode::kBadInput, "no such file");
 
         ::mkdir(dir.file("a_dir").c_str(), 0755);
-        assert_error([&] { qc_input_file(dir.file("a_dir")); }, kBadInput, "not a regular file");
+        assert_error([&] { qc_input_file(dir.file("a_dir")); }, ExitCode::kBadInput, "not a regular file");
 
         write_bytes(dir.file("short.tif"), "II");
-        assert_error([&] { qc_input_file(dir.file("short.tif")); }, kBadInput, "too short to be a TIFF (2 bytes)");
+        assert_error([&] { qc_input_file(dir.file("short.tif")); }, ExitCode::kBadInput, "too short to be a TIFF (2 bytes)");
 
         write_bytes(dir.file("bad.tif"), "GIF89a");
-        assert_error([&] { qc_input_file(dir.file("bad.tif")); }, kBadInput,
+        assert_error([&] { qc_input_file(dir.file("bad.tif")); }, ExitCode::kBadInput,
                      "not a TIFF; its first four bytes are 0x47 0x49 0x46 0x38");
     }
 
     void test_qc_dmr_file() {
         CPPUNIT_ASSERT_NO_THROW(qc_dmr_file(kDmrBaseline));
-        assert_error([] { qc_dmr_file("/no/such/file.dmr"); }, kBadInput, "DMR file '/no/such/file.dmr': no such file");
+        assert_error([] { qc_dmr_file("/no/such/file.dmr"); }, ExitCode::kBadInput, "DMR file '/no/such/file.dmr': no such file");
     }
 
     // ---- DMR in memory, DMR++ out ----------------------------------------
@@ -433,7 +445,7 @@ public:
         write_bytes(dir.file("bad.dmr"), "<Dataset>not a DMR");
         dmrpp::DmrppTypeFactory factory;
         dmrpp::DMRpp dmrpp;
-        assert_error([&] { ingest_dmr(dir.file("bad.dmr"), dmrpp, factory); }, kBadInput, "not a valid DAP4 DMR");
+        assert_error([&] { ingest_dmr(dir.file("bad.dmr"), dmrpp, factory); }, ExitCode::kBadInput, "not a valid DAP4 DMR");
     }
 
     void test_write_dmrpp_file() {
@@ -455,7 +467,7 @@ public:
         dmrpp::DmrppTypeFactory factory;
         dmrpp::DMRpp dmrpp;
         ingest_dmr(kDmrBaseline, dmrpp, factory);
-        assert_error([&] { write_dmrpp(dmrpp, "", "/no/such/dir/out.dmrpp"); }, kInternal,
+        assert_error([&] { write_dmrpp(dmrpp, "", "/no/such/dir/out.dmrpp"); }, ExitCode::kInternal,
                      "cannot write '/no/such/dir/out.dmrpp.tmp.");
         CPPUNIT_ASSERT(!file_exists("/no/such/dir/out.dmrpp"));
     }
@@ -533,7 +545,7 @@ public:
     void test_add_chunk_information_later_phases() {
         LoadedDmr d(kDigestDmr);
         assert_error([&] { add_chunk_information(FakeChunkSource(supported_layout(3, 1024, 1024)), d.dmrpp); },
-                     kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
+                     ExitCode::kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
     }
 
     // ---- Phase 2: filters, tiles, sparse chunks ----------------------------
@@ -641,7 +653,7 @@ public:
         auto problems = find_problems(FakeChunkSource(supported_layout(1, 700, 929)), dmr.dmrpp);
         CPPUNIT_ASSERT_EQUAL(size_t(2), problems.size());
         for (const auto &p : problems)
-            CPPUNIT_ASSERT_EQUAL(static_cast<int>(kMismatch), static_cast<int>(p.code));
+            CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kMismatch), static_cast<int>(p.code));
         CPPUNIT_ASSERT_EQUAL(string("easting is 699 in the DMR; expected Float64 of 700"), problems.at(0).reason);
         CPPUNIT_ASSERT_EQUAL(string("band_1 is 929 x 699 in the DMR; the TIFF is 929 x 700 (ImageLength x ImageWidth)"),
                              problems.at(1).reason);
@@ -660,7 +672,7 @@ public:
 
     void test_inject_production_metadata_not_implemented() {
         dmrpp::DMRpp dmrpp;
-        assert_error([&] { inject_production_metadata(CmdArgs(), dmrpp); }, kInternal,
+        assert_error([&] { inject_production_metadata(CmdArgs(), dmrpp); }, ExitCode::kInternal,
                      "not implemented yet (roadmap Phase 3)");
     }
 
@@ -721,7 +733,7 @@ public:
         l.compression = 7;
         auto problems = find_problems(FakeChunkSource(l), dmr.dmrpp);
         CPPUNIT_ASSERT_EQUAL(size_t(1), problems.size());
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kUnsupported), static_cast<int>(problems.at(0).code));
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kUnsupported), static_cast<int>(problems.at(0).code));
         CPPUNIT_ASSERT(problems.at(0).variables == vector<string>({"band_1"}));
         CPPUNIT_ASSERT_EQUAL(string("Compression=7 (JPEG)"), problems.at(0).reason);
         CPPUNIT_ASSERT(problems.at(0).fix.find("-co COMPRESS=DEFLATE") != string::npos);
@@ -759,7 +771,7 @@ public:
         l.sample_format = 6;
         auto problems = find_problems(FakeChunkSource(l), dmr.dmrpp);
         CPPUNIT_ASSERT_EQUAL(size_t(1), problems.size());
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kUnsupported), static_cast<int>(problems.at(0).code));
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kUnsupported), static_cast<int>(problems.at(0).code));
         CPPUNIT_ASSERT(problems.at(0).reason.find("SampleFormat=6 (complex IEEE floating point)") != string::npos);
         CPPUNIT_ASSERT(problems.at(0).fix.find("serve the file with the GDAL handler") != string::npos);
 
@@ -780,7 +792,7 @@ public:
         LoadedDmr dmr(kDmrBaseline);
         auto problems = find_problems(FakeChunkSource(supported_layout(3)), dmr.dmrpp);
         CPPUNIT_ASSERT_EQUAL(size_t(1), problems.size());
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kMismatch), static_cast<int>(problems.at(0).code));
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kMismatch), static_cast<int>(problems.at(0).code));
         CPPUNIT_ASSERT_EQUAL(string("the DMR has 1 band_N variable(s); GDAL finds 3 band(s) in the TIFF"),
                              problems.at(0).reason);
     }
@@ -792,7 +804,7 @@ public:
         l.sample_format = 2;
         auto problems = find_problems(FakeChunkSource(l), dmr.dmrpp);
         CPPUNIT_ASSERT_EQUAL(size_t(1), problems.size());
-        CPPUNIT_ASSERT_EQUAL(static_cast<int>(kMismatch), static_cast<int>(problems.at(0).code));
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kMismatch), static_cast<int>(problems.at(0).code));
         CPPUNIT_ASSERT(problems.at(0).reason.find("band_1 is Byte in the DMR, but the TIFF holds Int16") == 0);
     }
 
@@ -800,7 +812,7 @@ public:
 
     static Problem unsupported_problem(const vector<string> &vars) {
         Problem p;
-        p.code = kUnsupported;
+        p.code = ExitCode::kUnsupported;
         p.variables = vars;
         p.reason = "Compression=7 (JPEG)";
         return p;
@@ -852,7 +864,7 @@ public:
                 apply_unsupported_policy("x.tif", {unsupported_problem({"band_1", "band_2", "band_3"})}, dmr.dmrpp,
                                          false, log);
             },
-            kUnsupported, "every band_N variable was skipped");
+            ExitCode::kUnsupported, "every band_N variable was skipped");
         // The warning came first, so the log explains the error.
         CPPUNIT_ASSERT(log.str().find("warning: skipped variables") != string::npos);
     }
@@ -862,7 +874,7 @@ public:
         ostringstream log;
         assert_error(
             [&] { apply_unsupported_policy("x.tif", {unsupported_problem({"band_2"})}, dmr.dmrpp, true, log); },
-            kUnsupported, "error: cannot build a DMR++ for 'x.tif'");
+            ExitCode::kUnsupported, "error: cannot build a DMR++ for 'x.tif'");
         CPPUNIT_ASSERT_EQUAL(size_t(3), band_variable_names(dmr.dmrpp).size()); // nothing removed
         CPPUNIT_ASSERT(log.str().empty());
     }
@@ -871,7 +883,7 @@ public:
         LoadedDmr dmr(kDigestDmr);
         ostringstream log;
         Problem mismatch;
-        mismatch.code = kMismatch;
+        mismatch.code = ExitCode::kMismatch;
         mismatch.variables = {"band_1"};
         mismatch.reason = "band_1 is Byte in the DMR, but the TIFF holds Int16 samples";
         // Skip mode: the mismatch still fails, and both problems are reported.
@@ -879,7 +891,7 @@ public:
             [&] {
                 apply_unsupported_policy("x.tif", {unsupported_problem({"band_2"}), mismatch}, dmr.dmrpp, false, log);
             },
-            kMismatch, "Compression=7 (JPEG)");
+            ExitCode::kMismatch, "Compression=7 (JPEG)");
         CPPUNIT_ASSERT_EQUAL(size_t(3), band_variable_names(dmr.dmrpp).size());
         CPPUNIT_ASSERT(log.str().empty());
     }
@@ -903,13 +915,13 @@ public:
         // Supported layout: through the checks to add_chunk_information(),
         // which does not handle separate planes until Phase 3.
         assert_error([&] { build_dmrpp(args, FakeChunkSource(supported_layout(3, 1024, 1024)), dmr.dmrpp, log); },
-                     kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
+                     ExitCode::kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
 
         // JPEG: every band is unsupported, so the file fails in either mode
         // (fail mode: the JPEG error; skip mode: nothing left to write).
         TiffLayout jpeg = supported_layout(3, 1024, 1024);
         jpeg.compression = 7;
-        assert_error([&] { build_dmrpp(args, FakeChunkSource(jpeg), dmr.dmrpp, log); }, kUnsupported,
+        assert_error([&] { build_dmrpp(args, FakeChunkSource(jpeg), dmr.dmrpp, log); }, ExitCode::kUnsupported,
                      kFailOnUnsupported ? "Compression=7 (JPEG)" : "every band_N variable was skipped");
     }
 
@@ -918,7 +930,7 @@ public:
     void test_factory_replaces_tiff_reader() {
         CmdArgs args = parse({"-f", kData + "/SP27GTIF.TIF", "-r", kDmrBaseline});
         string asked_for;
-        ChunkSourceFactory fake_factory = [&](const string &tiff) {
+        auto fake_factory = [&](const string &tiff) {
             asked_for = tiff;
             // SP27GTIF.TIF has one sample per pixel; only the fake says two
             // samples in separate planes, which Phase 2 does not handle.
@@ -928,13 +940,13 @@ public:
             return unique_ptr<GeoChunkSource>(new FakeChunkSource(l, "from-the-fake.tif"));
         };
         // The message names the fake's file and its layout: the fake was used.
-        assert_error([&] { build_dmrpp_from_dmr_file(args, fake_factory); }, kInternal,
+        assert_error([&] { build_dmrpp_from_dmr_file(args, fake_factory); }, ExitCode::kInternal,
                      "a TIFF with bands in separate planes is not implemented yet (roadmap Phase 3); no DMR++ was "
                      "written for 'from-the-fake.tif'");
         CPPUNIT_ASSERT(asked_for.size() > 12 && asked_for.compare(asked_for.size() - 12, 12, "SP27GTIF.TIF") == 0);
 
-        ChunkSourceFactory no_source = [](const string &) { return unique_ptr<GeoChunkSource>(); };
-        assert_error([&] { build_dmrpp_from_dmr_file(args, no_source); }, kInternal, "no chunk source");
+        auto no_source = [](const string &) { return unique_ptr<GeoChunkSource>(); };
+        assert_error([&] { build_dmrpp_from_dmr_file(args, no_source); }, ExitCode::kInternal, "no chunk source");
     }
 
     CPPUNIT_TEST_SUITE(GeoDmrToDmrppTest);
@@ -946,6 +958,7 @@ public:
     CPPUNIT_TEST(test_usage_and_version_text);
     CPPUNIT_TEST(test_format_problem_all_fields);
     CPPUNIT_TEST(test_format_problem_skips_empty_fields);
+    CPPUNIT_TEST(test_format_problem_escapes_control_characters);
     CPPUNIT_TEST(test_error_with_problems);
     CPPUNIT_TEST(test_error_simple_and_empty);
     CPPUNIT_TEST(test_worst_code);
@@ -1069,7 +1082,7 @@ public:
     }
 
     void test_not_a_tiff() {
-        assert_error([] { TiffChunkSource src(kDmrBaseline); }, kBadInput, "libtiff cannot open it");
+        assert_error([] { TiffChunkSource src(kDmrBaseline); }, ExitCode::kBadInput, "libtiff cannot open it");
     }
 
     void test_strips_short_last() {
@@ -1146,8 +1159,8 @@ public:
 
     void test_chunks_for_band_errors() {
         TiffChunkSource src(kData + "/cea.tif");
-        assert_error([&] { src.chunks_for_band(2); }, kInternal, "band 2 does not exist");
-        assert_error([&] { src.chunks_for_band(0); }, kInternal, "band 0 does not exist");
+        assert_error([&] { src.chunks_for_band(2); }, ExitCode::kInternal, "band 2 does not exist");
+        assert_error([&] { src.chunks_for_band(0); }, ExitCode::kInternal, "band 0 does not exist");
     }
 
     CPPUNIT_TEST_SUITE(TiffChunkSourceTest);

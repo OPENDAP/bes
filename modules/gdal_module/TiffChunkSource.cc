@@ -28,6 +28,7 @@
 #include "config.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -59,71 +60,95 @@ namespace {
 // later, so this reads the version word (42 classic, 43 BigTIFF) itself. The
 // word is in the byte order named by the first two bytes ("II" or "MM").
 bool file_is_big_tiff(const string &file) {
-    unsigned char h[4] = {0, 0, 0, 0};
+    array<char, 4> h{};
     ifstream in(file, ios::binary);
-    if (!in.read(reinterpret_cast<char *>(h), sizeof(h)))
+    if (!in.read(h.data(), h.size()))
         return false;
-    const unsigned version = (h[0] == 'M') ? (h[2] << 8 | h[3]) : (h[3] << 8 | h[2]);
+    const auto byte = [&h](size_t i) { return static_cast<unsigned int>(static_cast<unsigned char>(h[i])); };
+    const unsigned int version = (h[0] == 'M') ? (byte(2) << 8 | byte(3)) : (byte(3) << 8 | byte(2));
     return version == 43;
 }
 
-string &last_tiff_error() {
-    static string message;
+// libtiff calls the handlers below from C, so they must not throw. They
+// format into fixed buffers and write with C stdio, which do not allocate or
+// throw, rather than catching and dropping exceptions.
+using TiffMessage = array<char, 1024>;
+
+// The last libtiff error, empty if none.
+TiffMessage &last_tiff_error_buffer() {
+    static TiffMessage message{};
     return message;
 }
 
-string format_tiff_message(const char *module, const char *fmt, va_list ap) {
-    char buf[1024];
-    vsnprintf(buf, sizeof buf, fmt, ap);
-    string msg = (module && *module) ? string(module) + ": " : string();
-    return msg + buf;
+// "<module>: <message>", truncated to fit. 'fmt' and 'ap' come from libtiff.
+__attribute__((format(printf, 3, 0))) void format_tiff_message(TiffMessage &out, const char *tiff_module,
+                                                               const char *fmt, va_list ap) {
+    size_t used = 0;
+    if (tiff_module && *tiff_module) {
+        const int n = snprintf(out.data(), out.size(), "%s: ", tiff_module);
+        used = n < 0 ? 0 : min(static_cast<size_t>(n), out.size() - 1);
+    }
+    vsnprintf(out.data() + used, out.size() - used, fmt, ap);
 }
 
-void tiff_error_handler(const char *module, const char *fmt, va_list ap) {
-    try {
-        last_tiff_error() = format_tiff_message(module, fmt, ap);
-    } catch (...) {
-        // Out of memory while saving the message: keep the previous one.
-    }
+__attribute__((format(printf, 2, 0))) void tiff_error_handler(const char *tiff_module, const char *fmt, va_list ap) {
+    format_tiff_message(last_tiff_error_buffer(), tiff_module, fmt, ap);
 }
 
-void tiff_warning_handler(const char *module, const char *fmt, va_list ap) {
-    try {
-        if (g_verbose)
-            log_verbose("libtiff warning: " + format_tiff_message(module, fmt, ap));
-    } catch (...) {
-        // Nothing sensible to do with a failed log message.
-    }
+// Same format as log_verbose().
+__attribute__((format(printf, 2, 0))) void tiff_warning_handler(const char *tiff_module, const char *fmt,
+                                                                va_list ap) {
+    if (!verbose())
+        return;
+    TiffMessage message{};
+    format_tiff_message(message, tiff_module, fmt, ap);
+    fputs("GeoDmrToDmrpp: libtiff warning: ", stderr);
+    fputs(message.data(), stderr);
+    fputc('\n', stderr);
 }
+
+string last_tiff_error() { return string(last_tiff_error_buffer().data()); }
 
 // Install the handlers above for as long as one of these exists.
 class TiffHandlerScope {
 public:
-    TiffHandlerScope()
-        : d_old_error(TIFFSetErrorHandler(tiff_error_handler)),
-          d_old_warning(TIFFSetWarningHandler(tiff_warning_handler)) {
-        last_tiff_error().clear();
-    }
+    TiffHandlerScope() { last_tiff_error_buffer()[0] = '\0'; }
     ~TiffHandlerScope() {
         TIFFSetErrorHandler(d_old_error);
         TIFFSetWarningHandler(d_old_warning);
     }
     TiffHandlerScope(const TiffHandlerScope &) = delete;
     TiffHandlerScope &operator=(const TiffHandlerScope &) = delete;
+    TiffHandlerScope(TiffHandlerScope &&) = delete;
+    TiffHandlerScope &operator=(TiffHandlerScope &&) = delete;
 
 private:
-    TIFFErrorHandler d_old_error;
-    TIFFErrorHandler d_old_warning;
+    TIFFErrorHandler d_old_error = TIFFSetErrorHandler(tiff_error_handler);
+    TIFFErrorHandler d_old_warning = TIFFSetWarningHandler(tiff_warning_handler);
 };
 
-string tiff_error_or(const string &fallback) { return last_tiff_error().empty() ? fallback : last_tiff_error(); }
+string tiff_error_or(const string &fallback) {
+    string error = last_tiff_error();
+    return error.empty() ? fallback : error;
+}
 
-// Closes a GDAL dataset.
-struct GdalCloser {
-    void operator()(void *ds) const {
-        if (ds)
-            GDALClose(static_cast<GDALDatasetH>(ds));
+// Owns a GDAL dataset handle and closes it.
+class GdalDataset {
+public:
+    explicit GdalDataset(const string &file) : d_handle(GDALOpen(file.c_str(), GA_ReadOnly)) {}
+    ~GdalDataset() {
+        if (d_handle)
+            GDALClose(d_handle);
     }
+    GdalDataset(const GdalDataset &) = delete;
+    GdalDataset &operator=(const GdalDataset &) = delete;
+    GdalDataset(GdalDataset &&) = delete;
+    GdalDataset &operator=(GdalDataset &&) = delete;
+
+    GDALDatasetH get() const { return d_handle; }
+
+private:
+    GDALDatasetH d_handle;
 };
 
 } // namespace
@@ -145,17 +170,21 @@ void TiffChunkSource::read_tiff_layout() {
 
     d_tiff.reset(TIFFOpen(d_file.c_str(), "r"));
     if (!d_tiff)
-        throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + d_file +
+        throw GeoDmrToDmrppError(ExitCode::kBadInput, "TIFF file '" + d_file +
                                                 "': libtiff cannot open it: " + tiff_error_or("no reason given"));
     TIFF *tif = d_tiff.get();
 
-    uint32_t width = 0, height = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
     if (!TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width) || !TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height))
-        throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + d_file + "': IFD 0 has no ImageWidth or ImageLength");
+        throw GeoDmrToDmrppError(ExitCode::kBadInput, "TIFF file '" + d_file + "': IFD 0 has no ImageWidth or ImageLength");
 
     // Tags with a default in the TIFF specification.
-    uint16_t bits_per_sample = 1, samples_per_pixel = 1, sample_format = SAMPLEFORMAT_UINT;
-    uint16_t planar_config = PLANARCONFIG_CONTIG, compression = COMPRESSION_NONE;
+    uint16_t bits_per_sample = 1;
+    uint16_t samples_per_pixel = 1;
+    uint16_t sample_format = SAMPLEFORMAT_UINT;
+    uint16_t planar_config = PLANARCONFIG_CONTIG;
+    uint16_t compression = COMPRESSION_NONE;
     TIFFGetFieldDefaulted(tif, TIFFTAG_BITSPERSAMPLE, &bits_per_sample);
     TIFFGetFieldDefaulted(tif, TIFFTAG_SAMPLESPERPIXEL, &samples_per_pixel);
     TIFFGetFieldDefaulted(tif, TIFFTAG_SAMPLEFORMAT, &sample_format);
@@ -180,9 +209,10 @@ void TiffChunkSource::read_tiff_layout() {
     d_layout.predictor = predictor;
 
     if (d_layout.tiled) {
-        uint32_t tile_width = 0, tile_length = 0;
+        uint32_t tile_width = 0;
+        uint32_t tile_length = 0;
         if (!TIFFGetField(tif, TIFFTAG_TILEWIDTH, &tile_width) || !TIFFGetField(tif, TIFFTAG_TILELENGTH, &tile_length))
-            throw GeoDmrToDmrppError(kBadInput,
+            throw GeoDmrToDmrppError(ExitCode::kBadInput,
                                      "TIFF file '" + d_file + "': tiled, but has no TileWidth or TileLength");
         d_layout.chunk_rows = tile_length;
         d_layout.chunk_cols = tile_width;
@@ -200,19 +230,19 @@ void TiffChunkSource::read_gdal_info() {
 
     CPLErrorReset();
     CPLPushErrorHandler(CPLQuietErrorHandler);
-    unique_ptr<void, GdalCloser> ds(GDALOpen(d_file.c_str(), GA_ReadOnly));
+    const GdalDataset ds(d_file);
     CPLPopErrorHandler();
 
-    if (!ds) {
+    if (!ds.get()) {
         const char *why = CPLGetLastErrorMsg();
-        throw GeoDmrToDmrppError(kBadInput, "TIFF file '" + d_file +
+        throw GeoDmrToDmrppError(ExitCode::kBadInput, "TIFF file '" + d_file +
                                                 "': GDAL cannot open it: " + ((why && *why) ? why : "no reason given"));
     }
-    auto h = static_cast<GDALDatasetH>(ds.get());
+    GDALDatasetH h = ds.get();
 
     const string driver = GDALGetDriverShortName(GDALGetDatasetDriver(h));
     if (driver != "GTiff")
-        throw GeoDmrToDmrppError(kBadInput,
+        throw GeoDmrToDmrppError(ExitCode::kBadInput,
                                  "TIFF file '" + d_file + "': GDAL reads it with its " + driver + " driver, not GTiff");
 
     d_layout.band_count = static_cast<unsigned int>(GDALGetRasterCount(h));
@@ -234,15 +264,15 @@ void TiffChunkSource::read_gdal_info() {
 
 vector<ChunkRecord> TiffChunkSource::chunks_for_band(unsigned int band) const {
     if (band < 1 || band > d_layout.band_count)
-        throw GeoDmrToDmrppError(kInternal, "band " + to_string(band) + " does not exist in '" + d_file + "' (" +
+        throw GeoDmrToDmrppError(ExitCode::kInternal, "band " + to_string(band) + " does not exist in '" + d_file + "' (" +
                                                 to_string(d_layout.band_count) + " band(s))");
     // Roadmap Phase 3: bands in separate planes, where band N's chunks follow
     // those of bands 1..N-1.
     if (d_layout.samples_per_pixel != 1)
-        throw GeoDmrToDmrppError(kInternal, "reading bands stored in separate planes in '" + d_file +
+        throw GeoDmrToDmrppError(ExitCode::kInternal, "reading bands stored in separate planes in '" + d_file +
                                                 "' is not implemented yet (roadmap Phase 3)");
     if (d_layout.chunk_rows == 0 || d_layout.chunk_cols == 0)
-        throw GeoDmrToDmrppError(kBadInput,
+        throw GeoDmrToDmrppError(ExitCode::kBadInput,
                                  "TIFF file '" + d_file + "': the image or its tiles have no rows or columns");
 
     TiffHandlerScope handlers;
@@ -258,7 +288,7 @@ vector<ChunkRecord> TiffChunkSource::chunks_for_band(unsigned int band) const {
     const uint64_t count = d_layout.tiled ? TIFFNumberOfTiles(tif) : TIFFNumberOfStrips(tif);
     if (count != across * down)
         throw GeoDmrToDmrppError(
-            kBadInput, "TIFF file '" + d_file + "': has " + to_string(count) + " " + what + ", but the image (" +
+            ExitCode::kBadInput, "TIFF file '" + d_file + "': has " + to_string(count) + " " + what + ", but the image (" +
                            to_string(d_layout.height) + " x " + to_string(d_layout.width) + ") and " + what + " (" +
                            to_string(d_layout.chunk_rows) + " x " + to_string(d_layout.chunk_cols) + ") call for " +
                            to_string(across * down));
@@ -271,7 +301,7 @@ vector<ChunkRecord> TiffChunkSource::chunks_for_band(unsigned int band) const {
     if (!TIFFGetField(tif, offsets_tag, &offsets) || !offsets || !TIFFGetField(tif, counts_tag, &byte_counts) ||
         !byte_counts)
         throw GeoDmrToDmrppError(
-            kBadInput, "TIFF file '" + d_file + "': cannot read the " +
+            ExitCode::kBadInput, "TIFF file '" + d_file + "': cannot read the " +
                            (d_layout.tiled ? "TileOffsets or TileByteCounts" : "StripOffsets or StripByteCounts") +
                            ": " + tiff_error_or("no reason given"));
 

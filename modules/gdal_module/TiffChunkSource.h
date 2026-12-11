@@ -38,7 +38,7 @@
 
 // libtiff's handle, from <tiffio.h>; declared here so this header does not
 // pull libtiff into every file that includes it.
-typedef struct tiff TIFF;
+using TIFF = struct tiff;
 
 namespace geo_dmr_to_dmrpp {
 
