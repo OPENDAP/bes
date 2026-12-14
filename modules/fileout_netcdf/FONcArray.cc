@@ -1375,7 +1375,10 @@ string FONcArray::name() {
  * @param strm C++ i/o stream to dump the information to
  */
 void FONcArray::dump(ostream &strm) const {
+#if 0
     strm << BESIndent::LMarg << "FONcArray::dump - (" << (void *) this << ")" << endl;
+#endif
+    strm << BESIndent::LMarg << "FONcArray::dump an array object" << endl;
     BESIndent::Indent();
     strm << BESIndent::LMarg << "name = " << d_varname << endl;
     strm << BESIndent::LMarg << "ndims = " << d_ndims << endl;
