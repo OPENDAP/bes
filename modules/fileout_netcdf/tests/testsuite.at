@@ -578,3 +578,7 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_EXPECTED_FAILURE(bescmd/two
 # subset dio when the stride is not 1 on the first dimension and the chunk's first dimension size is 1.
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/nc4_unlimited_1_big_comp_2.nc.dmrpp_constraint_comp_ratio.bescmd],[bes.nc4.grp.conf])
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/nc4_unlimited_1_big_comp_2.nc.dmrpp_constraint.bescmd)
+
+# DAP4 constraint that uses the right dimensions.
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/fnoc1.nc.dap4.right.dim.constraint.bescmd)
+AT_BESCMD_BESCONF_RESPONSE_TEST_EXPECTED_FAILURE([bescmd/fnoc1.nc.dap4.wrong.dim.constraint.bescmd],[bes.nc4.grp.conf])

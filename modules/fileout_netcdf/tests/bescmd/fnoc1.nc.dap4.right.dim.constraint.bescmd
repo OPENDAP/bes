@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<request reqID="some_unique_value" >
+    <setContext name="dap_format">dap4</setContext>
+    <setContainer name="data" space="catalog">/data/fnoc1.nc</setContainer>
+    <define name="d">
+	<container name="data" >
+        <dap4constraint> /lat=[2:3];/lon=[1:4];/lat;/lon;/u[0:0][][] </dap4constraint>
+        </container>
+    </define>
+    <get type="dap" definition="d" returnAs="netcdf-4"/>
+</request>
