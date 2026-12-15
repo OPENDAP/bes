@@ -489,7 +489,7 @@ void FONcTransform::throw_if_dap4_response_too_big(DMR *dmr, const string &dap4_
     BESDEBUG(MODULE, prolog << "Configured max_request_size_kb: " << max_response_size_kb << endl);
 
     unsigned long long req_size_kb = dmr->request_size_kb(true);
-    BESDEBUG(MODULE, prolog << "dmr->get_request_size_kb(): " << req_size_kb << endl);
+    BESDEBUG(MODULE, prolog << "dmr->request_size_kb(): " << req_size_kb << endl);
 
     string return_encoding;
     set_max_size_and_encoding(max_response_size_kb, return_encoding);
@@ -832,10 +832,10 @@ void FONcTransform::transform_dap4() {
         
             D4Dimensions *root_dims = root_grp_debug->dims();
             for (D4Dimensions::D4DimensionsIter di = root_dims->dim_begin(), de = root_dims->dim_end(); di != de; ++di) {
-                BESDEBUG(MODULE,  prolog << "transform_dap4() - check dimensions" << endl);
-                BESDEBUG(MODULE,  prolog << "transform_dap4() - dim name is: " << (*di)->name() << endl);
-                BESDEBUG(MODULE,  prolog << "transform_dap4() - dim size is: " << (*di)->size() << endl);
-                BESDEBUG(MODULE,  prolog << "transform_dap4() - fully_qualfied_dim name is: " << (*di)->fully_qualified_name() << endl);
+                BESDEBUG(MODULE,  prolog << "check dimensions" << endl);
+                BESDEBUG(MODULE,  prolog << "dim name is: " << (*di)->name() << endl);
+                BESDEBUG(MODULE,  prolog << "dim size is: " << (*di)->size() << endl);
+                BESDEBUG(MODULE,  prolog << "fully_qualfied_dim name is: " << (*di)->fully_qualified_name() << endl);
             }
         }
  
@@ -1018,10 +1018,10 @@ void FONcTransform::transform_dap4_no_group() {
 #if !NDEBUG
     D4Dimensions *root_dims = root_grp->dims();
     for (D4Dimensions::D4DimensionsIter di = root_dims->dim_begin(), de = root_dims->dim_end(); di != de; ++di) {
-        BESDEBUG(MODULE,  prolog << "transform_dap4() - check dimensions" << endl);
-        BESDEBUG(MODULE,  prolog << "transform_dap4() - dim name is: " << (*di)->name() << endl);
-        BESDEBUG(MODULE,  prolog << "transform_dap4() - dim size is: " << (*di)->size() << endl);
-        BESDEBUG(MODULE,  prolog << "transform_dap4() - fully_qualfied_dim name is: " << (*di)->fully_qualified_name() << endl);
+        BESDEBUG(MODULE,  prolog << "check dimensions" << endl);
+        BESDEBUG(MODULE,  prolog << "dim name is: " << (*di)->name() << endl);
+        BESDEBUG(MODULE,  prolog << "dim size is: " << (*di)->size() << endl);
+        BESDEBUG(MODULE,  prolog << "fully_qualfied_dim name is: " << (*di)->fully_qualified_name() << endl);
     }
 #endif
 
@@ -1608,7 +1608,7 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
         for (; di != de; di++) {
             if (t_a->dimension_stride_ll (di, true) != 1) {
                 BESDEBUG(MODULE, prolog << "The stride of a dimension is: " <<t_a->dimension_stride_ll(di,true)  << endl);
-                BESDEBUG(MODULE, prolog << "Cannot do direct IO subset: the variable name is: " <<t_a->var()->name() << endl);
+                BESDEBUG(MODULE, prolog << "Stride is not 1; direct IO subset is possible only for the non-contiguous special case. The variable name is: " <<t_a->var()->name() << endl);
                 no_dio = true;
                 break;
             }
@@ -1644,7 +1644,7 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
         }
         if (no_dio) {
 #if !NDEBUG
-                BESDEBUG(MODULE, prolog << "Can do direct IO subset: the variable name is: " <<t_a->var()->name() << endl);
+                BESDEBUG(MODULE, prolog << "Cannot do direct IO subset: the subset is smaller than a chunk on a dimension that is not unlimited. The variable name is: " <<t_a->var()->name() << endl);
 #endif
             t_a->set_dio_flag(false);   
             return;

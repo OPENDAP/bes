@@ -172,7 +172,7 @@ void FONcAttributes::add_attributes(int ncid, int varid, AttrTable &attrs, const
 void FONcAttributes::add_dap4_attributes(int ncid, int varid, D4Attributes *d4_attrs, const string &var_name,
                                          const string &prepend_attr, bool is_nc_enhanced) {
 
-    BESDEBUG("dap", "FONcAttributes::add_dap4_attributes() number of attributes " << d4_attrs << endl);
+    BESDEBUG("dap", "Coming to FONcAttributes::add_dap4_attributes()." << endl);
     for (D4Attributes::D4AttributesIter ii = d4_attrs->attribute_begin(), ee = d4_attrs->attribute_end();
          ii != ee; ++ii) {
         string name = (*ii)->name();
@@ -475,10 +475,10 @@ void FONcAttributes::add_dap4_attributes_worker(int ncid, int varid, const strin
 
 #if !NDEBUG
     if (varid == NC_GLOBAL) {
-        BESDEBUG("fonc", "FONcAttributes::addattrs() - Adding global attributes " << d4_attr_name << endl);
+        BESDEBUG("fonc", "FONcAttributes::add_dap4_attributes_worker() - Adding global attributes " << d4_attr_name << endl);
     }
     else {
-        BESDEBUG("fonc", "FONcAttributes::addattrs() - Adding attribute " << new_name << endl);
+        BESDEBUG("fonc", "FONcAttributes::add_dap4_attributes_worker() - Adding attribute " << new_name << endl);
     }
 #endif
 

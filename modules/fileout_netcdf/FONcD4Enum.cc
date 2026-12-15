@@ -77,7 +77,7 @@ FONcD4Enum::define( int ncid )
     {
 
         d_varname = FONcUtils::gen_name(d_embed, d_varname, d_orig_varname);
-        BESDEBUG("fonc", "FONcBaseType::define - defining '" << d_varname << "'" << endl);
+        BESDEBUG("fonc", "FONcD4Enum::define - defining '" << d_varname << "'" << endl);
         int stax = nc_def_var(ncid, d_varname.c_str(), d_nc_enum_type_id, 0, nullptr, &d_varid);
         if (stax != NC_NOERR) {
             string err = (string) "fileout.netcdf - " + "Failed to define variable " + d_varname;

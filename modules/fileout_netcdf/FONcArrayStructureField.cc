@@ -232,18 +232,18 @@ void FONcArrayStructureField::convert(vector<string> embed, bool _dap4, bool is_
 void
 FONcArrayStructureField::define( int ncid )
 {
-    BESDEBUG("fonc", "FONcArray::define() - defining array '" << d_varname << "'" << endl);
+    BESDEBUG("fonc", "FONcArrayStructureField::define() - defining array '" << d_varname << "'" << endl);
 
     if (!d_defined) {
 
-        BESDEBUG("fonc", "FONcArray::define() - defining array of structure field: " << d_varname << "'" << endl);
+        BESDEBUG("fonc", "FONcArrayStructureField::define() - defining array of structure field: '" << d_varname << "'" << endl);
         auto i = struct_dims.begin();
         auto e = struct_dims.end();
         for (; i != e; i++) {
             FONcDim *fd = *i;
             fd->define_struct(ncid);
             d_dim_ids.push_back(fd->dimid());
-            BESDEBUG("fonc", "FONcArray::define() - dim_id: " << fd->dimid() << " size:" << fd->size() << endl);
+            BESDEBUG("fonc", "FONcArrayStructureField::define() - dim_id: " << fd->dimid() << " size:" << fd->size() << endl);
         }
     
         int stax = nc_def_var(ncid, var_name.c_str(), d_array_type, (int)(struct_dims.size()), d_dim_ids.data(), &d_varid);
@@ -309,7 +309,7 @@ FONcArrayStructureField::write( int ncid )
                         // fill in the data_buf.
                         memcpy(data_buf_ptr, buf, memb_array_size);
                         BESDEBUG("fonc","memb_array_length is "<<memb_array->length_ll()<<endl);
-                        BESDEBUG("fonc","memb_array_type is "<<memb_array->width_ll()<<endl);
+                        BESDEBUG("fonc","memb_array_width is "<<memb_array->width_ll()<<endl);
                         BESDEBUG("fonc","memb_array_size is "<<memb_array_size<<endl);
                         data_buf_ptr +=memb_array_size;
 

@@ -220,7 +220,7 @@ void FONcGrid::convert(vector<string> embed, bool _dap4, bool is_dap4_group)
  */
 void FONcGrid::write(int ncid)
 {
-    BESDEBUG("fonc", "FONcGrid::define - writing grid " << d_varname << endl);
+    BESDEBUG("fonc", "FONcGrid::write - writing grid " << d_varname << endl);
 
     // FONcBaseType instances are added only if the corresponding DAP variable
     // should be sent. See Hyrax-282. jhrg 11/3/16
@@ -237,7 +237,7 @@ void FONcGrid::write(int ncid)
 
     d_defined = true;
 
-    BESDEBUG("fonc", "FONcGrid::define - done writing grid " << d_varname << endl);
+    BESDEBUG("fonc", "FONcGrid::write - done writing grid " << d_varname << endl);
 }
 
 /** @brief returns the name of the DAP Grid

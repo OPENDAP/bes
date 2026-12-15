@@ -583,7 +583,7 @@ void FONcArray::define(int ncid) {
 
     if (!d_defined && !d_dont_use_it) {
 
-        BESDEBUG("fonc", "FONcArray::define() - defining array ' defined already: " << d_varname << "'" << endl);
+        BESDEBUG("fonc", "FONcArray::define() - array not yet defined, defining: '" << d_varname << "'" << endl);
 
         // If not defined DAP4 dimensions(mostly DAP2 or DAP4 no groups)
         if (false == d4_def_dim) {
@@ -914,7 +914,7 @@ void FONcArray::write(int ncid) {
     BESDEBUG("fonc", "FONcArray::write() BEGIN  var type: " << d_array_type << " " << endl);
 
     if (d_dont_use_it) {
-        BESDEBUG("fonc", "FONcTransform::write not using variable " << d_varname << endl);
+        BESDEBUG("fonc", "FONcArray::write() - not using variable " << d_varname << endl);
         return;
     }
 

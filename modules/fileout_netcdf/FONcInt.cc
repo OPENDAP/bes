@@ -148,7 +148,7 @@ FONcInt::write( int ncid )
     if(_unsigned_short) {
          unsigned short * sdata = new unsigned short;
         _bt->buf2val( (void**)&sdata ) ;
-         BESDEBUG( "fonc", "FONcInt::write for short value " << *sdata << endl ) ;
+         BESDEBUG( "fonc", "FONcInt::write for unsigned short value " << *sdata << endl ) ;
         int temps = (int)(*sdata);
         stax = nc_put_var1_int(ncid, d_varid, var_index, &temps ) ;
         delete sdata;

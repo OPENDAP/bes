@@ -480,7 +480,7 @@ FONcUtils::convert(BaseType *v,
                        const D4Dimension *d4_dim = dap_a->dimension_D4dim(di);
                         if (d4_dim) {
                             BESDEBUG("fonc",
-                                     "FONcArray() - constructor is dap4: dimension name is " << d4_dim->name() << endl);
+                                     "FONcUtils::convert() - dap4: dimension name is " << d4_dim->name() << endl);
                             if (fdimname_to_id.find(d4_dim->fully_qualified_name()) != fdimname_to_id.end()) {
                                 int dim_id = fdimname_to_id[d4_dim->fully_qualified_name()];
                                 dim_ids.push_back(dim_id);

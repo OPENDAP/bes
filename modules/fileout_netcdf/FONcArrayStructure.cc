@@ -199,7 +199,7 @@ void FONcArrayStructure::write(int ncid)
     for (const auto &var:_vars) {
         var->write(ncid);
     }
-    BESDEBUG("fonc", "FONcArrayStructure::define - done writing " << d_varname << endl);
+    BESDEBUG("fonc", "FONcArrayStructure::write - done writing " << d_varname << endl);
 }
 
 /** @brief Returns the name of the structure
