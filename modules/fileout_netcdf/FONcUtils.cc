@@ -218,13 +218,13 @@ nc_type FONcUtils::dap4_int_float_type_to_nc4_type(libdap::Type d4_type)
  * structures or grids. Variables within structures and grids are
  * considered embedded variables, so a new name needs to be generated.
  *
- * The new name is then passed top id2netcdf to remove any characters
+ * The new name is then passed to id2netcdf to remove any characters
  * that are not allowed by netcdf.
  *
  * @param embed A list of names for parent structures
  * @param name The name of the variable to use for the new name
  * @param original The variable name before calling id2netcdf
- * @returns the newly generated name with embedded names preceeding it,
+ * @returns the newly generated name with embedded names preceding it,
  * and converted using id2netcdf
  */
 string FONcUtils::gen_name(const vector<string> &embed, const string &name, string &original)

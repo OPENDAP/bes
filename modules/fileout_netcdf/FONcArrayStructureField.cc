@@ -53,17 +53,17 @@ vector<FONcDim *> FONcArrayStructureField::SDimensions;
 /** @brief Constructor for FONcArrayStructureField
  *
  * This constructor takes a DAP BaseType and a DAP Array. 
- * It makes sure the BaseType is only int/float array or scalar. If not, it throws an exception
+ * It makes sure the BaseType is a simple-type (int/float/string) array or scalar. If not, it throws an exception
  * It will further retrieve the dimension and type information of the base member and the array.
- * @param b A DAP BaseType that should be an int/float array or scalar.
+ * @param b A DAP BaseType that should be a simple-type (int/float/string) array or scalar.
  * @param a A DAP Array of structure. It is necessary to retrieve the data and dimension information.
- * @throws BESInternalError if the BaseType is not an int/float array and the Array is not a DAP array.
+ * @throws BESInternalError if the BaseType is not a supported simple-type array or scalar, or the Array is not a DAP array.
  */
 FONcArrayStructureField::FONcArrayStructureField( BaseType *b, Array* a, bool is_netCDF4_enhanced)
     : FONcBaseType()
 {
 
-    // We only support one-layer of simple int/float array or scalar fields inside an array of structure now.
+    // We only support one-layer of simple int/float/string array or scalar fields inside an array of structure now.
     Type b_data_type = b->type();
     Type supported_atomic_data_type = b_data_type;
     if(b_data_type == libdap::dods_array_c)

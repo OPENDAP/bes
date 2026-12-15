@@ -22,7 +22,7 @@
 //
 // Authors:
 //      kyang     Kent Yang  <myang6@hdfgroup.org>
-// Note: The code follows FONcByte.cc.
+// Note: The code follows FONcUByte.cc.
 
 
 

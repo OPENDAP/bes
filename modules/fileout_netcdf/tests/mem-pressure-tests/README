@@ -13,5 +13,5 @@ in this directory (or adjust the paths and run elsewhere).
 NB: The bes.nc4.conf file
 
 To see the memory profile, use the OSX Activity Monitor or some other memory
-profiling tool tat shows use over time.
+profiling tool that shows use over time.
 

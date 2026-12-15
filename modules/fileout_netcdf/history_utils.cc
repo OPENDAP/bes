@@ -179,7 +179,7 @@ static string get_cf_history_entry(const string &request_url) {
     string cf_history_entry = BESContextManager::TheManager()->get_context(CF_HISTORY_CONTEXT, foundIt);
     if (!foundIt) {
         // If the cf_history_entry context was not set by the incoming command then
-        // we compute and the value of the history string here.
+        // we compute the value of the history string here.
         cf_history_entry = create_cf_history_txt(request_url);
     }
     return cf_history_entry;
@@ -195,7 +195,7 @@ static string get_history_json_entry(const string &request_url) {
     string history_json_entry = BESContextManager::TheManager()->get_context(HISTORY_JSON_CONTEXT, foundIt);
     if (!foundIt) {
         // If the history_json_entry context was not set as a context key on BESContextManager
-        // we compute and the value of the history string here.
+        // we compute the value of the history string here.
         rapidjson::Document history_json_doc;
         history_json_doc.SetObject();
         rapidjson::StringBuffer buffer;
@@ -216,7 +216,7 @@ static string get_history_json_entry(const string &request_url) {
  *
  * @param source_array_str The current JSON string
  * @param new_entry_str The JSON string to append to source_array_str
- * @return THe updated JSON serialized to a string.
+ * @return The updated JSON serialized to a string.
  */
 string json_append_entry_to_array(const string &source_array_str, const string &new_entry_str) {
     rapidjson::Document target_array;
@@ -240,12 +240,12 @@ string json_append_entry_to_array(const string &source_array_str, const string &
  * @brief Updates/Creates a (NASA) history_json attribute in global_attribute. (DAP4)
  *
  * This function updates the history JSON attribute for DAP4 using either the
- * information possed into the BES from the OLFS via a BES Context value _or_
+ * information passed into the BES from the OLFS via a BES Context value _or_
  * the time and value of the 'request_url' parameter.
  *
  * If the function cannot find a global attribute named "history_json", that
  * attribute will be made in D4 attribute container held by global_attribute.
- * Regarding finding the history_json attribute, that can eitehr be present in
+ * Regarding finding the history_json attribute, that can either be present in
  * global_attribute's container or actually be the global_attribute.
  *
  * @param global_attribute The global attribute to update.
@@ -282,7 +282,7 @@ static void update_history_json_attr(D4Attribute *global_attribute, const string
 
     }
     else {
-        // We found an existing history_jason attribute!
+        // We found an existing history_json attribute!
         // We know the convention is that this should be a single valued DAP attribute
         // We need to get the existing json document, parse it, insert the entry into
         // the document using rapidjson, and then serialize it to a new string value that
@@ -315,7 +315,7 @@ static void update_history_json_attr(D4Attribute *global_attribute, const string
  * @brief Appends the cf_history_entry to the existing cf_history, sorting out the newlines as needed.
  *
  * @param cf_history The existing cf_history string.
- * @param cf_history_entry The nes cf history entry to append to cf_history
+ * @param cf_history_entry The new cf history entry to append to cf_history
  * @return The amalgamated result
  */
 static string append_cf_history_entry(string cf_history, string cf_history_entry) {
@@ -385,9 +385,9 @@ static void update_cf_history_attr(D4Attribute *global_attribute, const string &
 }
 
 /**
- * @brief Updates/Creates a climate forecast (cf) history attribute the in global_attr_tbl. (DAP2)
+ * @brief Updates/Creates a climate forecast (cf) history attribute in the global_attr_tbl. (DAP2)
  *
- * @param global_attribute
+ * @param global_attr_tbl
  * @param request_url
  */
 void update_cf_history_attr(AttrTable *global_attr_tbl, const string &request_url) {
@@ -493,9 +493,9 @@ void updateHistoryAttributes(DDS *dds, const string &ce) {
         }
 
         // if we didn't find a "_GLOBAL" container, we add both the CF History and
-        // JSON History attributes to a new "DAP_GLOBAL" attrribute container.
+        // JSON History attributes to a new "DAP_GLOBAL" attribute container.
         // We use the function update...() but those make a new attribute if one
-        // does not exist and, since this is a new container, they don;t alreay exist.
+        // does not exist and, since this is a new container, they don't already exist.
         // jhrg 2/25/22
         if (!added_history) {
             auto dap_global_at = globals.append_container("DAP_GLOBAL");

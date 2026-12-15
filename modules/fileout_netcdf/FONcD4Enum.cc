@@ -34,10 +34,10 @@
 #include "FONcUtils.h"
 #include "FONcAttributes.h"
 
-/** @brief Constructor for FONcD4Enum that takes a DAP D4Enum32
+/** @brief Constructor for FONcD4Enum that takes a DAP D4Enum
  *
  * This constructor takes a DAP BaseType and makes sure that it is a DAP
- * D4Enum32 instance. If not, it throws an exception
+ * D4Enum instance. If not, it throws an exception
  *
  * @param b A DAP BaseType that should be a D4Enum
  * @throws BESInternalError if the BaseType is not a D4Enum
@@ -187,9 +187,9 @@ FONcD4Enum::write( int ncid )
     BESDEBUG( "fonc", "FONcD4Enum::done write for var " << d_varname << endl ) ;
 }
 
-/** @brief returns the name of the DAP D4Enum32
+/** @brief returns the name of the DAP D4Enum
  *
- * @returns The name of the DAP D4Enum32
+ * @returns The name of the DAP D4Enum
  */
 string
 FONcD4Enum::name()

@@ -170,9 +170,9 @@ FONcInt::write( int ncid )
     BESDEBUG( "fonc", "FONcInt::done write for var " << d_varname << endl ) ;
 }
 
-/** @brief returns the name of the DAP Int32 or UInt32
+/** @brief returns the name of the DAP Int32 or UInt16
  *
- * @returns The name of the DAP Int32 or UInt32
+ * @returns The name of the DAP Int32 or UInt16
  */
 string
 FONcInt::name()

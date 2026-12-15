@@ -141,7 +141,7 @@ void FONcGrid::convert(vector<string> embed, bool _dap4, bool is_dap4_group)
     d_varname = FONcUtils::gen_name(embed, d_varname, d_orig_varname);
     BESDEBUG("fonc", "FONcGrid::convert - converting grid " << d_varname << endl);
 
-    // A grid has maps, which are single dimnension arrays, and an array
+    // A grid has maps, which are single dimension arrays, and an array
     // with one dimension for each map.
     Grid::Map_iter mi = _grid->map_begin();
     Grid::Map_iter me = _grid->map_end();
@@ -170,10 +170,10 @@ void FONcGrid::convert(vector<string> embed, bool _dap4, bool is_dap4_group)
 
             FONcMap *map_found = FONcGrid::InMaps(map);
 
-            // if we didn't find a match then found is still false. Add the
-            // map to the vector of maps. If they are the same then create a
-            // new FONcMap, add the grid name to the shared list and add the
-            // FONcMap to the FONcGrid.
+            // If no match was found, map_found is null. Create a new FONcMap
+            // and add it to the global vector of maps. If a match was found,
+            // share it: add the grid name to its shared list. Either way the
+            // FONcMap is added to the FONcGrid.
             if (!map_found) {
                 FONcArray *fa = new FONcArray(map);
                 fa->setVersion(d_ncVersion);
@@ -183,7 +183,7 @@ void FONcGrid::convert(vector<string> embed, bool _dap4, bool is_dap4_group)
                 FONcGrid::Maps.push_back(map_found);
             }
             else {
-                // it's the same ... we are sharing. Add the grid name fo
+                // it's the same ... we are sharing. Add the grid name to
                 // the list of grids sharing this map and set the embedded
                 // name to empty, just using the name of the map.
                 map_found->incref();

@@ -9,7 +9,7 @@ valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/ATL03_2018
 valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/ATL08_20181014084920_02400109_003_01.h5.bescmd >nasa_dap4_default_test.nc
 # Comment out this test since the dataset contains fixed-size chunked string arrays and the dmrpp module generates memory leaks
 # when accessing a fixed-size chunked string array. This is documented in the ticket https://bugs.earthdata.nasa.gov/browse/HYRAX-1225
-# We will resume this test until the above ticket is fixed.
+# We will resume this test once the above ticket is fixed.
 # The variable name is /ancillary_data/control, a fixed-size string array.
 valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/ATL13_20190330212241_00250301_002_01.h5.bescmd >nasa_dap4_default_test.nc
 valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/DeepBlue-SeaWiFS-1.0_L3_20100613_v004-20130604T133539Z.h5.bescmd >nasa_dap4_default_test.nc
@@ -45,7 +45,7 @@ valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/2022093012
 valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/test_ba_grp_dim_whole.h5.deflev.dmrpp.bescmd >nasa_dap4_default_test.nc
 ## Comment out this test since the dataset contains fixed-size chunked string arrays and the dmrpp module generates memory leaks
 # when accessing a fixed-size chunked string array. This is documented in the ticket https://bugs.earthdata.nasa.gov/browse/HYRAX-1225
-# We will resume this test until the above ticket is fixed.
+# We will resume this test once the above ticket is fixed.
 # The variable name is /ancillary_data/control, a fixed-size string array.
 #valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/ATL13_20190330212241_00250301_002_01.h5_dio.dmrpp.bescmd >nasa_dap4_default_test.nc
 valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/OMPS-NPP_NMTO3-L3-DAILY_v2.1_2018m0102_2018m0104t012837.h5_dio.dmrpp.bescmd >nasa_dap4_default_test.nc
@@ -54,7 +54,7 @@ valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/SWOT_L2_HR
 valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/daymet_v4_daily_na_prcp_2010.nc.h5_dio.dmrpp.bescmd >nasa_dap4_default_test.nc
 # Comment out this test since the dataset contains fixed-size chunked string arrays and the dmrpp module generates memory leaks
 # when accessing a fixed-size chunked string array. This is documented in the ticket https://bugs.earthdata.nasa.gov/browse/HYRAX-1225
-# We will resume this test until the above ticket is fixed.
+# We will resume this test once the above ticket is fixed.
 # valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/SMAP_L3_SM_P_20150406_R14010_001.h5_dio.dmrpp.bescmd >nasa_dap4_default_test.nc
 valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/big_1d_shuf.h5_dio.dmrpp.bescmd >nasa_dap4_default_test.nc
 valgrind besstandalone -c tests/bes.nc4.grp.conf -i tests/nasa-bescmd/d_dset_4d.h5_dio.dmrpp.bescmd >nasa_dap4_default_test.nc

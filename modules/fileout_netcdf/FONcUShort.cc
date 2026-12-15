@@ -33,7 +33,7 @@
 #include "FONcUtils.h"
 #include "FONcAttributes.h"
 
-/** @brief Constructor for FONcShort that takes a DAP UInt16
+/** @brief Constructor for FONcUShort that takes a DAP UInt16
  *
  * This constructor takes a DAP BaseType and makes sure that it is a DAP
  * UInt16 instance. If not, it throws an exception
@@ -55,7 +55,7 @@ FONcUShort::FONcUShort( BaseType *b )
 
 /** @brief Destructor that cleans up the short
  *
- * The DAP Int16 or UInt16 instance does not belong to the FONcUShort
+ * The DAP UInt16 instance does not belong to the FONcUShort
  * instance, so it is not deleted.
  */
 FONcUShort::~FONcUShort()
@@ -130,9 +130,9 @@ FONcUShort::write( int ncid )
     BESDEBUG( "fonc", "FONcUShort::done write for var " << d_varname << endl ) ;
 }
 
-/** @brief returns the name of the DAP Int16 or UInt16
+/** @brief returns the name of the DAP UInt16
  *
- * @returns The name of the DAP Int16 or UInt16
+ * @returns The name of the DAP UInt16
  */
 string
 FONcUShort::name()

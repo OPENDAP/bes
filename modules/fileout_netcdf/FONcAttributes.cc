@@ -28,6 +28,7 @@
 // Authors:
 //      pwest       Patrick West <pwest@ucar.edu>
 //      jgarcia     Jose Garcia <jgarcia@ucar.edu>
+//      kyang for DAP4 support     
 
 #include <sstream>
 
@@ -159,7 +160,7 @@ void FONcAttributes::add_attributes(int ncid, int varid, AttrTable &attrs, const
  *
  * @param ncid The id of the netcdf file being written to
  * @param varid The netcdf variable id
- * @param attrs The OPenDAP DAP4 attributes
+ * @param d4_attrs The OPeNDAP DAP4 attributes
  * @param var_name any variable name to prepend to the attribute name
  * @param prepend_attr Any name to prepend to the name of the attribute.
  * As far as I know, this is no longer used; when standard attributes are prefixed
@@ -484,7 +485,6 @@ void FONcAttributes::add_dap4_attributes_worker(int ncid, int varid, const strin
 
     // If we want to map the attributes of the datatypes to those of netCDF-4, KY 2020-02-14
     if (is_nc_enhanced == true)
-        //write_dap4_attrs_for_nc4_types(ncid, varid, var_name, new_attr_name, new_name, d4_attrs, attr, is_nc_enhanced);
         write_dap4_attrs_for_nc4_types(ncid, varid, var_name, new_attr_name, new_name, attr, is_nc_enhanced);
     else {
         int stax = NC_NOERR;
@@ -738,7 +738,7 @@ void FONcAttributes::add_dap4_attributes_worker(int ncid, int varid, const strin
  *
  * @param ncid The id of the netcdf open file
  * @param varid The id of the variable to add the attribute to
- * @param var_name The name of the variable as it appears in the new * file
+ * @param var_name The name of the variable as it appears in the new file
  * @param orig The name of the variable before it was modified
  */
 void FONcAttributes::add_original_name(int ncid, int varid,
@@ -1027,7 +1027,7 @@ FONcAttributes::write_attrs_for_nc4_types(int ncid, int varid, const string &var
  * @param attr the DAP4 attribute to be written
  * @param is_nc_enhanced The flag to indicate if we want to map datatypes to netCDF-4
  * @throws BESInternalError if there is a problem writing this attribute
- * Note: the DAP4 attributes are mapped to NC4. Now only 64-bit integer are added.
+ * Note: the DAP4 attribute types, including the 64-bit integer types, are mapped to NC4.
  */
 void
 FONcAttributes::write_dap4_attrs_for_nc4_types(int ncid,
