@@ -69,19 +69,33 @@ public:
 
     /** @brief dumps information about this object
      *
-     * Displays the pointer value of this instance along with the das object
-     * created
+     * Displays the pointer value of this instance and of the DAS and DDS
+     * response objects it holds.
+     *
+     * The DAS and DDS contents are not written: attribute values and names
+     * come from the dataset, so they are untrusted, and the dump can go to
+     * the BES log or debug stream (CWE-117, log injection). To see that
+     * content, dump the BESDASResponse/BESDDSResponse objects themselves.
      *
      * @param strm C++ i/o stream to dump the information to
      */
-    virtual void dump( std::ostream &strm ) const {
+    void dump( std::ostream &strm ) const override {
         strm << BESIndent::LMarg << "BESUsage::dump - ("
-			 << (void *)this << ")" << std::endl ;
+             << (const void *)this << ")" << std::endl ;
 
-	BESIndent::Indent() ;
-	strm << BESIndent::LMarg << "das: " << *_das << std::endl ;
-	strm << BESIndent::LMarg << "dds: " << *_dds << std::endl ;
-	BESIndent::UnIndent() ;
+        BESIndent::Indent() ;
+        strm << BESIndent::LMarg << "das response: ";
+        if (_das)
+            strm << (const void *)_das << std::endl;
+        else
+            strm << "null" << std::endl;
+
+        strm << BESIndent::LMarg << "dds response: ";
+        if (_dds)
+            strm << (const void *)_dds << std::endl;
+        else
+            strm << "null" << std::endl;
+        BESIndent::UnIndent() ;
     }
 } ;
 
