@@ -60,7 +60,7 @@ test_config.h: $(srcdir)/test_config.h.in Makefile
 #
 
 if CPPUNIT
-UNIT_TESTS = NDimArrayTest BindTest possibly_lost GFTests
+UNIT_TESTS = NDimArrayTest BindTest possibly_lost GFTests UgridUtilsTest
 else
 UNIT_TESTS =
 
@@ -77,6 +77,9 @@ STATIC_UGRID_FUNCTIONS_MODULE = ../.libs/libugrid_functions.a
 
 NDimArrayTest_SOURCES =  NDimArrayTest.cc
 NDimArrayTest_LDADD = $(STATIC_UGRID_FUNCTIONS_MODULE) $(LIBADD)
+
+UgridUtilsTest_SOURCES = UgridUtilsTest.cc
+UgridUtilsTest_LDADD = $(STATIC_UGRID_FUNCTIONS_MODULE) $(LIBADD)
 
 BindTest_SOURCES = BindTest.cc
 BindTest_LDADD = $(LIBADD)

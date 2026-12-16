@@ -94,24 +94,24 @@ TwoDMeshTopology::~TwoDMeshTopology()
     BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting GF::Arrays..." << endl);
     for (vector<GF::Array *>::iterator it = gfArrays.begin(); it != gfArrays.end(); ++it) {
         GF::Array *gfa = *it;
-        BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting GF:Array  '" << gfa->getName() << "'" << endl);
+        BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting GF:Array  '" << log_clean(gfa->getName()) << "'" << endl);
         delete gfa;
     }
     BESDEBUG("ugrid", "~TwoDMeshTopology() - GF::Arrays deleted." << endl);
 
     BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting sharedIntArrays..." << endl);
+    // Log only the count: the arrays hold dataset values (CWE-117).
+    BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting " << sharedIntArrays->size() << " integer arrays." << endl);
     for (vector<int *>::iterator it = sharedIntArrays->begin(); it != sharedIntArrays->end(); ++it) {
-        int *i = *it;
-        BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting integer array '" << i << "'" << endl);
-        delete[] i;
+        delete[] *it;
     }
     delete sharedIntArrays;
 
     BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting sharedFloatArrays..." << endl);
+    // Log only the count: the arrays hold dataset values (CWE-117).
+    BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting " << sharedFloatArrays->size() << " float arrays." << endl);
     for (vector<float *>::iterator it = sharedFloatArrays->begin(); it != sharedFloatArrays->end(); ++it) {
-        float *f = *it;
-        BESDEBUG("ugrid", "~TwoDMeshTopology() - Deleting float array '" << f << "'" << endl);
-        delete[] f;
+        delete[] *it;
     }
     delete sharedFloatArrays;
 
@@ -200,7 +200,7 @@ void TwoDMeshTopology::setNodeCoordinateDimension(MeshDataVariable *mdv)
 
         if (dimName.compare(nodeDimensionName) == 0) { // are the names the same?
             BESDEBUG("ugrid",
-                "TwoDMeshTopology::setNodeCoordinateDimension() - Found dimension name matching nodeDimensionName '"<< nodeDimensionName << "'" << endl);
+                "TwoDMeshTopology::setNodeCoordinateDimension() - Found dimension name matching nodeDimensionName '"<< log_clean(nodeDimensionName) << "'" << endl);
             int size = dapArray->dimension_size(ait1, true);
             if (size == nodeCount) { // are they the same size?
                 BESDEBUG("ugrid",
