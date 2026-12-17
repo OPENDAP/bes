@@ -20,6 +20,7 @@
 #include "HDFCFUtil.h"
 #include "HDFEOS2.h"
 #include "HDF4RequestHandler.h"
+#include <BESLog.h>
 
 // Names to be searched by
 //   get_geodim_x_name()
@@ -71,7 +72,8 @@ static void _throw5(const char *fname, int line, int numarg,
             ss<<"  Argument number is beyond 5 ";
         }
     }
-    throw Exception(ss.str());
+    // The arguments can carry names from the data file; keep the message on one line (CWE-117).
+    throw Exception(BESLog::sanitize_log_field(ss.str()));
 }
 
 /// The followings are convenient functions to throw exceptions with different

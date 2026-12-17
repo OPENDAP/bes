@@ -370,6 +370,32 @@ write_usage_response(ostream &strm, DDS &dds, DAS &das, const string &dataset_na
     strm << "</body>\n</html>\n";
 }
 
+/** Copy the lines of an HTML* file to \c oss, one line per output line.
+
+    The file content is not trusted (CWE-117: it can end up in a log or debug
+    stream that reads \c oss), so control characters other than tab are
+    dropped from each line; the line breaks are the ones this function adds.
+    std::getline() on a std::string is used so a line of any length is read
+    whole. (The old fixed 256-byte buffer set failbit on a line of 255 or more
+    characters and the eof() loop then never ended.)
+
+    @param ifs The opened file
+    @param oss Append the cleaned lines here */
+static void
+append_user_doc(istream &ifs, ostringstream &oss) {
+    string line;
+    while (getline(ifs, line)) {
+        string clean;
+        clean.reserve(line.size());
+        for (const char c: line) {
+            const auto uc = static_cast<unsigned char>(c);
+            if (uc == '\t' || (uc >= 0x20 && uc != 0x7f))
+                clean += c;
+        }
+        oss << clean << "\n";
+    }
+}
+
 /** Look in the CGI directory (given by \c cgi) for a per-cgi HTML* file.
     Also look for a dataset-specific HTML* document. Concatenate the documents
     and return them in a single String variable.
@@ -394,15 +420,11 @@ write_usage_response(ostream &strm, DDS &dds, DAS &das, const string &dataset_na
 
 string
 get_user_supplied_docs(const string &name, const string &cgi) {
-    char tmp[256];
     ostringstream oss;
     ifstream ifs((cgi + ".html").c_str());
 
     if (ifs) {
-        while (!ifs.eof()) {
-            ifs.getline(tmp, 255);
-            oss << tmp << "\n";
-        }
+        append_user_doc(ifs, oss);
         ifs.close();
 
         oss << "<hr>";
@@ -413,20 +435,19 @@ get_user_supplied_docs(const string &name, const string &cgi) {
     // data relative to DocumentRoot). So the only time this will work is
     // when the server is in the same directory as the data. See bug 815.
     // 10/08/04 jhrg
+    ifs.clear();    // reset eof/fail bits left by the first file
     ifs.open((name + ".html").c_str());
 
     // If name.html cannot be opened, look for basename.html
     if (!ifs) {
+        ifs.clear();
         string new_name = Ancillary::find_group_ancillary_file(name, ".html");
         if (new_name != "")
             ifs.open(new_name.c_str());
     }
 
     if (ifs) {
-        while (!ifs.eof()) {
-            ifs.getline(tmp, 255);
-            oss << tmp << "\n";
-        }
+        append_user_doc(ifs, oss);
         ifs.close();
     }
 

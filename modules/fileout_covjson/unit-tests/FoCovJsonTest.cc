@@ -33,6 +33,7 @@
 #include <cppunit/extensions/HelperMacros.h>
 #include <math.h>       /* atan */
 #include <vector>
+#include <sstream>
 
 #include <unistd.h>
 #include <libdap/DataDDS.h>
@@ -145,6 +146,7 @@ public:
     CPPUNIT_TEST(testPrintReference);
     CPPUNIT_TEST(testPrintDomain);
     CPPUNIT_TEST(testPrintParameters);
+    CPPUNIT_TEST(testPrintEscapesDatasetStrings);
     CPPUNIT_TEST(testPrintRanges);
     CPPUNIT_TEST(testPrintCoverage);
 
@@ -584,6 +586,45 @@ public:
         catch (...) {
             CPPUNIT_FAIL("Unknown Error!");
         }
+    }
+
+    /**
+     * @brief Dataset-supplied names, units and descriptions must be JSON-escaped
+     *
+     * A quote or newline in a variable name or attribute value must not end the
+     * JSON string or add new members/lines to the response (CWE-117/JSON injection).
+     */
+    void testPrintEscapesDatasetStrings()
+    {
+        libdap::DataDDS *test_DDS = makeTestDDS();
+        try {
+            FoDapCovJsonTransform ft(test_DDS);
+            ft.addTestAxis("x", "[1.0]");
+            ft.addTestAxis("y", "[2.0]");
+            ft.setTestAxesExistence(true, true, false, false);
+
+            const std::string BAD = "BAD\"name\n\"injected\": 1";
+            ft.addTestParameter("id", BAD, "Parameter", "float", "deg\"C\r\n", BAD, BAD, "[1, 1]", "[1.0]");
+
+            std::ostringstream params;
+            ft.printParameters(params, "");
+            std::ostringstream ranges;
+            ft.printRanges(ranges, "");
+
+            for (const std::string &out: {params.str(), ranges.str()}) {
+                DBG(std::cerr << "FoCovJsonTest::testPrintEscapesDatasetStrings() - output:" << std::endl << out << std::endl);
+                CPPUNIT_ASSERT_MESSAGE("raw quote from the dataset reached the JSON", out.find("BAD\"") == std::string::npos);
+                CPPUNIT_ASSERT_MESSAGE("raw newline from the dataset reached the JSON", out.find("\n\"injected") == std::string::npos);
+                CPPUNIT_ASSERT(out.find("BAD\\u0022name\\u000a\\u0022injected\\u0022: 1") != std::string::npos);
+                CPPUNIT_ASSERT(out.find('\r') == std::string::npos);
+            }
+            CPPUNIT_ASSERT(params.str().find("deg\\u0022C\\u000d\\u000a") != std::string::npos);
+        }
+        catch (...) {
+            delete test_DDS;
+            throw;
+        }
+        delete test_DDS;
     }
 
     /**
