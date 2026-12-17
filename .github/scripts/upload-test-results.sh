@@ -8,6 +8,7 @@ HR="^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
 HR1="--- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---"
 
 set -e
+loggy "BEGIN"
 
 RUN_ID=${GITHUB_RUN_ID:-unknown-run}
 RUN_ATTEMPT=${GITHUB_RUN_ATTEMPT:-1}
@@ -32,7 +33,7 @@ then
 fi
 
 loggy "Packaging GitHub Actions test logs into ${LOG_FILE_PATH}"
-tar -czf "${LOG_FILE_PATH}" "$(find . -name timing -prune -o -name '*.log' -print -o -name '*site_map.txt' -print)"
+tar -cvzf "${LOG_FILE_PATH}" "$(find . -name timing -prune -o -name '*.log' -print)"
 
 loggy "Uploading ${LOG_FILE_PATH} to ${S3_URI}"
 aws s3 cp "${LOG_FILE_PATH}" "${S3_URI}"
@@ -42,3 +43,4 @@ then
 else
     loggy "FAILURE! Test logs were not uploaded to ${S3_BUCKET}."
 fi
+loggy "END"

@@ -160,6 +160,7 @@ jobs:
       - name: Post failure logs to aws
         if: steps.build-and-test.outcome == 'failure'
         run: |
+          which bash
           /bin/bash ./.github/scripts/upload-test-results.sh
           # Because previous job failed, we need to re-throw failure
           # now that logs are uploaded
