@@ -276,4 +276,36 @@ bool checkAttributeValue(BaseType *bt, string aName, string aValue)
 
 }
 
+std::string log_clean(const std::string &s)
+{
+    static const char hex[] = "0123456789abcdef";
+    std::string out;
+    out.reserve(s.size());
+    for (const char ch: s) {
+        const auto c = static_cast<unsigned char>(ch);
+        switch (c) {
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            if (c < 0x20 || c == 0x7f) {
+                out += "\\x";
+                out += hex[c >> 4];
+                out += hex[c & 0x0f];
+            }
+            else {
+                out += ch;
+            }
+        }
+    }
+    return out;
+}
+
 } // namespace ugrid
+

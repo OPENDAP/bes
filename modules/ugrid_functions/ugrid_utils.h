@@ -28,6 +28,8 @@
 #ifndef _UgridUtilities_h
 #define _UgridUtilities_h 1
 
+#include <string>
+
 #include <gridfields/array.h>
 
 //using namespace libdap;
@@ -72,6 +74,19 @@ GF::Array *newGFIndexArray(string name, long size, vector<int*> *sharedIntArrays
 
 string getAttributeValue(libdap::BaseType *bt, string aName);
 bool matchesCfRoleOrStandardName(libdap::BaseType *bt, string aValue);
+
+/**
+ * @brief Make dataset-supplied text safe to write as part of one debug or log line.
+ *
+ * Variable, dimension and attribute names come from the dataset, so they are
+ * untrusted. A newline in one could start a forged log line (CWE-117). Control
+ * characters are written as escapes ("\\n", "\\r", "\\t", "\\xHH"); all other
+ * characters, including backslash, are unchanged.
+ *
+ * @param s The text to clean
+ * @return The cleaned text
+ */
+std::string log_clean(const std::string &s);
 
 bool checkAttributeValue(libdap::BaseType *bt, string aName, string aValue);
 

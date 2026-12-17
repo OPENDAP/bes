@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <climits>
@@ -305,6 +306,25 @@ public:
         CPPUNIT_ASSERT_EQUAL(string("GeotiffToDmr: hello\n"), capture(cerr, [] { log_verbose("hello"); }));
     }
 
+    void test_log_escape() {
+        CPPUNIT_ASSERT_EQUAL(string("/data/a b.tif"), log_escape("/data/a b.tif"));
+        CPPUNIT_ASSERT_EQUAL(string("a\\nb\\rc\\td"), log_escape("a\nb\rc\td"));
+        CPPUNIT_ASSERT_EQUAL(string("x\\y"), log_escape("x\\y"));  // backslash kept
+        CPPUNIT_ASSERT_EQUAL(string("\\x1b[31m\\x00\\x7f"), log_escape(string("\x1b[31m\0\x7f", 7)));
+        CPPUNIT_ASSERT_EQUAL(string("caf\xc3\xa9"), log_escape("caf\xc3\xa9"));  // UTF-8 kept
+        // Idempotent: escaping twice is the same as escaping once.
+        string once = log_escape(string("a\nb\\c\x01", 6));
+        CPPUNIT_ASSERT_EQUAL(once, log_escape(once));
+    }
+
+    void test_log_verbose_no_injection() {
+        g_verbose = true;
+        string out = capture(cerr, [] { log_verbose("input: evil.tif\nGeotiffToDmr: wrote /etc/passwd"); });
+        g_verbose = false;
+        CPPUNIT_ASSERT_EQUAL(string("GeotiffToDmr: input: evil.tif\\nGeotiffToDmr: wrote /etc/passwd\n"), out);
+        CPPUNIT_ASSERT_EQUAL(size_t(1), size_t(std::count(out.begin(), out.end(), '\n')));
+    }
+
     void test_print_usage() {
         ostringstream os;
         print_usage(os);
@@ -408,6 +428,20 @@ public:
         });
         CPPUNIT_ASSERT(is_dir(path));
         CPPUNIT_ASSERT_EQUAL("GeotiffToDmr: kept temp files in " + path + "\n", err);
+    }
+
+    void test_temp_dir_keep_no_injection() {
+        // A hostile $TMPDIR must not be able to forge extra log lines.
+        string evil = in_work("x\nGeotiffToDmr: forged");
+        make_dirs(evil);
+        setenv("TMPDIR", evil.c_str(), 1);
+        string path;
+        string err = capture(cerr, [&path] {
+            TempDir t(true);
+            path = t.path();
+        });
+        CPPUNIT_ASSERT_EQUAL("GeotiffToDmr: kept temp files in " + log_escape(path) + "\n", err);
+        CPPUNIT_ASSERT_EQUAL(size_t(1), size_t(std::count(err.begin(), err.end(), '\n')));
     }
 
     void test_temp_dir_unique() {
@@ -557,6 +591,27 @@ public:
         // The per-run settings are still written, after the Include.
         CPPUNIT_ASSERT(conf.find("BES.Include=") < conf.find("BES.Catalog.catalog.RootDirectory=/data/dir"));
         CPPUNIT_ASSERT(conf.find("BES.Include=") < conf.find("BES.Catalog.catalog.TypeMatch=gdal:"));
+    }
+
+    void test_make_bes_conf_rejects_control_chars() {
+        // A newline in any value written to bes.conf would inject extra keys.
+        CmdArgs args;
+        assert_error([&args] { make_bes_conf(args, "/t", "/data\nBES.module.x=/evil.so", "/lib"); },
+                     kBadInput, "input file directory contains a control character");
+        assert_error([&args] { make_bes_conf(args, "/t\r", "/r", "/lib"); },
+                     kBadInput, "temporary directory ($TMPDIR) contains a control character");
+        assert_error([&args] { make_bes_conf(args, "/t", "/r", "/lib\nBES.module.x=/evil.so"); },
+                     kBadInput, "BES module directory contains a control character");
+        args.bes_conf = "/etc/bes/bes.conf\nBES.module.x=/evil.so";
+        assert_error([&args] { make_bes_conf(args, "/t", "/r", ""); },
+                     kBadInput, "--bes-conf contains a control character");
+        args.bes_conf.clear();
+        args.extra_keys = {"X.Y=z\nBES.module.x=/evil.so"};
+        assert_error([&args] { make_bes_conf(args, "/t", "/r", "/lib"); },
+                     kBadInput, "--key contains a control character");
+        args.extra_keys = {string("X.Y=a\0b", 7)};
+        assert_error([&args] { make_bes_conf(args, "/t", "/r", "/lib"); },
+                     kBadInput, "--key contains a control character");
     }
 
     void test_make_bes_conf_extra_keys_come_last() {
@@ -722,6 +777,22 @@ public:
         // A <Dataset> without the DAP4 namespace is not a DMR.
         assert_error([] { interpret_response(result("<Dataset name=\"x\"></Dataset>"), "a.tif", 60); }, kBesError,
                      "BES did not return a DMR");
+    }
+
+    void test_interpret_response_error_no_injection() {
+        // Neither the input path nor BES's stderr may put a raw newline into the message.
+        RunResult r = result("", 1);
+        r.err = "line one\nGeotiffToDmr: forged";
+        try {
+            interpret_response(r, "evil\nGeotiffToDmr: wrote x.dmr\n.tif", 60);
+            CPPUNIT_FAIL("expected GeoToDMRInternalError");
+        }
+        catch (const GeoToDMRInternalError &e) {
+            string msg = e.what();
+            CPPUNIT_ASSERT_EQUAL(string::npos, msg.find('\n'));
+            CPPUNIT_ASSERT(contains(msg, "evil\\nGeotiffToDmr: wrote x.dmr\\n.tif: BES did not return a DMR"));
+            CPPUNIT_ASSERT(contains(msg, "line one\\nGeotiffToDmr: forged"));
+        }
     }
 
     void test_interpret_response_long_error_truncated() {
@@ -906,6 +977,8 @@ public:
     CPPUNIT_TEST(test_which_not_found);
 
     CPPUNIT_TEST(test_log_verbose);
+    CPPUNIT_TEST(test_log_escape);
+    CPPUNIT_TEST(test_log_verbose_no_injection);
     CPPUNIT_TEST(test_print_usage);
 
     CPPUNIT_TEST(test_parse_args_defaults);
@@ -917,6 +990,7 @@ public:
 
     CPPUNIT_TEST(test_temp_dir_created_and_removed);
     CPPUNIT_TEST(test_temp_dir_keep);
+    CPPUNIT_TEST(test_temp_dir_keep_no_injection);
     CPPUNIT_TEST(test_temp_dir_unique);
     CPPUNIT_TEST(test_temp_dir_error);
 
@@ -936,6 +1010,7 @@ public:
 
     CPPUNIT_TEST(test_make_bes_conf_with_lib_dir);
     CPPUNIT_TEST(test_make_bes_conf_with_base_conf);
+    CPPUNIT_TEST(test_make_bes_conf_rejects_control_chars);
     CPPUNIT_TEST(test_make_bes_conf_extra_keys_come_last);
     CPPUNIT_TEST(test_make_bes_conf_needs_lib_dir_or_conf);
     CPPUNIT_TEST(test_make_bes_conf_type_match);
@@ -957,6 +1032,7 @@ public:
     CPPUNIT_TEST(test_interpret_response_bes_error);
     CPPUNIT_TEST(test_interpret_response_dap4_error);
     CPPUNIT_TEST(test_interpret_response_not_a_dmr);
+    CPPUNIT_TEST(test_interpret_response_error_no_injection);
     CPPUNIT_TEST(test_interpret_response_long_error_truncated);
     CPPUNIT_TEST(test_interpret_response_signaled);
     CPPUNIT_TEST(test_interpret_response_truncated_dmr);

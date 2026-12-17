@@ -48,6 +48,7 @@
 #include "HDF5CFUtil.h"
 #include "HDF5GCFProduct.h"
 #include "HE5Parser.h"
+#include "BESLog.h"
 
 // "enum CVType: CV_EXIST,CV_LAT_MISS,CV_LON_MISS,CV_NONLATLON_MISS,CV_FILLINDEX,CV_MODIFY,CV_SPECIAL,CV_UNSUPPORTED"
 enum EOS5Type {
@@ -116,7 +117,8 @@ template<typename T, typename U, typename V, typename W, typename X> static void
             break;
         }
     }
-    throw Exception(ss.str());
+    // The arguments can carry names from the data file; keep the message on one line (CWE-117).
+    throw Exception(BESLog::sanitize_log_field(ss.str()));
 }
 
 /// The followings are convenient functions to throw exceptions with different

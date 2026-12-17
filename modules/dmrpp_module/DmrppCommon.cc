@@ -905,6 +905,7 @@ void DmrppCommon::dump(ostream & strm) const
         chunk_ref->dump(strm);
         strm << endl;
     }
+    BESIndent::UnIndent();
 }
 
 /**
