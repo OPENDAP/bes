@@ -79,6 +79,7 @@ jobs:
                        groff \
                        openssl \
                        zstd
+          ls -lR /opt/homebrew
         shell: bash
       - name: Install hyrax-dependencies
         run: |
