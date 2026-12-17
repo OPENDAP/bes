@@ -53,17 +53,17 @@ vector<FONcDim *> FONcArrayStructureField::SDimensions;
 /** @brief Constructor for FONcArrayStructureField
  *
  * This constructor takes a DAP BaseType and a DAP Array. 
- * It makes sure the BaseType is only int/float array or scalar. If not, it throws an exception
+ * It makes sure the BaseType is a simple-type (int/float/string) array or scalar. If not, it throws an exception
  * It will further retrieve the dimension and type information of the base member and the array.
- * @param b A DAP BaseType that should be an int/float array or scalar.
+ * @param b A DAP BaseType that should be a simple-type (int/float/string) array or scalar.
  * @param a A DAP Array of structure. It is necessary to retrieve the data and dimension information.
- * @throws BESInternalError if the BaseType is not an int/float array and the Array is not a DAP array.
+ * @throws BESInternalError if the BaseType is not a supported simple-type array or scalar, or the Array is not a DAP array.
  */
 FONcArrayStructureField::FONcArrayStructureField( BaseType *b, Array* a, bool is_netCDF4_enhanced)
     : FONcBaseType()
 {
 
-    // We only support one-layer of simple int/float array or scalar fields inside an array of structure now.
+    // We only support one-layer of simple int/float/string array or scalar fields inside an array of structure now.
     Type b_data_type = b->type();
     Type supported_atomic_data_type = b_data_type;
     if(b_data_type == libdap::dods_array_c)
@@ -232,18 +232,18 @@ void FONcArrayStructureField::convert(vector<string> embed, bool _dap4, bool is_
 void
 FONcArrayStructureField::define( int ncid )
 {
-    BESDEBUG("fonc", "FONcArray::define() - defining array '" << d_varname << "'" << endl);
+    BESDEBUG("fonc", "FONcArrayStructureField::define() - defining array '" << d_varname << "'" << endl);
 
     if (!d_defined) {
 
-        BESDEBUG("fonc", "FONcArray::define() - defining array of structure field: " << d_varname << "'" << endl);
+        BESDEBUG("fonc", "FONcArrayStructureField::define() - defining array of structure field: '" << d_varname << "'" << endl);
         auto i = struct_dims.begin();
         auto e = struct_dims.end();
         for (; i != e; i++) {
             FONcDim *fd = *i;
             fd->define_struct(ncid);
             d_dim_ids.push_back(fd->dimid());
-            BESDEBUG("fonc", "FONcArray::define() - dim_id: " << fd->dimid() << " size:" << fd->size() << endl);
+            BESDEBUG("fonc", "FONcArrayStructureField::define() - dim_id: " << fd->dimid() << " size:" << fd->size() << endl);
         }
     
         int stax = nc_def_var(ncid, var_name.c_str(), d_array_type, (int)(struct_dims.size()), d_dim_ids.data(), &d_varid);
@@ -309,7 +309,7 @@ FONcArrayStructureField::write( int ncid )
                         // fill in the data_buf.
                         memcpy(data_buf_ptr, buf, memb_array_size);
                         BESDEBUG("fonc","memb_array_length is "<<memb_array->length_ll()<<endl);
-                        BESDEBUG("fonc","memb_array_type is "<<memb_array->width_ll()<<endl);
+                        BESDEBUG("fonc","memb_array_width is "<<memb_array->width_ll()<<endl);
                         BESDEBUG("fonc","memb_array_size is "<<memb_array_size<<endl);
                         data_buf_ptr +=memb_array_size;
 

@@ -27,7 +27,7 @@
 //
 // Authors:
 //      kyang     Kent Yang  <myang6@hdfgroup.org>
-// Note: The code follows FONcUInt.cc.
+// Note: The code follows FONcInt.cc.
 
 
 #include <BESInternalError.h>

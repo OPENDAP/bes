@@ -19,7 +19,7 @@ AT_BESCMD_ERROR_RESPONSE_TEST(bescmd/simpleT00.2.bescmd)
 # AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/simpleT00.3.bescmd)
 AT_BESCMD_ERROR_RESPONSE_TEST(bescmd/simpleT00.3.bescmd)
 
-dnl The same data (bescmd/same .dods response) but with different constraints
+dnl The same data (same .dods response) but with different constraints
 AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/simpleT00.4.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/simpleT00.5.bescmd)
 
@@ -90,7 +90,7 @@ AT_BESCMD_ERROR_RESPONSE_TEST(bescmd/structT02.3.bescmd)
 
 dnl This test reads attributes from a .das in addition to data from 
 dnl a .dods file. Its baselines are interchangeable with the fnoc1.nc
-dnl data file (bescmd/but that requires the netcdf handler).
+dnl data file (but that requires the netcdf handler).
 
 AT_BESCMD_RESPONSE_SCRUB_DATES_TEST(bescmd/fnoc.0.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/fnoc.1.bescmd)
@@ -227,7 +227,7 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/SDS_shuf_2def_fle.h5.dmrp
 dnl HDF5 Null space dimension scales
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/dim_scale_null_space.h5.bescmd)
  
-dnl Add test for dmrpp module that handles the fill value by the  parellel threads code.
+dnl Add test for dmrpp module that handles the fill value by the parallel threads code.
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_CFDMR_HDR(bescmd/test_array_dim2_whole.cf.bescmd)
 dnl Add response that checks the empty expression constraint
 dnl The whole file is supposed to convert to netCDF
@@ -248,16 +248,16 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_CFDMR(bescmd/d_int8.h5.2.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_CFDMR(bescmd/nc4_var_dim_name_same_2.h5.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_CFDMR(bescmd/nc4_group_var_dim_name_same_2.h5.bescmd)
 
-dnl Add the support of inserting missing artifical coordinate data into the dmrpp file
+dnl Add the support of inserting missing artificial coordinate data into the dmrpp file
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_CFDMR(bescmd/t_cf_1dllzs.h5.dmrpp.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_CFDMR(bescmd/t_cf_1dllzs2.h5.dmrpp.bescmd)
 
-dnl Add tests for the special character excaping feature. One for DAP2 and one for DAP4
+dnl Add tests for the special character escaping feature. One for DAP2 and one for DAP4
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED(bescmd/t_special_char_attr.h5_dap2_nc4.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_special_char_attr.h5_dap4_nc4.bescmd)
 
 # Added tests for the 'max response size' feature that can be used to limit the size of the
-# data feed into the netcdf file builder.
+# data fed into the netcdf file builder.
 # AT_BESCMD_BESCONF_RESPONSE_TEST([<bescmd file>], [<bes.conf>], [pass|xfail], [repeat|cached])
 
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST([bescmd/coad_sst.bescmd], [bes.conf])
@@ -556,7 +556,7 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/special_fixed_str_array.h
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/t_big_vl_str_dset2.h5.dmrpp.bescmd)
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/vl_str_array.h5.dmrpp_constrained.bescmd)
 
-# The wrong order fletch32 order test(should be fletcher32, shuffle,deflate, but it is legal to have shuffle, deflate and fletcher32)
+# The wrong fletcher32 filter order test(should be fletcher32, shuffle,deflate, but it is legal to have shuffle, deflate and fletcher32)
 # The dio currently doesn't work for the wrong order.
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/One_chunk_shuf_deflate_fletcher.h5.dmrpp.bescmd)
 
@@ -578,3 +578,7 @@ AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_MAX_RESPONSE_SIZE_EXPECTED_FAILURE(bescmd/two
 # subset dio when the stride is not 1 on the first dimension and the chunk's first dimension size is 1.
 AT_BESCMD_BESCONF_NETCDF_RESPONSE_TEST_NC4_COMPRESSION([bescmd/nc4_unlimited_1_big_comp_2.nc.dmrpp_constraint_comp_ratio.bescmd],[bes.nc4.grp.conf])
 AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/nc4_unlimited_1_big_comp_2.nc.dmrpp_constraint.bescmd)
+
+# DAP4 constraint that uses the right dimensions.
+AT_BESCMD_NETCDF_RESPONSE_TEST_NC4_ENHANCED_GRP(bescmd/fnoc1.nc.dap4.right.dim.constraint.bescmd)
+AT_BESCMD_BESCONF_RESPONSE_TEST_EXPECTED_FAILURE([bescmd/fnoc1.nc.dap4.wrong.dim.constraint.bescmd],[bes.nc4.grp.conf])
