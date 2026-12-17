@@ -19,6 +19,12 @@ if test -f "$LOG_FILE_TGZ"; then
   if [ -n "$AWS_ACCESS_KEY_ID" ]; then
       loggy "Pushing $LOG_FILE_TGZ to S3"
       aws s3 cp "${LOG_FILE_TGZ}" "${S3_BUCKET}"
+      if test $? -ne 0
+      then
+          loggy "Test log file ${LOG_FILE_TGZ} has been pushed to ${S3_BUCKET}"
+      else
+          loggy "FAILURE! Test logs were not uploaded to s3."
+      fi
   else
     loggy "Skipping upload to S3, no AWS credentials were found."
   fi
