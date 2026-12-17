@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 #
 # Upload the results of failed GitHub Actions tests to S3.
 function loggy() {
