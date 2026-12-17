@@ -42,7 +42,7 @@ jobs:
       CMAC_REGION: "us-east-1"
       CMAC_ON: "yes"
       LDFLAGS: "-L/opt/homebrew/lib"
-      CPPFLAGS: "-I/opt/homebrew/opt/include"
+      CPPFLAGS: "-I/opt/homebrew/include"
       TESTSUITEFLAGS: "-j16"
       CCACHE_DIR: "$HOME/.ccache"
       CCACHE_MAXSIZE: "750M"
