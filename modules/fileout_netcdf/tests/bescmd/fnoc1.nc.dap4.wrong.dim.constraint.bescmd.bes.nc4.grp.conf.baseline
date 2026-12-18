@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<response reqID="some_unique_value" reqUUID="some_unique_value" xmlns="http://xml.opendap.org/ns/bes/1.0#">
+    <getDAP>
+        <BESError>
+            <Type>1</Type>
+            <Message>fileout_netcdf: dimension found with the same name, but different size.
+The dimension name: lat
+The dimension size before: 2
+The dimension size current: 17
+If the request is a DAP4 expression constraint such as /lat;/lon;/var[0:1][0:2] 
+You may check if lat and lon are also dimension names. If this is the case, the expression constraint may be changed to:
+/lat=[0:1];/lon=[0:2];/lat;/lon;/var
+</Message>
+            <Administrator>support@opendap.org</Administrator>
+            <Location>
+                removed file
+                removed line
+            </Location>
+        </BESError>
+    </getDAP>
+</response>

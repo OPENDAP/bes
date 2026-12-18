@@ -507,7 +507,19 @@ FONcArray::find_dim(const vector<string> &embed, const string &name, int64_t siz
                     vector<string> tmp;
                     return find_dim(tmp, ename, size);
                 }
-                string err = "fileout_netcdf: dimension found with the same name, but different size";
+                string err = "fileout_netcdf: dimension found with the same name, but different size.\n";
+                string dim_name = (*i)->name();
+                string first_dim_size = to_string((*i)->size());
+                string current_dim_size = to_string(size);
+                err = err + "The dimension name: " + dim_name +'\n';
+                err = err + "The dimension size before: " + first_dim_size + '\n';
+                err = err + "The dimension size current: " + current_dim_size + '\n';
+                string err_more = "If the request is a DAP4 expression constraint such as ";
+                err_more = err_more + "/lat;/lon;/var[0:1][0:2] " + "\n";
+                err_more +="You may check if lat and lon are also dimension names. If this is the case, the expression constraint may be changed to:\n";
+                err_more +="/lat=[0:1];/lon=[0:2];/lat;/lon;/var\n";
+                err += err_more;
+
                 throw BESInternalError(err, __FILE__, __LINE__);
             }
         }
@@ -1363,7 +1375,10 @@ string FONcArray::name() {
  * @param strm C++ i/o stream to dump the information to
  */
 void FONcArray::dump(ostream &strm) const {
+#if 0
     strm << BESIndent::LMarg << "FONcArray::dump - (" << (void *) this << ")" << endl;
+#endif
+    strm << BESIndent::LMarg << "FONcArray::dump an array object" << endl;
     BESIndent::Indent();
     strm << BESIndent::LMarg << "name = " << d_varname << endl;
     strm << BESIndent::LMarg << "ndims = " << d_ndims << endl;
