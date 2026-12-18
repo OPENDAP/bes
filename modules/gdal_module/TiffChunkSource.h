@@ -63,6 +63,7 @@ public:
     /// Phase 3).
     std::vector<ChunkRecord> chunks_for_band(unsigned int band) const override;
 
+    BandInfo band_info(unsigned int band) const override;
     GeoTransform geotransform() const override { return d_geotransform; }
 
 private:
@@ -77,6 +78,7 @@ private:
     std::unique_ptr<TIFF, TiffCloser> d_tiff;
     TiffLayout d_layout;
     GeoTransform d_geotransform;
+    std::vector<BandInfo> d_bands; ///< band_info(b) is d_bands[b - 1]
 };
 
 } // namespace geo_dmr_to_dmrpp

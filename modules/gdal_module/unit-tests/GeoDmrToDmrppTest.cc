@@ -52,6 +52,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -60,7 +61,9 @@
 #include <unistd.h>
 
 #include <libdap/BaseType.h>
+#include <libdap/D4Attributes.h>
 #include <libdap/D4Group.h>
+#include <libdap/util.h>
 
 #include "DMRpp.h"
 #include "DmrppArray.h"
@@ -86,11 +89,42 @@ public:
 
     const string &file_name() const override { return d_name; }
     const TiffLayout &layout() const override { return d_layout; }
-    vector<ChunkRecord> chunks_for_band(unsigned int) const override { return d_chunks; }
+    // d_band_chunks[band] if set, else d_chunks for every band.
+    vector<ChunkRecord> chunks_for_band(unsigned int band) const override {
+        const auto i = d_band_chunks.find(band);
+        return i == d_band_chunks.end() ? d_chunks : i->second;
+    }
+    // d_band_info[band] if set, else GDAL's type for the layout's samples and
+    // no no-data value.
+    BandInfo band_info(unsigned int band) const override {
+        const auto i = d_band_info.find(band);
+        if (i != d_band_info.end())
+            return i->second;
+        BandInfo info;
+        info.gdal_type = gdal_type_for(d_layout);
+        return info;
+    }
     GeoTransform geotransform() const override { return d_gt; }
 
     vector<ChunkRecord> d_chunks;
+    map<unsigned int, vector<ChunkRecord>> d_band_chunks;
+    map<unsigned int, BandInfo> d_band_info;
     GeoTransform d_gt;
+
+    // The GDAL type name GDAL gives these samples when it reads them as stored.
+    static string gdal_type_for(const TiffLayout &l) {
+        const unsigned int b = l.bits_per_sample;
+        const unsigned int f = l.sample_format;
+        if (f == 3)
+            return b == 32 ? "Float32" : "Float64";
+        if (b == 8)
+            return f == 2 ? "Int8" : "Byte";
+        if (b == 16)
+            return f == 2 ? "Int16" : "UInt16";
+        if (b == 32)
+            return f == 2 ? "Int32" : "UInt32";
+        return "Float64";
+    }
 
 private:
     string d_name;
@@ -252,6 +286,8 @@ public:
         CPPUNIT_ASSERT(a.add_production_metadata);
         CPPUNIT_ASSERT(a.verbose);
         CPPUNIT_ASSERT(a.debug);
+        CPPUNIT_ASSERT_EQUAL(string("GeoDmrToDmrpp -f x.tif -r x.dmr -u https://h/x.tif -c bes.conf -o out.dmrpp -M -v -d"),
+                             a.invocation);
     }
 
     void test_parse_args_help_and_version_need_no_files() {
@@ -553,11 +589,117 @@ public:
         CPPUNIT_ASSERT_EQUAL(string("BE"), band->get_byte_order());
     }
 
-    // Layouts find_problems() accepts but Phase 2 cannot describe yet.
-    void test_add_chunk_information_later_phases() {
-        LoadedDmr d(kDigestDmr);
-        assert_error([&] { add_chunk_information(FakeChunkSource(supported_layout(3, 1024, 1024)), d.dmrpp); },
-                     ExitCode::kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
+    // ---- Phase 3: separate planes, per-band information, -M ---------------
+
+    // Each band_N gets its own plane's chunks, and its own fillValue from its
+    // own no-data value; only bands with sparse chunks get one.
+    void test_add_chunk_information_planes() {
+        LoadedDmr d(kDigestDmr); // band_1..band_3, Byte [1024][1024]
+        const TiffLayout l = supported_layout(3, 1024, 1024);
+        FakeChunkSource src(l);
+        for (unsigned int b = 1; b <= 3; ++b) {
+            vector<ChunkRecord> strips = back_to_back_strips(l);
+            for (auto &c : strips)
+                c.offset += 1000000ULL * b; // band b's plane starts at b MB
+            src.d_band_chunks[b] = strips;
+        }
+        src.d_band_chunks[2].at(5) = ChunkRecord{0, 0, {55, 0}}; // never written
+        src.d_band_info[2] = {"Byte", true, 9};
+        src.d_band_info[3] = {"Byte", true, 200}; // no sparse chunks: no fillValue
+
+        add_chunk_information(src, d.dmrpp);
+
+        for (unsigned int b = 1; b <= 3; ++b) {
+            auto *band = dynamic_cast<dmrpp::DmrppArray *>(d.dmrpp.root()->var("band_" + to_string(b)));
+            const auto &chunks = band->get_immutable_chunks();
+            CPPUNIT_ASSERT_EQUAL(1000000ULL * b + 8, chunks.at(0)->get_offset());
+            CPPUNIT_ASSERT_EQUAL(size_t(b == 2 ? 93 : 94), chunks.size()); // 1024 rows / 11 per strip
+            CPPUNIT_ASSERT_EQUAL(b == 2, band->get_uses_fill_value());
+        }
+        auto *band_2 = dynamic_cast<dmrpp::DmrppArray *>(d.dmrpp.root()->var("band_2"));
+        CPPUNIT_ASSERT_EQUAL(string("9"), band_2->get_fill_value());
+    }
+
+    // GDAL must read a band as the samples the file stores; otherwise the
+    // GDAL handler and a DMR++ serve different values. That is unsupported
+    // (skipped), not a DMR from another file.
+    void test_find_problems_gdal_reads_other_type() {
+        LoadedDmr dmr(kDigestDmr); // Byte bands
+        FakeChunkSource src(supported_layout(3, 1024, 1024));
+        src.d_band_info[2].gdal_type = "Int8"; // e.g. an old PIXELTYPE=SIGNEDBYTE file
+        auto problems = find_problems(src, dmr.dmrpp);
+        CPPUNIT_ASSERT_EQUAL(size_t(1), problems.size());
+        const Problem &p = problems.at(0);
+        CPPUNIT_ASSERT_EQUAL(static_cast<int>(ExitCode::kUnsupported), static_cast<int>(p.code));
+        CPPUNIT_ASSERT(p.variables == vector<string>({"band_2"}));
+        CPPUNIT_ASSERT_EQUAL(string("GDAL reads band_2 as Int8, but the file stores Byte samples (BitsPerSample=8, "
+                                    "SampleFormat=1 (unsigned integer))"),
+                             p.reason);
+        CPPUNIT_ASSERT(p.detail.find("serves GDAL's values (as Float64)") != string::npos);
+    }
+
+    void test_handler_type_for_gdal() {
+        CPPUNIT_ASSERT_EQUAL(libdap::dods_byte_c, handler_type_for_gdal("Byte"));
+        CPPUNIT_ASSERT_EQUAL(libdap::dods_int16_c, handler_type_for_gdal("Int16"));
+        CPPUNIT_ASSERT_EQUAL(libdap::dods_float64_c, handler_type_for_gdal("Float64"));
+        // The handler converts these to Float64.
+        CPPUNIT_ASSERT_EQUAL(libdap::dods_null_c, handler_type_for_gdal("Int8"));
+        CPPUNIT_ASSERT_EQUAL(libdap::dods_null_c, handler_type_for_gdal("UInt64"));
+        CPPUNIT_ASSERT_EQUAL(libdap::dods_null_c, handler_type_for_gdal("CInt16"));
+    }
+
+    // The build_dmrpp_metadata container, with build_dmrpp's names.
+    void test_add_build_dmrpp_metadata() {
+        LoadedDmr dmr(kDmrBaseline);
+        BuildMetadata m;
+        m.created = "2026-12-14T17:44:00Z";
+        m.configuration = "BES.LogName=/dev/null\n";
+        m.invocation = "GeoDmrToDmrpp -f a.tif -r a.dmr -M";
+        add_build_dmrpp_metadata(dmr.dmrpp, m);
+        add_build_dmrpp_metadata(dmr.dmrpp, m); // replaces, does not add a second
+
+        libdap::D4Attributes *attrs = dmr.dmrpp.root()->attributes();
+        size_t containers = 0;
+        for (auto i = attrs->attribute_begin(), e = attrs->attribute_end(); i != e; ++i)
+            containers += (*i)->name() == "build_dmrpp_metadata" ? 1 : 0;
+        CPPUNIT_ASSERT_EQUAL(size_t(1), containers);
+
+        libdap::D4Attribute *c = attrs->get("build_dmrpp_metadata");
+        CPPUNIT_ASSERT(c && c->type() == attr_container_c);
+        auto value = [c](const string &name) {
+            libdap::D4Attribute *a = c->attributes()->get(name);
+            return a ? a->value(0) : string("(missing)");
+        };
+        CPPUNIT_ASSERT_EQUAL(m.created, value("created"));
+        CPPUNIT_ASSERT_EQUAL(string(CVER), value("build_dmrpp"));
+        CPPUNIT_ASSERT_EQUAL(string(CVER), value("bes"));
+        CPPUNIT_ASSERT_EQUAL(string(libdap::libdap_name()) + "-" + libdap::libdap_version(), value("libdap"));
+        CPPUNIT_ASSERT_EQUAL(string(kVersion), value("GeoDmrToDmrpp"));
+        CPPUNIT_ASSERT_EQUAL(m.configuration, value("configuration"));
+        CPPUNIT_ASSERT_EQUAL(m.invocation, value("invocation"));
+
+        // Empty configuration and invocation are left out.
+        LoadedDmr bare(kDmrBaseline);
+        add_build_dmrpp_metadata(bare.dmrpp, BuildMetadata{"2026-12-14T17:44:00Z", "", ""});
+        libdap::D4Attribute *b = bare.dmrpp.root()->attributes()->get("build_dmrpp_metadata");
+        CPPUNIT_ASSERT(b->attributes()->get("configuration") == nullptr);
+        CPPUNIT_ASSERT(b->attributes()->get("invocation") == nullptr);
+    }
+
+    // -M: the time now (ISO 8601 UTC), the command line, and no configuration
+    // without -c.
+    void test_inject_production_metadata() {
+        LoadedDmr dmr(kDmrBaseline);
+        CmdArgs args = parse({"-f", "a.tif", "-r", "a.dmr", "-M"});
+        inject_production_metadata(args, dmr.dmrpp);
+        libdap::D4Attribute *c = dmr.dmrpp.root()->attributes()->get("build_dmrpp_metadata");
+        CPPUNIT_ASSERT(c != nullptr);
+        const string created = c->attributes()->get("created")->value(0);
+        CPPUNIT_ASSERT_EQUAL(size_t(20), created.size()); // YYYY-MM-DDTHH:MM:SSZ
+        CPPUNIT_ASSERT(created[4] == '-' && created[10] == 'T' && created[19] == 'Z');
+        CPPUNIT_ASSERT_EQUAL(string("GeoDmrToDmrpp -f a.tif -r a.dmr -M"),
+                             c->attributes()->get("invocation")->value(0));
+        CPPUNIT_ASSERT(c->attributes()->get("configuration") == nullptr);
     }
 
     // ---- Phase 2: filters, tiles, sparse chunks ----------------------------
@@ -590,7 +732,7 @@ public:
     }
 
     void test_fill_value_string() {
-        TiffLayout l;
+        BandInfo l;
         CPPUNIT_ASSERT_EQUAL(string("0"), fill_value_string(l, libdap::dods_int16_c)); // no no-data: GDAL gives 0
         CPPUNIT_ASSERT_EQUAL(string("0"), fill_value_string(l, libdap::dods_float32_c));
         l.has_nodata = true;
@@ -619,9 +761,10 @@ public:
         l.chunk_cols = 256;
         l.compression = 8;
         l.predictor = 2;
-        l.has_nodata = true;
-        l.nodata = 7;
         FakeChunkSource src(l);
+        src.d_band_info[1].gdal_type = "Byte";
+        src.d_band_info[1].has_nodata = true;
+        src.d_band_info[1].nodata = 7;
         // 3 across (699 / 256) x 4 down (929 / 256) = 12 tiles, row by row.
         for (unsigned long long k = 0; k < 12; ++k) {
             ChunkRecord c;
@@ -648,9 +791,8 @@ public:
     void test_no_fill_value_without_sparse_chunks() {
         LoadedDmr dmr(kDmrBaseline);
         TiffLayout l = supported_layout();
-        l.has_nodata = true;
-        l.nodata = 7;
         FakeChunkSource src(l);
+        src.d_band_info[1] = {"Byte", true, 7};
         src.d_chunks = back_to_back_strips(l);
         add_chunk_information(src, dmr.dmrpp);
         auto *band = dynamic_cast<dmrpp::DmrppArray *>(dmr.dmrpp.root()->var("band_1"));
@@ -680,12 +822,6 @@ public:
         CPPUNIT_ASSERT_EQUAL(size_t(1), problems.size());
         CPPUNIT_ASSERT(problems.at(0).variables == vector<string>({"extra"}));
         CPPUNIT_ASSERT(problems.at(0).reason.find("a variable named 'extra'") != string::npos);
-    }
-
-    void test_inject_production_metadata_not_implemented() {
-        dmrpp::DMRpp dmrpp;
-        assert_error([&] { inject_production_metadata(CmdArgs(), dmrpp); }, ExitCode::kInternal,
-                     "not implemented yet (roadmap Phase 3)");
     }
 
     // The whole program on a real file: SP27GTIF.TIF (uncompressed strips).
@@ -924,37 +1060,46 @@ public:
         args.tiff_file = "digest.tif";
         ostringstream log;
 
-        // Supported layout: through the checks to add_chunk_information(),
-        // which does not handle separate planes until Phase 3.
-        assert_error([&] { build_dmrpp(args, FakeChunkSource(supported_layout(3, 1024, 1024)), dmr.dmrpp, log); },
-                     ExitCode::kInternal, "bands in separate planes is not implemented yet (roadmap Phase 3)");
+        // Supported layout (three bands in separate planes): the whole
+        // pipeline runs and writes a DMR++ with every band's chunks.
+        ScratchDir dir;
+        args.output = dir.file("digest.dmrpp");
+        const TiffLayout planes = supported_layout(3, 1024, 1024);
+        FakeChunkSource src(planes);
+        src.d_chunks = back_to_back_strips(planes);
+        build_dmrpp(args, src, dmr.dmrpp, log);
+        const string out = read_file(args.output);
+        for (const char *band : {"band_1", "band_2", "band_3"})
+            CPPUNIT_ASSERT(out.find(string("<Byte name=\"") + band + "\">") != string::npos);
+        CPPUNIT_ASSERT(log.str().empty()); // nothing skipped
+
+        LoadedDmr again(kDigestDmr);
+        args.output.clear();
 
         // JPEG: every band is unsupported, so the file fails in either mode
         // (fail mode: the JPEG error; skip mode: nothing left to write).
         TiffLayout jpeg = supported_layout(3, 1024, 1024);
         jpeg.compression = 7;
-        assert_error([&] { build_dmrpp(args, FakeChunkSource(jpeg), dmr.dmrpp, log); }, ExitCode::kUnsupported,
+        assert_error([&] { build_dmrpp(args, FakeChunkSource(jpeg), again.dmrpp, log); }, ExitCode::kUnsupported,
                      kFailOnUnsupported ? "Compression=7 (JPEG)" : "every band_N variable was skipped");
     }
 
     // build_dmrpp_from_dmr_file() takes a factory, so the libtiff reader can
     // be replaced without changing the driver.
     void test_factory_replaces_tiff_reader() {
-        CmdArgs args = parse({"-f", kData + "/SP27GTIF.TIF", "-r", kDmrBaseline});
+        ScratchDir dir;
+        CmdArgs args = parse({"-f", kData + "/SP27GTIF.TIF", "-r", kDmrBaseline, "-o", dir.file("out.dmrpp")});
         string asked_for;
         auto fake_factory = [&](const string &tiff) {
             asked_for = tiff;
-            // SP27GTIF.TIF has one sample per pixel; only the fake says two
-            // samples in separate planes, which Phase 2 does not handle.
-            TiffLayout l = supported_layout();
-            l.samples_per_pixel = 2;
-            l.planar_config = 2;
-            return unique_ptr<GeoChunkSource>(new FakeChunkSource(l, "from-the-fake.tif"));
+            // One chunk at an offset SP27GTIF.TIF does not have: only the fake
+            // can put it in the DMR++.
+            auto fake = make_unique<FakeChunkSource>(supported_layout(), "from-the-fake.tif");
+            fake->d_chunks = {ChunkRecord{987654321ULL, 7689ULL, {0, 0}}};
+            return unique_ptr<GeoChunkSource>(std::move(fake));
         };
-        // The message names the fake's file and its layout: the fake was used.
-        assert_error([&] { build_dmrpp_from_dmr_file(args, fake_factory); }, ExitCode::kInternal,
-                     "a TIFF with bands in separate planes is not implemented yet (roadmap Phase 3); no DMR++ was "
-                     "written for 'from-the-fake.tif'");
+        build_dmrpp_from_dmr_file(args, fake_factory);
+        CPPUNIT_ASSERT(read_file(args.output).find("offset=\"987654321\"") != string::npos);
         CPPUNIT_ASSERT(asked_for.size() > 12 && asked_for.compare(asked_for.size() - 12, 12, "SP27GTIF.TIF") == 0);
 
         auto no_source = [](const string &) { return unique_ptr<GeoChunkSource>(); };
@@ -988,13 +1133,16 @@ public:
     CPPUNIT_TEST(test_map_values);
     CPPUNIT_TEST(test_add_chunk_information);
     CPPUNIT_TEST(test_add_chunk_information_big_endian);
-    CPPUNIT_TEST(test_add_chunk_information_later_phases);
+    CPPUNIT_TEST(test_add_chunk_information_planes);
+    CPPUNIT_TEST(test_find_problems_gdal_reads_other_type);
+    CPPUNIT_TEST(test_handler_type_for_gdal);
+    CPPUNIT_TEST(test_add_build_dmrpp_metadata);
+    CPPUNIT_TEST(test_inject_production_metadata);
     CPPUNIT_TEST(test_tiff_filters);
     CPPUNIT_TEST(test_fill_value_string);
     CPPUNIT_TEST(test_add_chunk_information_tiles_and_sparse);
     CPPUNIT_TEST(test_no_fill_value_without_sparse_chunks);
     CPPUNIT_TEST(test_find_problems_structure);
-    CPPUNIT_TEST(test_inject_production_metadata_not_implemented);
     CPPUNIT_TEST(test_build_writes_dmrpp);
     CPPUNIT_TEST(test_band_number);
     CPPUNIT_TEST(test_band_variable_names);
@@ -1047,7 +1195,8 @@ public:
 
         // From GDAL (gdalinfo -json data/cea.tif).
         CPPUNIT_ASSERT_EQUAL(1u, l.band_count);
-        CPPUNIT_ASSERT(!l.has_nodata);
+        CPPUNIT_ASSERT_EQUAL(string("Byte"), src.band_info(1).gdal_type);
+        CPPUNIT_ASSERT(!src.band_info(1).has_nodata);
         const GeoTransform gt = src.geotransform();
         CPPUNIT_ASSERT(gt.from_file);
         CPPUNIT_ASSERT_DOUBLES_EQUAL(-28493.166784412522, gt.gt.at(0), 1e-9);
@@ -1071,15 +1220,19 @@ public:
         CPPUNIT_ASSERT_DOUBLES_EQUAL(-32.8, gt.gt.at(5), 1e-12);
     }
 
-    // Pixel-interleaved RGB: the layout Phase 3 must reject (roadmap Risks).
+    // Pixel-interleaved RGB: skipped (roadmap Phase 5 would add it).
     void test_digest_layout() {
         TiffChunkSource src(kData + "/DIGEST_Example_2.20120926112517.tif");
         const TiffLayout &l = src.layout();
         CPPUNIT_ASSERT_EQUAL(3u, l.samples_per_pixel);
         CPPUNIT_ASSERT_EQUAL(1u, l.planar_config);
         CPPUNIT_ASSERT_EQUAL(3u, l.band_count);
-        CPPUNIT_ASSERT(l.has_nodata);
-        CPPUNIT_ASSERT_DOUBLES_EQUAL(0.0, l.nodata, 0.0);
+        for (unsigned int b = 1; b <= 3; ++b) {
+            CPPUNIT_ASSERT(src.band_info(b).has_nodata);
+            CPPUNIT_ASSERT_DOUBLES_EQUAL(0.0, src.band_info(b).nodata, 0.0);
+        }
+        // No chunk holds only one band.
+        CPPUNIT_ASSERT_THROW(src.chunks_for_band(1), GeoDmrToDmrppError);
     }
 
     // The real reader and the checks together: DIGEST is pixel-interleaved.
@@ -1137,11 +1290,72 @@ public:
             CPPUNIT_ASSERT(!t.is_sparse());
     }
 
+    // Three bands in separate planes, 16-row strips: each band is one plane of
+    // 19 strips (the last short), and the planes follow one another.
+    void test_planar_strips() {
+        TiffChunkSource src(kData + "/cea3_planar_deflate.tif");
+        const TiffLayout &l = src.layout();
+        CPPUNIT_ASSERT_EQUAL(3u, l.samples_per_pixel);
+        CPPUNIT_ASSERT_EQUAL(2u, l.planar_config);
+        CPPUNIT_ASSERT_EQUAL(3u, l.band_count);
+        vector<ChunkRecord> previous;
+        for (unsigned int b = 1; b <= 3; ++b) {
+            const vector<ChunkRecord> strips = src.chunks_for_band(b);
+            CPPUNIT_ASSERT_EQUAL(size_t(19), strips.size());
+            CPPUNIT_ASSERT(strips.at(18).position == vector<unsigned long long>({288, 0}));
+            if (!previous.empty()) // this plane starts where the previous one ended
+                CPPUNIT_ASSERT_EQUAL(previous.back().offset + previous.back().nbytes, strips.front().offset);
+            CPPUNIT_ASSERT_EQUAL(string("Byte"), src.band_info(b).gdal_type);
+            previous = strips;
+        }
+        CPPUNIT_ASSERT_THROW(src.chunks_for_band(4), GeoDmrToDmrppError);
+    }
+
+    // Sparse tiles are per plane: band 2 lacks tile 1, band 3 tile 6 (a
+    // partial bottom tile), band 1 none.
+    void test_planar_sparse_tiles() {
+        TiffChunkSource src(kData + "/cea3_planar_sparse.tif");
+        const vector<size_t> missing = {99, 1, 6}; // 99: none
+        for (unsigned int b = 1; b <= 3; ++b) {
+            const vector<ChunkRecord> tiles = src.chunks_for_band(b);
+            CPPUNIT_ASSERT_EQUAL(size_t(9), tiles.size());
+            for (size_t k = 0; k < tiles.size(); ++k)
+                CPPUNIT_ASSERT_EQUAL(k == missing[b - 1], tiles[k].is_sparse());
+            CPPUNIT_ASSERT(src.band_info(b).has_nodata);
+            CPPUNIT_ASSERT_EQUAL(0.0, src.band_info(b).nodata);
+        }
+    }
+
+    // A .aux.xml sidecar can give each band its own no-data value; GDAL (and
+    // so the GDAL handler) uses it, and so does band_info().
+    void test_band_info_from_aux_xml() {
+        ScratchDir dir;
+        const string tif = dir.file("planes.tif");
+        write_bytes(tif, read_file(kData + "/cea3_planar_deflate.tif"));
+        write_bytes(tif + ".aux.xml", "<PAMDataset>\n"
+                                      "  <PAMRasterBand band=\"1\"><NoDataValue>5</NoDataValue></PAMRasterBand>\n"
+                                      "  <PAMRasterBand band=\"3\"><NoDataValue>250</NoDataValue></PAMRasterBand>\n"
+                                      "</PAMDataset>\n");
+        TiffChunkSource src(tif);
+        CPPUNIT_ASSERT(src.band_info(1).has_nodata);
+        CPPUNIT_ASSERT_EQUAL(5.0, src.band_info(1).nodata);
+        CPPUNIT_ASSERT(!src.band_info(2).has_nodata);
+        CPPUNIT_ASSERT_EQUAL(250.0, src.band_info(3).nodata);
+    }
+
+    // The real reader and the checks together: a planar Int16 file and its
+    // DMR have no problems.
+    void test_planar_file_has_no_problems() {
+        unique_ptr<GeoChunkSource> src = make_tiff_chunk_source(kData + "/cea3_planar_int16_be_tiled_lzw_pred2.tif");
+        LoadedDmr dmr(string(TEST_SRC_DIR) + "/../tests/GeoDmrToDmrpp/cea3_planar_int16_be_tiled_lzw_pred2.tif.dmr");
+        CPPUNIT_ASSERT(find_problems(*src, dmr.dmrpp).empty());
+        CPPUNIT_ASSERT_EQUAL(string("Int16"), src->band_info(3).gdal_type);
+    }
+
     void test_sparse_tiles() {
         TiffChunkSource src(kData + "/cea_int16_sparse.tif");
-        const TiffLayout &l = src.layout();
-        CPPUNIT_ASSERT(l.has_nodata);
-        CPPUNIT_ASSERT_EQUAL(-9999.0, l.nodata);
+        CPPUNIT_ASSERT(src.band_info(1).has_nodata);
+        CPPUNIT_ASSERT_EQUAL(-9999.0, src.band_info(1).nodata);
         const vector<ChunkRecord> tiles = src.chunks_for_band(1);
         CPPUNIT_ASSERT_EQUAL(size_t(49), tiles.size()); // 7 x 7 tiles of 64
         size_t sparse = 0;
@@ -1187,6 +1401,10 @@ public:
     CPPUNIT_TEST(test_strips_padded_last);
     CPPUNIT_TEST(test_tiles_with_partial_edges);
     CPPUNIT_TEST(test_sparse_tiles);
+    CPPUNIT_TEST(test_planar_strips);
+    CPPUNIT_TEST(test_planar_sparse_tiles);
+    CPPUNIT_TEST(test_band_info_from_aux_xml);
+    CPPUNIT_TEST(test_planar_file_has_no_problems);
     CPPUNIT_TEST(test_big_endian_and_bigtiff);
     CPPUNIT_TEST(test_chunks_for_band_errors);
 

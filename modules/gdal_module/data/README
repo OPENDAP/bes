@@ -30,3 +30,34 @@ https://download.osgeo.org/geotiff/samples/spot/chicago/
 # those tiles have offset 0 and size 0.
 #
 # Then, for each file: GeotiffToDmr -o ../tests/GeoDmrToDmrpp/<file>.dmr <file>
+
+# GeoDmrToDmrpp Phase 3 fixtures (cea3_planar_*.tif)
+#
+# Three bands in separate planes (PlanarConfiguration=2), from the same
+# 300 x 301 crop (base.tif above). The bands must differ, or a band read from
+# the wrong plane would still match, so each is base.tif scaled differently:
+# band 1 as is, band 2 inverted, band 3 squeezed into 40..200.
+#
+#   gdalbuildvrt -separate base3.vrt base.tif base.tif base.tif
+#   gdal_translate -scale_1 0 255 0 255 -scale_2 0 255 255 0 -scale_3 0 255 40 200 \
+#       -co INTERLEAVE=BAND -co COMPRESS=DEFLATE -co BLOCKYSIZE=16 base3.vrt cea3_planar_deflate.tif
+#   gdal_translate -ot Int16 -scale_1 0 255 -2000 2000 -scale_2 0 255 2000 -2000 -scale_3 0 255 -30000 30000 \
+#       -co INTERLEAVE=BAND -co ENDIANNESS=BIG -co TILED=YES -co BLOCKXSIZE=128 -co BLOCKYSIZE=128 \
+#       -co COMPRESS=LZW -co PREDICTOR=2 base3.vrt cea3_planar_int16_be_tiled_lzw_pred2.tif
+#
+# cea3_planar_sparse.tif: a different tile is all no-data (0) in band 2 and in
+# band 3, so GDAL does not write it in that band's plane. With numpy:
+#
+#   gdal_translate -scale_1 0 255 0 255 -scale_2 0 255 255 0 -scale_3 0 255 40 200 \
+#       -of ENVI -co INTERLEAVE=BSQ base3.vrt planes.bsq
+#   python3 -c "
+#   import numpy as np
+#   a = np.fromfile('planes.bsq', dtype=np.uint8).reshape(3, 301, 300)
+#   a[a == 0] = 1             # only the tiles below hold the no-data value
+#   a[1, 0:128, 128:256] = 0  # band 2: tile row 0, column 1
+#   a[2, 256:301, 0:128] = 0  # band 3: tile row 2, column 0 (partial)
+#   a.tofile('planes.bsq')"
+#   gdal_translate -a_nodata 0 -co INTERLEAVE=BAND -co TILED=YES -co BLOCKXSIZE=128 -co BLOCKYSIZE=128 \
+#       -co COMPRESS=DEFLATE -co SPARSE_OK=TRUE planes.bsq cea3_planar_sparse.tif
+#
+# Then, for each file: GeotiffToDmr -o ../tests/GeoDmrToDmrpp/<file>.dmr <file>

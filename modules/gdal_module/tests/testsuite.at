@@ -245,7 +245,7 @@ m4_include([GeoDmrToDmrpp_macros.m4])
 
 AT_GEODMRTODMRPP_STDOUT_TEST([--help], [--help], [0], [Usage: GeoDmrToDmrpp -f TIFF -r DMR])
 AT_GEODMRTODMRPP_STDOUT_TEST([-h], [-h], [0], [Usage: GeoDmrToDmrpp -f TIFF -r DMR])
-AT_GEODMRTODMRPP_STDOUT_TEST([--version], [--version], [0], [GeoDmrToDmrpp 0.4.0])
+AT_GEODMRTODMRPP_STDOUT_TEST([--version], [--version], [0], [GeoDmrToDmrpp 0.5.0])
 
 AT_GEODMRTODMRPP_ERROR_TEST([no arguments], [], [1], [no TIFF file given; use -f TIFF])
 AT_GEODMRTODMRPP_ERROR_TEST([no DMR], [-f $gdd_module/data/SP27GTIF.TIF], [1], [no DMR file given; use -r DMR])
@@ -310,6 +310,37 @@ m4_foreach_w([fixture], [cea_tiled_deflate.tif cea_lzw.tif cea_lzw_pred2.tif cea
     [AT_GEODMRTODMRPP_BASELINE_TEST(fixture, [tests/GeoDmrToDmrpp/]fixture[.dmr])
 ])
 
+# Roadmap Phase 3: three bands in separate planes (PlanarConfiguration=2),
+# each band its own plane of strips or tiles. The bands differ (see
+# ../data/README), so a band read from the wrong plane would not match.
+# cea3_planar_sparse.tif lacks a different tile in band 2 and in band 3.
+m4_foreach_w([fixture], [cea3_planar_deflate.tif cea3_planar_int16_be_tiled_lzw_pred2.tif cea3_planar_sparse.tif],
+    [AT_GEODMRTODMRPP_BASELINE_TEST(fixture, [tests/GeoDmrToDmrpp/]fixture[.dmr])
+])
+
+# -M adds the build_dmrpp_metadata container, with build_dmrpp's attribute
+# names (plus GeoDmrToDmrpp); with -c, the configuration without its
+# BES.module lines. Otherwise the DMR++ is the same as without -M.
+AT_SETUP([GeoDmrToDmrpp: -M adds build_dmrpp_metadata])
+AT_KEYWORDS([GeoDmrToDmrpp])
+_AT_GEODMRTODMRPP_VARS
+AT_CHECK([$GeoDmrToDmrpp -f $gdd_module/data/cea.tif -r $gdd_module/tests/GeoDmrToDmrpp/cea.tif.dmr -c $abs_builddir/bes.conf -M], [0], [stdout])
+AT_CHECK([for a in build_dmrpp_metadata created build_dmrpp bes libdap GeoDmrToDmrpp configuration invocation; do grep -c "<Attribute name=\"$a\"" stdout; done], [0],
+[1
+1
+1
+1
+1
+1
+1
+1
+])
+AT_CHECK([grep -c "BES.module\." stdout], [1], [0
+])
+AT_CHECK([$GeoDmrToDmrpp -f $gdd_module/data/cea.tif -r $gdd_module/tests/GeoDmrToDmrpp/cea.tif.dmr > plain])
+AT_CHECK([sed '/<Attribute name="build_dmrpp_metadata"/,/^    <\/Attribute>$/d' stdout | diff - plain])
+AT_CLEANUP
+
 # -o writes the same DMR++ as stdout.
 AT_SETUP([GeoDmrToDmrpp: -o writes the DMR++])
 AT_KEYWORDS([GeoDmrToDmrpp])
@@ -361,6 +392,16 @@ AT_GEODMRTODMRPP_DATA_TEST([cea_int16_be_tiled_deflate_pred2.tif, band subset ac
 AT_GEODMRTODMRPP_DATA_TEST([cea_int16_sparse.tif, band subsets over sparse tiles],
     [cea_int16_sparse.tif], [tests/GeoDmrToDmrpp/cea_int16_sparse.tif.dmr],
     [/band_1@<:@0:127@:>@@<:@0:127@:>@ /band_1@<:@30:100@:>@@<:@350:427@:>@ /band_1@<:@60:70@:>@@<:@0:427@:>@])
+m4_foreach_w([fixture], [cea3_planar_deflate.tif cea3_planar_int16_be_tiled_lzw_pred2.tif cea3_planar_sparse.tif],
+    [AT_GEODMRTODMRPP_DATA_TEST(fixture, fixture, [tests/GeoDmrToDmrpp/]fixture[.dmr],
+        [/band_1 /band_2 /band_3 /northing /easting])
+])
+AT_GEODMRTODMRPP_DATA_TEST([cea3_planar_int16_be_tiled_lzw_pred2.tif, band 3 subset across tiles],
+    [cea3_planar_int16_be_tiled_lzw_pred2.tif], [tests/GeoDmrToDmrpp/cea3_planar_int16_be_tiled_lzw_pred2.tif.dmr],
+    [/band_3@<:@100:300@:>@@<:@120:299@:>@])
+AT_GEODMRTODMRPP_DATA_TEST([cea3_planar_sparse.tif, subsets over each band's missing tile],
+    [cea3_planar_sparse.tif], [tests/GeoDmrToDmrpp/cea3_planar_sparse.tif.dmr],
+    [/band_2@<:@0:130@:>@@<:@120:260@:>@ /band_3@<:@250:300@:>@@<:@0:130@:>@ /band_1@<:@250:300@:>@@<:@0:130@:>@])
 AT_GEODMRTODMRPP_DATA_TEST([SP27GTIF.TIF, northing subset],
     [SP27GTIF.TIF], [tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline], [/northing@<:@920:928@:>@])
 AT_GEODMRTODMRPP_DATA_TEST([cea.tif, easting with stride],

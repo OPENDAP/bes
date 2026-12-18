@@ -68,8 +68,16 @@ struct TiffLayout {
     unsigned int compression = 1;       ///< Compression tag value
     unsigned int predictor = 1;         ///< Predictor tag value
     unsigned int band_count = 0;        ///< bands GDAL reports (what the DMR's band_N are built from)
-    bool has_nodata = false;            ///< GDAL found a no-data value for band 1
-    double nodata = 0.0;                ///< that value, if has_nodata
+};
+
+/// What GDAL reports for one band. The GDAL handler builds and serves band_N
+/// from these, so they can differ from band to band (a .aux.xml sidecar can
+/// give each band its own no-data value) and from what libtiff says the file
+/// stores (GDAL can read 8-bit samples as Int8, for example).
+struct BandInfo {
+    std::string gdal_type; ///< GDALGetDataTypeName() of the band, e.g. "Byte", "Int16"
+    bool has_nodata = false;
+    double nodata = 0.0; ///< GDAL's no-data value, if has_nodata
 };
 
 /// GDAL's six-term affine geotransform. The default is the one the GDAL
@@ -92,7 +100,11 @@ public:
 
     /// The chunks that hold band 'band' (1-based, as in the DMR's band_N), in
     /// TIFF order. Sparse chunks are included; see ChunkRecord::is_sparse().
+    /// With PlanarConfiguration=2 each band is one plane of chunks.
     virtual std::vector<ChunkRecord> chunks_for_band(unsigned int band) const = 0;
+
+    /// What GDAL reports for band 'band' (1-based).
+    virtual BandInfo band_info(unsigned int band) const = 0;
 
     /// The geotransform, as GDAL reports it.
     virtual GeoTransform geotransform() const = 0;

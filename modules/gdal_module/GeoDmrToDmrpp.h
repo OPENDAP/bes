@@ -157,6 +157,7 @@ struct CmdArgs {
     std::string href;                     ///< -u: the dmrpp:href value (URL of the TIFF)
     std::string bes_conf;                 ///< -c: bes.conf used to build the DMR (provenance, BES log)
     std::string output;                   ///< -o: output file; empty or "-" means stdout
+    std::string invocation;               ///< the command line, for -M (set by parse_args())
     bool add_production_metadata = false; ///< -M
     bool verbose = false;                 ///< -v
     bool debug = false;                   ///< -d: BES debug output for the dmrpp code
@@ -244,23 +245,42 @@ std::vector<double> map_values(const GeoTransform &geotransform, const std::stri
 std::string tiff_filters(const TiffLayout &layout);
 
 /// The fillValue for missing (sparse) chunks of a band of DAP type 'type':
-/// GDAL's no-data value if the band has one, else 0, which is what GDAL
-/// returns for chunks that were never written. Integers are written as
+/// GDAL's no-data value for that band if it has one, else 0, which is what
+/// GDAL returns for chunks that were never written. Integers are written as
 /// integers; floats with enough digits to read back exactly; NaN as "nan".
-std::string fill_value_string(const TiffLayout &layout, libdap::Type type);
+std::string fill_value_string(const BandInfo &band, libdap::Type type);
+
+/// The DAP type the GDAL handler gives a band that GDAL reads as 'gdal_type'
+/// (a GDALGetDataTypeName() name), or dods_null_c when the handler converts
+/// the band to Float64 (Int8, 64-bit integers, complex, ...).
+libdap::Type handler_type_for_gdal(const std::string &gdal_type);
 
 /// Add the chunk information for every variable in 'dmrpp' from 'source':
 /// band_N arrays get one chunk per TIFF strip or tile (its shape, the TIFF's
 /// byte order, the tiff_filters()); chunks never written are left out and
 /// fillValue (fill_value_string()) stands in for them. northing and easting
 /// get their values (map_values()) embedded as dmrpp:missingdata. Call after
-/// apply_unsupported_policy(). Bands in separate planes (roadmap Phase 3)
-/// throw GeoDmrToDmrppError(ExitCode::kInternal).
+/// apply_unsupported_policy(). With PlanarConfiguration=2 each band_N gets the
+/// chunks of its own plane.
 void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp);
 
-/// Add the build_dmrpp_metadata attribute container (-M).
-/// Not implemented yet (roadmap Phase 3): throws GeoDmrToDmrppError(ExitCode::kInternal).
-[[noreturn]] void inject_production_metadata(const CmdArgs &args, dmrpp::DMRpp &dmrpp);
+/// The values of the build_dmrpp_metadata attribute container (-M).
+struct BuildMetadata {
+    std::string created;       ///< ISO 8601 UTC time, e.g. 2026-12-14T17:44:00Z
+    std::string configuration; ///< bes.conf used for the DMR (-c), minus BES.module.* lines; "" to leave out
+    std::string invocation;    ///< the command line; "" to leave out
+};
+
+/// Add the build_dmrpp_metadata attribute container to the dataset, as
+/// build_dmrpp -M does (build_dmrpp_util's inject_build_dmrpp_metadata_worker(),
+/// which this tool cannot link because it needs HDF5): created, build_dmrpp,
+/// bes, libdap, configuration and invocation, plus GeoDmrToDmrpp (this tool's
+/// version). A container already in the DMR is replaced.
+void add_build_dmrpp_metadata(dmrpp::DMRpp &dmrpp, const BuildMetadata &metadata);
+
+/// -M: add_build_dmrpp_metadata() with the time now, the -c configuration (if
+/// -c was given) and args.invocation.
+void inject_production_metadata(const CmdArgs &args, dmrpp::DMRpp &dmrpp);
 
 /// Serialize 'dmrpp' as a DMR++ with dmrpp:href 'href' to 'output' ("" or
 /// "-" for stdout). A file is written to a temporary name next to 'output'

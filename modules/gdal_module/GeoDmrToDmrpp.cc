@@ -50,11 +50,12 @@
 //      GDAL handler computes from the geotransform, get their values embedded.
 //   6. Writes the DMR++ with DMRpp::print_dmrpp() (write_dmrpp()).
 //
-// Status: roadmap Phase 2. Every step works for single-band GeoTIFFs, stripped
-// or tiled, uncompressed or LZW or Deflate (with or without predictor 2 or
-// 3), either byte order, classic TIFF or BigTIFF, with or without sparse
-// chunks. Bands in separate planes and -M production metadata (Phase 3) throw
-// "not implemented".
+// Status: roadmap Phase 3. Every step works for GeoTIFFs with one band, or
+// several bands in separate planes (PlanarConfiguration=2), stripped or
+// tiled, uncompressed or LZW or Deflate (with or without predictor 2 or 3),
+// either byte order, classic TIFF or BigTIFF, with or without sparse chunks;
+// -M adds the build_dmrpp_metadata provenance. Pixel-interleaved bands are
+// skipped (roadmap Phase 5).
 //
 // Exit codes: 0 DMR++ written (variables may have been skipped), 1 bad
 // input/usage, 2 unsupported TIFF layout (fail mode, or every band skipped),
@@ -65,11 +66,13 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <chrono>
 #include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <deque>
 #include <fstream>
 #include <iomanip>
@@ -85,6 +88,7 @@
 
 #include <libdap/Array.h>
 #include <libdap/BaseType.h>
+#include <libdap/D4Attributes.h>
 #include <libdap/D4Group.h>
 #include <libdap/D4ParserSax2.h>
 #include <libdap/Error.h>
@@ -108,7 +112,7 @@ using namespace std;
 
 namespace geo_dmr_to_dmrpp {
 
-const char *const kVersion = "0.4.0";
+const char *const kVersion = "0.5.0";
 
 // configure --enable-geodmrtodmrpp-fail-on-unsupported defines this in config.h.
 #ifndef GEODMRTODMRPP_FAIL_ON_UNSUPPORTED
@@ -365,6 +369,10 @@ CmdArgs parse_args(int argc, char **argv) {
     for (int i = 1; i < argc; ++i)
         rest.emplace_back(argv[i]);
 
+    // As build_dmrpp records it for -M: the words joined by spaces.
+    for (int i = 0; i < argc; ++i)
+        args.invocation += (i > 0 ? " " : "") + string(argv[i]);
+
     while (!rest.empty()) {
         string word = rest.front();
         rest.pop_front();
@@ -519,6 +527,18 @@ vector<string> band_variable_names(dmrpp::DMRpp &dmrpp) {
     return names;
 }
 
+libdap::Type handler_type_for_gdal(const string &gdal_type) {
+    // The types the GDAL handler (reader/gdal_utils.cc) keeps; it reads every
+    // other type into Float64.
+    static const map<string, libdap::Type, less<>> kept = {
+        {"Byte", libdap::dods_byte_c},       {"UInt16", libdap::dods_uint16_c},   {"Int16", libdap::dods_int16_c},
+        {"UInt32", libdap::dods_uint32_c},   {"Int32", libdap::dods_int32_c},     {"Float32", libdap::dods_float32_c},
+        {"Float64", libdap::dods_float64_c},
+    };
+    const auto i = kept.find(gdal_type);
+    return i == kept.end() ? libdap::dods_null_c : i->second;
+}
+
 namespace {
 
 string sample_format_name(unsigned int format) {
@@ -647,6 +667,21 @@ Problem band_type_mismatch(const string &band, const string &dmr_type, libdap::T
     return p;
 }
 
+Problem gdal_reads_other_type(const string &band, const BandInfo &info, libdap::Type tiff_type, const TiffLayout &l) {
+    const libdap::Type served = handler_type_for_gdal(info.gdal_type);
+    Problem p;
+    p.code = ExitCode::kUnsupported;
+    p.variables = {band};
+    p.reason = "GDAL reads " + band + " as " + info.gdal_type + ", but the file stores " +
+               libdap::type_name(tiff_type) + " samples (" + samples_text(l) + ")";
+    p.detail = "the GDAL handler serves GDAL's values (as " +
+               string(served == libdap::dods_null_c ? "Float64" : libdap::type_name(served)) +
+               "); a DMR++ serves the bytes as stored,\nso the two would differ";
+    p.supported = "bands GDAL reads as the samples the file stores";
+    p.fix = "gdal_translate -ot <Byte|UInt16|Int16|UInt32|Int32|Float32|Float64> <in>.tif <out>.tif";
+    return p;
+}
+
 Problem structure_mismatch(const vector<string> &variables, const string &reason) {
     Problem p;
     p.code = ExitCode::kMismatch;
@@ -700,6 +735,30 @@ void check_maps_present(libdap::D4Group *root, vector<Problem> &problems) {
     }
 }
 
+// Per band: GDAL must read the band as the samples the file stores
+// ('tiff_type'), or the GDAL handler and a DMR++ would serve different
+// values (unsupported). Then the DMR must declare that type (mismatch).
+void add_band_type_problems(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp, const vector<string> &bands,
+                            libdap::Type tiff_type, vector<Problem> &problems) {
+    const TiffLayout &l = source.layout();
+    for (const auto &band : bands) {
+        const unsigned int number = band_number(band);
+        if (number <= l.band_count) {
+            const BandInfo info = source.band_info(number);
+            if (handler_type_for_gdal(info.gdal_type) != tiff_type) {
+                problems.push_back(gdal_reads_other_type(band, info, tiff_type, l));
+                continue;
+            }
+        }
+        libdap::BaseType *btp = dmrpp.root()->var(band);
+        const bool is_array = btp && btp->type() == libdap::dods_array_c && btp->var();
+        const libdap::Type dmr_type = is_array ? btp->var()->type() : libdap::dods_null_c;
+        if (dmr_type != tiff_type)
+            problems.push_back(
+                band_type_mismatch(band, is_array ? libdap::type_name(dmr_type) : string("not an array"), tiff_type, l));
+    }
+}
+
 // The DMR's structure against the TIFF's size: what the GDAL handler makes
 // for a GeoTIFF and nothing else, so every variable gets chunks or values.
 void add_structure_problems(const TiffLayout &l, dmrpp::DMRpp &dmrpp, vector<Problem> &problems) {
@@ -748,16 +807,8 @@ vector<Problem> find_problems(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp)
     // A DMR that does not describe this TIFF.
     if (bands.size() != l.band_count)
         problems.push_back(band_count_mismatch(l, bands));
-    if (tiff_type != libdap::dods_null_c) {
-        for (const auto &band : bands) {
-            libdap::BaseType *btp = dmrpp.root()->var(band);
-            const bool is_array = btp && btp->type() == libdap::dods_array_c && btp->var();
-            const libdap::Type dmr_type = is_array ? btp->var()->type() : libdap::dods_null_c;
-            if (dmr_type != tiff_type)
-                problems.push_back(band_type_mismatch(
-                    band, is_array ? libdap::type_name(dmr_type) : string("not an array"), tiff_type, l));
-        }
-    }
+    if (tiff_type != libdap::dods_null_c)
+        add_band_type_problems(source, dmrpp, bands, tiff_type, problems);
     add_structure_problems(l, dmrpp, problems);
 
     return problems;
@@ -802,11 +853,6 @@ void apply_unsupported_policy(const string &file, const vector<Problem> &problem
 
 namespace {
 
-GeoDmrToDmrppError later_phase(const GeoChunkSource &source, const string &what, const string &phase) {
-    return GeoDmrToDmrppError(ExitCode::kInternal, what + " is not implemented yet (roadmap " + phase +
-                                             "); no DMR++ was written for '" + source.file_name() + "'");
-}
-
 dmrpp::DmrppArray &dmrpp_array(libdap::BaseType *btp) {
     if (btp == nullptr)
         throw GeoDmrToDmrppError(ExitCode::kInternal, "a DMR variable is missing (null)");
@@ -843,7 +889,7 @@ void add_band_chunks(const GeoChunkSource &source, unsigned int band, dmrpp::Dmr
     }
     if (sparse > 0) {
         da.set_uses_fill_value(true);
-        da.set_fill_value_string(fill_value_string(l, da.var()->type()));
+        da.set_fill_value_string(fill_value_string(source.band_info(band), da.var()->type()));
     }
 
     log_verbose(da.name() + ": " + to_string(chunks.size() - sparse) + " " + (l.tiled ? "tile" : "strip") + "(s) of " +
@@ -872,8 +918,8 @@ string tiff_filters(const TiffLayout &layout) {
     return compression;
 }
 
-string fill_value_string(const TiffLayout &layout, libdap::Type type) {
-    const double v = layout.has_nodata ? layout.nodata : 0.0;
+string fill_value_string(const BandInfo &band, libdap::Type type) {
+    const double v = band.has_nodata ? band.nodata : 0.0;
     switch (type) {
     case libdap::dods_float32_c:
     case libdap::dods_float64_c: {
@@ -906,13 +952,6 @@ vector<double> map_values(const GeoTransform &geotransform, const string &map, u
 
 void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp) {
     const TiffLayout &l = source.layout();
-
-    // Phases 1 and 2 handle single-band TIFFs: strips or tiles, uncompressed,
-    // LZW or Deflate, with or without a predictor. These passed
-    // find_problems(); Phase 3 adds them.
-    if (l.samples_per_pixel != 1)
-        throw later_phase(source, "a TIFF with bands in separate planes", "Phase 3");
-
     const GeoTransform gt = source.geotransform();
     libdap::D4Group *root = dmrpp.root();
     for (auto i = root->var_begin(), e = root->var_end(); i != e; ++i) {
@@ -937,10 +976,69 @@ void add_chunk_information(const GeoChunkSource &source, dmrpp::DMRpp &dmrpp) {
     }
 }
 
-[[noreturn]] void inject_production_metadata(const CmdArgs & /*args*/, dmrpp::DMRpp & /*dmrpp*/) {
-    // Roadmap Phase 3. build_dmrpp_util's inject_build_dmrpp_metadata() cannot
-    // be reused: build_dmrpp_util.cc needs HDF5.
-    throw GeoDmrToDmrppError(ExitCode::kInternal, "-M (production metadata) is not implemented yet (roadmap Phase 3)");
+namespace {
+
+void add_string_attribute(libdap::D4Attribute &container, const string &name, const string &value) {
+    auto attribute = make_unique<libdap::D4Attribute>(name, attr_str_c);
+    attribute->add_value(value);
+    container.attributes()->add_attribute_nocopy(attribute.release());
+}
+
+// ISO 8601 UTC, as build_dmrpp_util's what_time_is_it().
+string utc_now() {
+    const time_t now = chrono::system_clock::to_time_t(chrono::system_clock::now());
+    tm utc{};
+    gmtime_r(&now, &utc);
+    ostringstream os;
+    os << put_time(&utc, "%Y-%m-%dT%H:%M:%SZ");
+    return os.str();
+}
+
+// The -c configuration without the BES.module.* lines (library paths), as
+// build_dmrpp records it; "" without -c.
+string configuration_for_provenance(const CmdArgs &args) {
+    if (args.bes_conf.empty())
+        return "";
+    istringstream lines(TheBESKeys::TheKeys()->get_as_config());
+    string line;
+    string kept;
+    while (getline(lines, line)) {
+        if (line.find("BES.module.") == string::npos)
+            kept += line + "\n";
+    }
+    return kept;
+}
+
+} // namespace
+
+void add_build_dmrpp_metadata(dmrpp::DMRpp &dmrpp, const BuildMetadata &metadata) {
+    const char *const name = "build_dmrpp_metadata";
+    libdap::D4Attributes *attributes = dmrpp.root()->attributes();
+    // get(), not find(): find() searches depth first and gives up after the
+    // first container (the DMR's GLOBAL), so it misses later top-level ones.
+    if (attributes->get(name))
+        attributes->erase_named_attribute(name);
+
+    auto container = make_unique<libdap::D4Attribute>(name, attr_container_c);
+    add_string_attribute(*container, "created", metadata.created);
+    add_string_attribute(*container, "build_dmrpp", CVER);
+    add_string_attribute(*container, "bes", CVER);
+    add_string_attribute(*container, "libdap", string(libdap::libdap_name()) + "-" + libdap::libdap_version());
+    add_string_attribute(*container, "GeoDmrToDmrpp", kVersion);
+    if (!metadata.configuration.empty())
+        add_string_attribute(*container, "configuration", metadata.configuration);
+    if (!metadata.invocation.empty())
+        add_string_attribute(*container, "invocation", metadata.invocation);
+    attributes->add_attribute_nocopy(container.release());
+}
+
+void inject_production_metadata(const CmdArgs &args, dmrpp::DMRpp &dmrpp) {
+    BuildMetadata metadata;
+    metadata.created = utc_now();
+    metadata.configuration = configuration_for_provenance(args);
+    metadata.invocation = args.invocation;
+    add_build_dmrpp_metadata(dmrpp, metadata);
+    log_verbose("added build_dmrpp_metadata (-M)");
 }
 
 void write_dmrpp(dmrpp::DMRpp &dmrpp, const string &href, const string &output) {

@@ -254,23 +254,45 @@ void TiffChunkSource::read_gdal_info() {
         d_geotransform = GeoTransform();
     }
 
-    if (d_layout.band_count > 0) {
+    // Each band's type and no-data value, as the GDAL handler sees them
+    // (including any .aux.xml sidecar GDAL reads).
+    d_bands.clear();
+    for (unsigned int b = 1; b <= d_layout.band_count; ++b) {
+        GDALRasterBandH band = GDALGetRasterBand(h, static_cast<int>(b));
+        BandInfo info;
+        info.gdal_type = GDALGetDataTypeName(GDALGetRasterDataType(band));
         int has_nodata = 0;
-        double nodata = GDALGetRasterNoDataValue(GDALGetRasterBand(h, 1), &has_nodata);
-        d_layout.has_nodata = has_nodata != 0;
-        d_layout.nodata = d_layout.has_nodata ? nodata : 0.0;
+        const double nodata = GDALGetRasterNoDataValue(band, &has_nodata);
+        info.has_nodata = has_nodata != 0;
+        info.nodata = info.has_nodata ? nodata : 0.0;
+        d_bands.push_back(info);
     }
+}
+
+BandInfo TiffChunkSource::band_info(unsigned int band) const {
+    if (band < 1 || band > d_bands.size())
+        throw GeoDmrToDmrppError(ExitCode::kInternal, "band " + to_string(band) + " does not exist in '" + d_file +
+                                                          "' (" + to_string(d_bands.size()) + " band(s))");
+    return d_bands[band - 1];
 }
 
 vector<ChunkRecord> TiffChunkSource::chunks_for_band(unsigned int band) const {
     if (band < 1 || band > d_layout.band_count)
         throw GeoDmrToDmrppError(ExitCode::kInternal, "band " + to_string(band) + " does not exist in '" + d_file + "' (" +
                                                 to_string(d_layout.band_count) + " band(s))");
-    // Roadmap Phase 3: bands in separate planes, where band N's chunks follow
-    // those of bands 1..N-1.
-    if (d_layout.samples_per_pixel != 1)
-        throw GeoDmrToDmrppError(ExitCode::kInternal, "reading bands stored in separate planes in '" + d_file +
-                                                "' is not implemented yet (roadmap Phase 3)");
+    // One band per plane: SamplesPerPixel is 1, or PlanarConfiguration is 2
+    // and each sample (band) is stored as its own plane of chunks. Pixel-
+    // interleaved samples (find_problems() reports them) have no per-band
+    // chunks.
+    const unsigned int planes = d_layout.planar_config == PLANARCONFIG_SEPARATE ? d_layout.samples_per_pixel : 1;
+    if (d_layout.samples_per_pixel != 1 && planes == 1)
+        throw GeoDmrToDmrppError(ExitCode::kInternal, "TIFF file '" + d_file +
+                                                          "': its bands are pixel-interleaved; no chunk holds only band " +
+                                                          to_string(band));
+    if (band > planes)
+        throw GeoDmrToDmrppError(ExitCode::kBadInput, "TIFF file '" + d_file + "': GDAL reports " +
+                                                          to_string(d_layout.band_count) + " bands, but the file stores " +
+                                                          to_string(planes) + " plane(s)");
     if (d_layout.chunk_rows == 0 || d_layout.chunk_cols == 0)
         throw GeoDmrToDmrppError(ExitCode::kBadInput,
                                  "TIFF file '" + d_file + "': the image or its tiles have no rows or columns");
@@ -281,17 +303,19 @@ vector<ChunkRecord> TiffChunkSource::chunks_for_band(unsigned int band) const {
     // Strips are a column of chunks RowsPerStrip x ImageWidth; tiles a grid
     // of TileLength x TileWidth chunks, row by row. Tiles at the right and
     // bottom edges are stored full size and reach past the image; a last
-    // strip may be stored with only the rows that remain.
+    // strip may be stored with only the rows that remain. With separate
+    // planes the offset table holds plane 1's chunks, then plane 2's, ...
     const char *what = d_layout.tiled ? "tiles" : "strips";
     const uint64_t across = (uint64_t{d_layout.width} + d_layout.chunk_cols - 1) / d_layout.chunk_cols;
     const uint64_t down = (uint64_t{d_layout.height} + d_layout.chunk_rows - 1) / d_layout.chunk_rows;
     const uint64_t count = d_layout.tiled ? TIFFNumberOfTiles(tif) : TIFFNumberOfStrips(tif);
-    if (count != across * down)
+    if (count != across * down * planes)
         throw GeoDmrToDmrppError(
             ExitCode::kBadInput, "TIFF file '" + d_file + "': has " + to_string(count) + " " + what + ", but the image (" +
                            to_string(d_layout.height) + " x " + to_string(d_layout.width) + ") and " + what + " (" +
                            to_string(d_layout.chunk_rows) + " x " + to_string(d_layout.chunk_cols) + ") call for " +
-                           to_string(across * down));
+                           to_string(across * down * planes) +
+                           (planes > 1 ? " (" + to_string(planes) + " planes of " + to_string(across * down) + ")" : ""));
 
     // libtiff 4 returns 64-bit offsets and byte counts for TIFF and BigTIFF.
     const uint32_t offsets_tag = d_layout.tiled ? TIFFTAG_TILEOFFSETS : TIFFTAG_STRIPOFFSETS;
@@ -305,12 +329,14 @@ vector<ChunkRecord> TiffChunkSource::chunks_for_band(unsigned int band) const {
                            (d_layout.tiled ? "TileOffsets or TileByteCounts" : "StripOffsets or StripByteCounts") +
                            ": " + tiff_error_or("no reason given"));
 
+    const uint64_t per_plane = across * down;
+    const uint64_t first = (band - 1) * per_plane; // band 1 when there is one plane
     vector<ChunkRecord> chunks;
-    chunks.reserve(count);
-    for (uint64_t k = 0; k < count; ++k) {
+    chunks.reserve(per_plane);
+    for (uint64_t k = 0; k < per_plane; ++k) {
         ChunkRecord c;
-        c.offset = offsets[k];
-        c.nbytes = byte_counts[k];
+        c.offset = offsets[first + k];
+        c.nbytes = byte_counts[first + k];
         c.position = {(k / across) * d_layout.chunk_rows, (k % across) * d_layout.chunk_cols};
         chunks.push_back(c);
     }
