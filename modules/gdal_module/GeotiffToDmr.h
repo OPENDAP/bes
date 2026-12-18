@@ -52,6 +52,7 @@ struct CmdArgs {
 extern bool g_verbose;
 
 // Logging and usage
+std::string log_escape(const std::string &s);
 void log_verbose(const std::string &msg);
 void print_usage(std::ostream &os);
 
@@ -94,6 +95,7 @@ std::string validate_input(const std::string &input);
 
 // Step 2: BES configuration and command file
 std::string find_bes_lib_dir(const CmdArgs &args, const std::string &bes_exe);
+const std::string &conf_value(const std::string &value, const std::string &what);
 std::string make_bes_conf(const CmdArgs &args, const std::string &tmp, const std::string &root,
                           const std::string &lib_dir);
 std::string make_bescmd(const std::string &file_in_root);

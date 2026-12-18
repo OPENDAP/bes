@@ -36,6 +36,7 @@ using std::endl ;
 #include <libdap/DataDDS.h>
 
 #include <BESDebug.h>
+#include <BESLog.h>
 
 #include "get_ascii.h"
 #include "AsciiOutput.h"
@@ -67,7 +68,7 @@ namespace dap_asciival {
 void
 get_data_values_as_ascii(DDS *dds, ostream &strm)
 {
-    BESDEBUG("ascii", "In get_data_values_as_ascii; dataset name = " << dds->get_dataset_name() << endl );
+    BESDEBUG("ascii", "In get_data_values_as_ascii; dataset name = " << BESLog::sanitize_log_field(dds->get_dataset_name()) << endl );
     strm << "Dataset: " << dds->get_dataset_name() << "\n" ;
 
     DDS::Vars_iter i = dds->var_begin();
