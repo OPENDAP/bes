@@ -1386,15 +1386,15 @@ void FoDapCovJsonTransform::printReference(ostream *strm, string indent)
         *strm << child_indent3 << "\"csAxes\": [{" << endl;
         *strm << child_indent4 << "\"name\": {" << endl;
         if (axis_z_standardName =="") 
-            *strm << child_indent5 << "\"en\": \"" << axisVar_z.name << "\"" << endl;
+            *strm << child_indent5 << "\"en\": \"" << focovjson::escape_for_covjson(axisVar_z.name) << "\"" << endl;
         else 
-            *strm << child_indent5 << "\"en\": \"" << axis_z_standardName << "\"" << endl;
+            *strm << child_indent5 << "\"en\": \"" << focovjson::escape_for_covjson(axis_z_standardName) << "\"" << endl;
         *strm << child_indent4 << "}," << endl;
         if (axis_z_direction !="") 
-            *strm << child_indent4 << "\"direction\": \"" << axis_z_direction << "\","<<endl;
+            *strm << child_indent4 << "\"direction\": \"" << focovjson::escape_for_covjson(axis_z_direction) << "\","<<endl;
         if (axis_z_units !="") {
             *strm << child_indent4 << "\"units\": {" << endl;
-            *strm << child_indent5 << "\"symbol\": \"" << axis_z_units << "\"" << endl;
+            *strm << child_indent5 << "\"symbol\": \"" << focovjson::escape_for_covjson(axis_z_units) << "\"" << endl;
             *strm << child_indent4 << "}" << endl;
         }
         *strm << child_indent3 <<"}]"<<endl;
@@ -1419,27 +1419,27 @@ void FoDapCovJsonTransform::printParameters(ostream *strm, string indent)
     // Write down the parameter metadata
     *strm << indent << "\"parameters\": {" << endl;
     for(unsigned int i = 0; i < parameterCount; i++) {
-        *strm << child_indent1 << "\"" << parameters[i]->name << "\": {" << endl;
+        *strm << child_indent1 << "\"" << focovjson::escape_for_covjson(parameters[i]->name) << "\": {" << endl;
         *strm << child_indent2 << "\"type\": \"Parameter\"," << endl;
         *strm << child_indent2 << "\"description\": {" << endl;
 
         if(parameters[i]->longName.compare("") != 0) {
-            *strm << child_indent3 << "\"en\": \"" << parameters[i]->longName << "\"" << endl;
+            *strm << child_indent3 << "\"en\": \"" << focovjson::escape_for_covjson(parameters[i]->longName) << "\"" << endl;
         }
         else if(parameters[i]->standardName.compare("") != 0) {
-            *strm << child_indent3 << "\"en\": \"" << parameters[i]->standardName << "\"" << endl;
+            *strm << child_indent3 << "\"en\": \"" << focovjson::escape_for_covjson(parameters[i]->standardName) << "\"" << endl;
         }
         else {
-            *strm << child_indent3 << "\"en\": \"" << parameters[i]->name << "\"" << endl;
+            *strm << child_indent3 << "\"en\": \"" << focovjson::escape_for_covjson(parameters[i]->name) << "\"" << endl;
         }
 
         *strm << child_indent2 << "}," << endl;
         *strm << child_indent2 << "\"unit\": {" << endl;
         *strm << child_indent3 << "\"label\": {" << endl;
-        *strm << child_indent4 << "\"en\": \"" << parameters[i]->unit << "\"" << endl;
+        *strm << child_indent4 << "\"en\": \"" << focovjson::escape_for_covjson(parameters[i]->unit) << "\"" << endl;
         *strm << child_indent3 << "}," << endl;
         *strm << child_indent3 << "\"symbol\": {" << endl;
-        *strm << child_indent4 << "\"value\": \"" << parameters[i]->unit << "\"," << endl;
+        *strm << child_indent4 << "\"value\": \"" << focovjson::escape_for_covjson(parameters[i]->unit) << "\"," << endl;
         *strm << child_indent4 << "\"type\": \"http://www.opengis.net/def/uom/UCUM/\"" << endl;
         *strm << child_indent3 << "}" << endl;
         *strm << child_indent2 << "}," << endl;
@@ -1450,7 +1450,7 @@ void FoDapCovJsonTransform::printParameters(ostream *strm, string indent)
         // mapped to a URI like this: http://vocab.nerc.ac.uk/standard_name/<standard_name>.
         // If the standard_name is not present, omit the id.
         if(parameters[i]->standardName.compare("") != 0) {
-            *strm << child_indent3 << "\"id\": \"http://vocab.nerc.ac.uk/standard_name/" << parameters[i]->standardName << "/\"," << endl;
+            *strm << child_indent3 << "\"id\": \"http://vocab.nerc.ac.uk/standard_name/" << focovjson::escape_for_covjson(parameters[i]->standardName) << "/\"," << endl;
         }
 
         // Per Jon Blower:
@@ -1461,13 +1461,13 @@ void FoDapCovJsonTransform::printParameters(ostream *strm, string indent)
         *strm << child_indent3 << "\"label\": {" << endl;
 
         if(parameters[i]->longName.compare("") != 0) {
-            *strm << child_indent4 << "\"en\": \"" << parameters[i]->longName << "\"" << endl;
+            *strm << child_indent4 << "\"en\": \"" << focovjson::escape_for_covjson(parameters[i]->longName) << "\"" << endl;
         }
         else if(parameters[i]->standardName.compare("") != 0) {
-            *strm << child_indent4 << "\"en\": \"" << parameters[i]->standardName << "\"" << endl;
+            *strm << child_indent4 << "\"en\": \"" << focovjson::escape_for_covjson(parameters[i]->standardName) << "\"" << endl;
         }
         else {
-            *strm << child_indent4 << "\"en\": \"" << parameters[i]->name << "\"" << endl;
+            *strm << child_indent4 << "\"en\": \"" << focovjson::escape_for_covjson(parameters[i]->name) << "\"" << endl;
         }
 
         *strm << child_indent3 << "}" << endl;
@@ -1539,7 +1539,7 @@ void FoDapCovJsonTransform::printRanges(ostream *strm, string indent)
 
         // @TODO NEEDS REFACTORING FOR BES ISSUE #244
         // https://github.com/OPENDAP/bes/issues/244
-        *strm << child_indent1 << "\"" << parameters[i]->name << "\": {" << endl;
+        *strm << child_indent1 << "\"" << focovjson::escape_for_covjson(parameters[i]->name) << "\": {" << endl;
         *strm << child_indent2 << "\"type\": \"NdArray\"," << endl;
         *strm << child_indent2 << "\"dataType\": \"" << dataType << "\", " << endl;
 

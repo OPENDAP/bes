@@ -89,7 +89,7 @@ HDFCFUtil::insert_map(std::map<std::string,std::string>& m, string key, string v
         m.erase(key);
         ret = m.insert(make_pair(key, val));
         if(ret.second == false){
-            BESDEBUG("h4","insert_map():insertion failed on Key=" << key << " Val=" << val << endl);
+            BESDEBUG("h4","insert_map():insertion failed on Key=" << BESLog::sanitize_log_field(key) << " Val=" << BESLog::sanitize_log_field(val) << endl);
         }
     }
     return ret.second;

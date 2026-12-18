@@ -1560,6 +1560,31 @@ void FONcTransform::check_and_obtain_dimensions_internal(D4Group *grp) {
     }
 
 }
+
+// For the cases when the stride is not 1,we may also support the direct chunk IO. 
+bool FONcTransform::non_contiguous_subset_dio(Array* t_a) const{
+
+    // Obtain the chunk dimension sizes
+    Array::var_storage_info dmrpp_vs_info = t_a->get_var_storage_info();
+    vector<size_t> chunk_dim_sizes = dmrpp_vs_info.chunk_dims;
+    
+    // If the stride is not 1,no direct chunk IO except for the following special case:
+    // Only the first dimension's stride is not 1 and the first dimension size of a chunk is 1.
+    // This will cover some NASA subset cases. 
+    if (chunk_dim_sizes.at(0) == 1) {
+        Array::Dim_iter di = t_a->dim_begin(); 
+        Array::Dim_iter de = t_a->dim_end();
+        di++;
+        for (; di != de; di++) {
+            if (t_a->dimension_stride_ll (di, true) != 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
 void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, const vector<string>& unlimited_dimnames) const {
 
     // The last check to see if the direct io can be done is to check if
@@ -1578,7 +1603,7 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
     if (partial_subset_array) {
 
         bool no_dio = false;
-        // If the stride is not 1,no direct chunk IO.
+
         di = t_a->dim_begin();
         for (; di != de; di++) {
             if (t_a->dimension_stride_ll (di, true) != 1) {
@@ -1589,14 +1614,15 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
             }
         }
         if (no_dio) {
-            t_a->set_dio_flag(false);   
+            if (!non_contiguous_subset_dio(t_a))
+                t_a->set_dio_flag(false);   
             return;
         }
-    
+
         // Obtain the chunk dimension sizes 
         Array::var_storage_info dmrpp_vs_info = t_a->get_var_storage_info();
         vector<size_t> chunk_dim_sizes = dmrpp_vs_info.chunk_dims;
-    
+ 
         // If the dimension is not unlimited and the subset size is smaller than a chunk size, no direct chunk IO.
         di = t_a->dim_begin();
         int dim_rank_count = 0;

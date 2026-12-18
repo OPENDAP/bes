@@ -1280,6 +1280,8 @@ void FONcArray::write_direct_subset_io_data(int ncid) {
 
     vector<size_t> orig_var_start;
     auto di = d_a->dim_begin();
+    size_t orig_var_first_dim_stride = d_a->dimension_stride_ll(di,true);
+
     auto de = d_a->dim_end();
     for (; di != de; di++) 
         orig_var_start.push_back(d_a->dimension_start_ll (di, true));
@@ -1314,14 +1316,24 @@ void FONcArray::write_direct_subset_io_data(int ncid) {
 #endif
 
         vector<size_t> new_chunk_coords(d_ndims);   
-        for (unsigned int i = 0; i<d_ndims;i++) {
-            new_chunk_coords[i] = vci.chunk_coords[i] - orig_var_start[i];
+        
+        if (orig_var_first_dim_stride == 1) {
+            for (unsigned int i = 0; i<d_ndims;i++) 
+                new_chunk_coords[i] = vci.chunk_coords[i] - orig_var_start[i];
+        }
+        else { 
+            new_chunk_coords[0] = (vci.chunk_coords[0] -orig_var_start[0])/orig_var_first_dim_stride - orig_var_start[0];
+            for (unsigned int i = 1; i<d_ndims;i++) 
+                new_chunk_coords[i] = vci.chunk_coords[i] - orig_var_start[i];
+        }
 #if !NDEBUG
+        for (unsigned int i = 0; i<d_ndims;i++) {
             BESDEBUG("fonc", "FONcArray() - chunk_coords[" << i <<"]="<< vci.chunk_coords[i] <<endl);
             BESDEBUG("fonc", "FONcArray() - orig_var_start[" << i <<"]="<< orig_var_start[i] <<endl);
             BESDEBUG("fonc", "FONcArray() - new_chunk_coords[" << i <<"]="<< new_chunk_coords[i] <<endl);
-#endif
         }
+#endif
+
 
         stax = nc4_write_chunk(ncid, d_varid, vci.filter_mask, vci.chunk_coords.size(), (const size_t *)(new_chunk_coords.data()),vci.chunk_buffer_size, chunk_buf);
         delete[] chunk_buf;
