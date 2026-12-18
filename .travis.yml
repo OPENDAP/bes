@@ -64,7 +64,8 @@ env:
     # Should the BES build with the NCML handler? This is here to round up build errors. Set this
     # to the 'configure' script option (--disable-ncml) to disable it.
     # jhrg 12/2/25
-    - CONFIGURE_OPTIONS=--disable-ncml
+    # Enable the Redis cache in the NgapOwnedContainer classes. jhrg 12/18/26
+    - CONFIGURE_OPTIONS="--disable-ncml --enable-redis-cache"
     - TESTSUITEFLAGS=-j7
     # Change this when libdap version numbers change
     - LIBDAP_RPM_VERSION=3.22.1-0
