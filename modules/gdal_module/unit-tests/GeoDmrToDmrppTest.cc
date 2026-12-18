@@ -57,6 +57,7 @@
 #include <string>
 #include <vector>
 
+#include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -236,11 +237,17 @@ public:
         d_path = buf.data();
     }
     ~ScratchDir() {
-        // Remove what the tests write; they create no subdirectories except
-        // the one test_qc_input_file_not_regular makes.
-        for (const char *name : {"in.tif", "short.tif", "bad.tif", "big.tif", "out.dmrpp", "a_dir", "bad.dmr"}) {
-            string p = d_path + "/" + name;
-            ::remove(p.c_str());
+        // Remove everything the tests wrote, whatever its name, so the build
+        // directory is clean for 'make distcheck'. Tests make only files and
+        // empty directories (test_qc_input_file_not_regular), which remove()
+        // deletes.
+        if (DIR *dir = ::opendir(d_path.c_str())) {
+            while (const struct dirent *entry = ::readdir(dir)) {
+                const string name = entry->d_name;
+                if (name != "." && name != "..")
+                    ::remove((d_path + "/" + name).c_str());
+            }
+            ::closedir(dir);
         }
         ::rmdir(d_path.c_str());
     }
