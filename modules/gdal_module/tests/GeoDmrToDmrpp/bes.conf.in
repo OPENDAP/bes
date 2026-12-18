@@ -1,0 +1,32 @@
+# BES configuration for the GeoDmrToDmrpp data-equality tests (../testsuite.at,
+# AT_GEODMRTODMRPP_DATA_TEST). The test writes bes.conf from this file in its
+# working directory, replacing @BUILD@ with abs_top_builddir and @ROOT@ with
+# that directory, which holds a copy of the GeoTIFF and the DMR++ built for it.
+# The GDAL handler serves the .tif and the dmrpp handler the .dmrpp, so the two
+# data responses can be compared.
+
+BES.LogName = ./bes.log
+
+BES.modules = dap,cmd,gdal,dmrpp
+BES.module.dap = @BUILD@/dap/.libs/libdap_module.so
+BES.module.cmd = @BUILD@/xmlcommand/.libs/libdap_xml_module.so
+BES.module.gdal = @BUILD@/modules/gdal_module/.libs/libgdal_module.so
+BES.module.dmrpp = @BUILD@/modules/dmrpp_module/.libs/libdmrpp_module.so
+
+BES.Catalog.catalog.RootDirectory = @ROOT@
+BES.Data.RootDirectory = /dev/null
+BES.Catalog.catalog.TypeMatch = gdal:.*\.(tif|TIF)$;
+BES.Catalog.catalog.TypeMatch += dmrpp:.*\.dmrpp$;
+
+BES.Info.Type = xml
+BES.Container.Persistence = strict
+BES.ProcessManagerMethod = multiple
+BES.DefaultResponseMethod = POST
+
+BES.UncompressCache.dir = /tmp
+BES.UncompressCache.prefix = uncompress_cache
+BES.UncompressCache.size = 500
+
+# The dmrpp handler requires this key. The DMR++ points at the GeoTIFF with a
+# file:// URL under the catalog root, which is always allowed.
+AllowedHosts = ^https?:\/\/localhost(:8080)?\/.*$
