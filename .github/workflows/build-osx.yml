@@ -77,7 +77,8 @@ jobs:
                        libgeotiff \
                        libtool \
                        groff \
-                       openssl
+                       openssl \
+                       zstd
         shell: bash
       - name: Install hyrax-dependencies
         run: |
