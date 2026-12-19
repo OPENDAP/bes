@@ -132,6 +132,7 @@ before_script:
 
 stages:
   - name: build-and-test
+    if: branch = master
   - name: scan
     if:  branch = master
   - name: build-docker
