@@ -50,6 +50,8 @@ addons:
       - grep
       - libfl-dev   # needed for focal, but not xenial. jhrg 1/18/24
       - openjdk-21-jdk-headless
+      #
+      - libhiredis-dev  # needed for Redis caching. kln 12/1/26
 
 git:
   depth: 1
@@ -62,7 +64,8 @@ env:
     # Should the BES build with the NCML handler? This is here to round up build errors. Set this
     # to the 'configure' script option (--disable-ncml) to disable it.
     # jhrg 12/2/25
-    - CONFIGURE_OPTIONS=--disable-ncml
+    # Enable the Redis cache in the NgapOwnedContainer classes. jhrg 12/18/26
+    - CONFIGURE_OPTIONS="--disable-ncml --enable-redis-cache"
     - TESTSUITEFLAGS=-j7
     # Change this when libdap version numbers change
     - LIBDAP_RPM_VERSION=3.22.1-0
@@ -129,6 +132,7 @@ before_script:
 
 stages:
   - name: build-and-test
+    if: branch = master
   - name: scan
     if:  branch = master
   - name: build-docker
@@ -197,7 +201,7 @@ jobs:
           echo "BUILDING: $BES_BUILD"
           echo "branch name ${TRAVIS_PULL_REQUEST_BRANCH:-$TRAVIS_BRANCH}"
           export DOCKER_NAME="bes_core"
-          export BUILDER_BASE_IMAGE="opendap/rocky9_hyrax_builder:latest"
+          export BUILDER_BASE_IMAGE="opendap/rocky9_hyrax_builder:hiredis"
           export FINAL_BASE_IMAGE="rockylinux:9"
           export DIST=el9
           export OS=rocky9
@@ -246,7 +250,7 @@ jobs:
         - export STAGE=hyrax-olfs
         - echo $STAGE
         - autoreconf --force --install --verbose
-        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --with-build=$BES_BUILD_NUMBER
+        - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-redis-cache --with-build=$BES_BUILD_NUMBER
         - ./travis/trigger-olfs-build.sh
 
 

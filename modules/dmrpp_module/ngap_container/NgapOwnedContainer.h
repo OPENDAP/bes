@@ -35,6 +35,12 @@
 #include "MemoryCache.h"
 #include "NgapApi.h"
 
+// ENABLE_REDIS_CACHE comes from config.h (configure --enable-redis-cache). Every file
+// that includes this header must include config.h first.
+#ifdef ENABLE_REDIS_CACHE
+#include "RedisCache.h"
+#endif
+
 namespace http {
 class RemoteResource;
 }
@@ -85,7 +91,10 @@ class NgapOwnedContainer : public BESContainer {
     static long long d_dmrpp_file_cache_purge_size_mb;
     static std::string d_dmrpp_file_cache_dir;
 
-    static FileCache d_dmrpp_file_cache;
+    static FileCache d_dmrpp_file_cache;    // TODO Move this into the #ifdef below jhrg 12/4/26
+#ifdef ENABLE_REDIS_CACHE
+    static RedisCache d_dmrpp_redis_cache;
+#endif
 
     bool get_dmrpp_from_cache_or_remote_source(std::string &dmrpp_string) const;
     static NgapApi::DataAccessUrls extract_s3_data_urls_from_dmrpp(const std::string &dmrpp_string);

@@ -2,3 +2,32 @@ This directory holds files used to test the NgapOwnedContainer class
 of the Hyrax/bes circa version 1.17.0.
 
 jhrg 5/17/24
+
+Update. We now use Redis as a lock manager for a file cache that uses
+AWS EFS. This feature requires the --enable-redis-cache configure option
+and its tests require that the redis server be running. To start and
+stop a local redis server, do the following:
+
+# start (in the background, nothing written to disk)
+redis-server --bind 127.0.0.1 --port 6379 --save '' --appendonly no --daemonize yes
+
+redis-cli ping            # should print PONG
+
+# run the tests
+cd modules/dmrpp_module && make check
+# or: ngap_container/unit-tests/NgapOwnedContainerTest -d   (prints "Skipping ..." if it can't connect)
+
+# stop
+redis-cli shutdown nosave
+
+To check the keys in the server once the tests are done:
+
+redis-cli --scan --pattern 'ngap-dmrpp-unit-test-*' | wc -l
+
+There should be none.
+
+and
+
+redis-cli --scan --pattern 'ngap-dmrpp-unit-test-*' | xargs redis-cli del
+
+To check for keys left by a crashed server.
