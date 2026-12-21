@@ -155,3 +155,37 @@ m4_define([AT_GEODMRTODMRPP_DATA_TEST], [dnl
 
     AT_CLEANUP
 ])
+
+# _AT_GET_DMRPP_GEOTIFF_VARS: shell variables for the get_dmrpp_geotiff tests.
+# The script is run from the source tree (it is not built); it finds the two
+# tools through GEOTIFFTODMR and GEODMRTODMRPP, and gets besstandalone and the
+# BES configuration (module paths) as the GeotiffToDmr tests do.
+m4_define([_AT_GET_DMRPP_GEOTIFF_VARS], [dnl
+    _AT_GEODMRTODMRPP_VARS
+    gdg=$abs_top_srcdir/modules/gdal_module/get_dmrpp_geotiff
+    GEOTIFFTODMR=$abs_top_builddir/modules/gdal_module/GeotiffToDmr
+    GEODMRTODMRPP=$GeoDmrToDmrpp
+    export GEOTIFFTODMR GEODMRTODMRPP
+    gdg_besstandalone=$abs_top_builddir/standalone/besstandalone
+    gdg_conf=$abs_builddir/$bes_conf
+])
+
+# AT_GET_DMRPP_GEOTIFF_SAME_AS_TWO_STEPS(<fixture in ../data>)
+#
+# The one-step script writes the same DMR++ (and, with --dmr, the same DMR)
+# as running GeotiffToDmr and then GeoDmrToDmrpp by hand.
+m4_define([AT_GET_DMRPP_GEOTIFF_SAME_AS_TWO_STEPS], [dnl
+
+    AT_SETUP([get_dmrpp_geotiff: same as the two steps: $1])
+    AT_KEYWORDS([GeoDmrToDmrpp get_dmrpp_geotiff])
+    _AT_GET_DMRPP_GEOTIFF_VARS
+
+    AT_CHECK([cp $gdd_module/data/$1 .])
+    AT_CHECK([$GEOTIFFTODMR --besstandalone $gdg_besstandalone --bes-conf $gdg_conf -o two.dmr $1])
+    AT_CHECK([$GEODMRTODMRPP -f $1 -r two.dmr -u https://example.com/$1 -c $gdg_conf -o two.dmrpp])
+    AT_CHECK([$gdg -f $1 --besstandalone $gdg_besstandalone -c $gdg_conf -u https://example.com/$1 --dmr one.dmr -o one.dmrpp])
+    AT_CHECK([diff two.dmr one.dmr])
+    AT_CHECK([diff two.dmrpp one.dmrpp])
+
+    AT_CLEANUP
+])

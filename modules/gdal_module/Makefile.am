@@ -76,6 +76,9 @@ GeotiffToDmr_LDADD = $(GDAL_PROG_LDFLAGS)
 if BUILD_GEODMRTODMRPP
 
 bin_PROGRAMS += GeoDmrToDmrpp
+
+# get_dmrpp_geotiff: shell script that runs GeotiffToDmr, then GeoDmrToDmrpp.
+dist_bin_SCRIPTS = get_dmrpp_geotiff
 noinst_LTLIBRARIES = libgeodmrtodmrpp.la
 
 GEODMRTODMRPP_INCLUDES = $(AM_CPPFLAGS) $(TIFF_CFLAGS) -I$(top_srcdir)/xmlcommand -I$(top_srcdir)/http \
@@ -147,7 +150,7 @@ module_DATA = gdal.conf
 gdal.conf: gdal.conf.in $(top_builddir)/config.status
 	sed -e "s%[@]bes_modules_dir[@]%${lib_besdir}%" $< > gdal.conf
 
-EXTRA_DIST = data gdal.conf.in README
+EXTRA_DIST = data gdal.conf.in README get_dmrpp_geotiff
 
 # Sample data primaries for install
 sample_datadir = $(datadir)/hyrax/data/gdal

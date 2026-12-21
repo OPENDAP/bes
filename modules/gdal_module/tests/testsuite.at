@@ -406,3 +406,65 @@ AT_GEODMRTODMRPP_DATA_TEST([SP27GTIF.TIF, northing subset],
     [SP27GTIF.TIF], [tests/GeotiffToDmr/SP27GTIF.TIF.dmr.baseline], [/northing@<:@920:928@:>@])
 AT_GEODMRTODMRPP_DATA_TEST([cea.tif, easting with stride],
     [cea.tif], [tests/GeoDmrToDmrpp/cea.tif.dmr], [/easting@<:@3:7:513@:>@])
+
+# get_dmrpp_geotiff: the one-step script (../get_dmrpp_geotiff) that runs
+# GeotiffToDmr and then GeoDmrToDmrpp. Exit codes: GeoDmrToDmrpp's, plus 5
+# when GeotiffToDmr cannot build the DMR.
+AT_SETUP([get_dmrpp_geotiff: --help])
+AT_KEYWORDS([GeoDmrToDmrpp get_dmrpp_geotiff])
+_AT_GET_DMRPP_GEOTIFF_VARS
+AT_CHECK([$gdg --help | head -1], [0], [Usage: get_dmrpp_geotiff -f TIFF @<:@options@:>@
+])
+AT_CLEANUP
+
+AT_SETUP([get_dmrpp_geotiff: --version names the script and both tools])
+AT_KEYWORDS([GeoDmrToDmrpp get_dmrpp_geotiff])
+_AT_GET_DMRPP_GEOTIFF_VARS
+AT_CHECK([$gdg --version], [0], [stdout])
+AT_CHECK([grep -c "^get_dmrpp_geotiff \|GeotiffToDmr\|^GeoDmrToDmrpp " stdout], [0], [3
+])
+AT_CLEANUP
+
+AT_SETUP([get_dmrpp_geotiff: no -f is a usage error])
+AT_KEYWORDS([GeoDmrToDmrpp get_dmrpp_geotiff error])
+_AT_GET_DMRPP_GEOTIFF_VARS
+AT_CHECK([$gdg -o out.dmrpp], [1], [], [get_dmrpp_geotiff: error: no GeoTIFF given; use -f TIFF (see --help)
+])
+AT_CHECK([test ! -e out.dmrpp])
+AT_CLEANUP
+
+AT_SETUP([get_dmrpp_geotiff: a missing GeoTIFF is bad input])
+AT_KEYWORDS([GeoDmrToDmrpp get_dmrpp_geotiff error])
+_AT_GET_DMRPP_GEOTIFF_VARS
+AT_CHECK([$gdg -f no-such.tif -o out.dmrpp], [1], [], [get_dmrpp_geotiff: error: cannot read the GeoTIFF 'no-such.tif'
+])
+AT_CLEANUP
+
+AT_GET_DMRPP_GEOTIFF_SAME_AS_TWO_STEPS([cea.tif])
+AT_GET_DMRPP_GEOTIFF_SAME_AS_TWO_STEPS([cea3_planar_sparse.tif])
+
+# GeoDmrToDmrpp's exit status comes through: a JPEG copy of cea.tif is
+# unsupported (2), and no DMR++ is written.
+AT_SETUP([get_dmrpp_geotiff: unsupported compression exits 2])
+AT_KEYWORDS([GeoDmrToDmrpp get_dmrpp_geotiff error])
+_AT_GET_DMRPP_GEOTIFF_VARS
+AT_SKIP_IF([! command -v gdal_translate > /dev/null 2>&1])
+AT_CHECK([gdal_translate -q -co COMPRESS=JPEG $gdd_module/data/cea.tif in.tif])
+AT_CHECK([$gdg -f in.tif --besstandalone $gdg_besstandalone -c $gdg_conf -o out.dmrpp], [2], [], [stderr])
+AT_CHECK([grep -F "Reason:    Compression=7 (JPEG)" stderr], [0], [ignore])
+AT_CHECK([test ! -e out.dmrpp])
+AT_CLEANUP
+
+# A BES that returns no DMR: GeotiffToDmr fails (2), the script exits 5.
+AT_SETUP([get_dmrpp_geotiff: no DMR from the BES exits 5])
+AT_KEYWORDS([GeoDmrToDmrpp get_dmrpp_geotiff error])
+_AT_GET_DMRPP_GEOTIFF_VARS
+AT_CHECK([cp $gdd_module/data/cea.tif .])
+AT_DATA([fake-bes], [[#!/bin/sh
+echo "something went wrong"
+]])
+AT_CHECK([chmod +x fake-bes])
+AT_CHECK([$gdg -f cea.tif --besstandalone ./fake-bes -c $gdg_conf -o out.dmrpp], [5], [], [stderr])
+AT_CHECK([grep -F "get_dmrpp_geotiff: error: GeotiffToDmr could not build the DMR for 'cea.tif' (exit 2)" stderr], [0], [ignore])
+AT_CHECK([test ! -e out.dmrpp])
+AT_CLEANUP
