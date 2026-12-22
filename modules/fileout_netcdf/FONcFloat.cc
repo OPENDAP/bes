@@ -60,7 +60,7 @@ FONcFloat::FONcFloat( BaseType *b )
 /** @brief Destructor that cleans up this instance
  *
  * The DAP Float32 instance does not belong to the FONcFloat instance, so it
- * is not deleted up.
+ * is not deleted.
  */
 FONcFloat::~FONcFloat()
 {

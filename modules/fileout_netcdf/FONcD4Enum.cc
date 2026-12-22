@@ -34,10 +34,10 @@
 #include "FONcUtils.h"
 #include "FONcAttributes.h"
 
-/** @brief Constructor for FONcD4Enum that takes a DAP D4Enum32
+/** @brief Constructor for FONcD4Enum that takes a DAP D4Enum
  *
  * This constructor takes a DAP BaseType and makes sure that it is a DAP
- * D4Enum32 instance. If not, it throws an exception
+ * D4Enum instance. If not, it throws an exception
  *
  * @param b A DAP BaseType that should be a D4Enum
  * @throws BESInternalError if the BaseType is not a D4Enum
@@ -77,7 +77,7 @@ FONcD4Enum::define( int ncid )
     {
 
         d_varname = FONcUtils::gen_name(d_embed, d_varname, d_orig_varname);
-        BESDEBUG("fonc", "FONcBaseType::define - defining '" << d_varname << "'" << endl);
+        BESDEBUG("fonc", "FONcD4Enum::define - defining '" << d_varname << "'" << endl);
         int stax = nc_def_var(ncid, d_varname.c_str(), d_nc_enum_type_id, 0, nullptr, &d_varid);
         if (stax != NC_NOERR) {
             string err = (string) "fileout.netcdf - " + "Failed to define variable " + d_varname;
@@ -187,9 +187,9 @@ FONcD4Enum::write( int ncid )
     BESDEBUG( "fonc", "FONcD4Enum::done write for var " << d_varname << endl ) ;
 }
 
-/** @brief returns the name of the DAP D4Enum32
+/** @brief returns the name of the DAP D4Enum
  *
- * @returns The name of the DAP D4Enum32
+ * @returns The name of the DAP D4Enum
  */
 string
 FONcD4Enum::name()

@@ -213,7 +213,7 @@ void FONcArray::convert(vector<string> embed, bool _dap4, bool is_dap4_group) {
             }
         }
 
-        // For the string array that the last dimension holds only one element, 
+        // If the longest string in the array has at most one character,
         // we don't need to add the extra dimension, otherwise, need to add one. 
         // KY 2026-08-05
         if (char_max_last_dim_length >1)
@@ -309,7 +309,7 @@ void FONcArray::convert_dimension_info(const std::vector<std::string> &embed) {
         // Set COMPRESSION CHUNK SIZE for each dimension.
         // Make the chunk size reasonable for 1-D case.
         // For the 1-D case, the MAX_CHUNK_SIZE(1K) is too small if the array size is too big.
-        // We increase the chunk size to 64K if the number of elements is >64K and less than  16M.
+        // We increase the chunk size to 64K if the number of elements is >=64K and <=16M.
         // If the number of elements is >16M, we set the chunk size to 1M.
         // KY 2023-01-31
         if (d_a->dimensions() == 1) {
@@ -383,7 +383,7 @@ void FONcArray::convert_dimension_info(const std::vector<std::string> &embed) {
     // too many chunks.
 
     // Chunk size is not set when the number of dimension is >2. It is set here.
-    // When the number of higher than 2 dimension sizes is <max_num_higher_chunks(512 now), we start increasing the higher chunk dimension size. 
+    // When the product of the higher dimension sizes is >max_num_higher_chunks(512 now), we start increasing the higher chunk dimension size. 
     // KY 2023-01-29
     if (d_a->dimensions() >2) {
 
@@ -433,7 +433,7 @@ void FONcArray::convert_dimension_info(const std::vector<std::string> &embed) {
             
 
         // Now if our chunk size is already 1M and there are still too many chunks in this big array. 
-        // We may increase the chunk size. 512 is the current maximum number of chunks.
+        // We may increase the chunk size. 512 is the current maximum number of chunks along the higher dimensions.
 
         size_t higher_dimension_size = 1;
         size_t total_higher_dim_chunk_size = 1;
@@ -507,7 +507,19 @@ FONcArray::find_dim(const vector<string> &embed, const string &name, int64_t siz
                     vector<string> tmp;
                     return find_dim(tmp, ename, size);
                 }
-                string err = "fileout_netcdf: dimension found with the same name, but different size";
+                string err = "fileout_netcdf: dimension found with the same name, but different size.\n";
+                string dim_name = (*i)->name();
+                string first_dim_size = to_string((*i)->size());
+                string current_dim_size = to_string(size);
+                err = err + "The dimension name: " + dim_name +'\n';
+                err = err + "The dimension size before: " + first_dim_size + '\n';
+                err = err + "The dimension size current: " + current_dim_size + '\n';
+                string err_more = "If the request is a DAP4 expression constraint such as ";
+                err_more = err_more + "/lat;/lon;/var[0:1][0:2] " + "\n";
+                err_more +="You may check if lat and lon are also dimension names. If this is the case, the expression constraint may be changed to:\n";
+                err_more +="/lat=[0:1];/lon=[0:2];/lat;/lon;/var\n";
+                err += err_more;
+
                 throw BESInternalError(err, __FILE__, __LINE__);
             }
         }
@@ -571,7 +583,7 @@ void FONcArray::define(int ncid) {
 
     if (!d_defined && !d_dont_use_it) {
 
-        BESDEBUG("fonc", "FONcArray::define() - defining array ' defined already: " << d_varname << "'" << endl);
+        BESDEBUG("fonc", "FONcArray::define() - array not yet defined, defining: '" << d_varname << "'" << endl);
 
         // If not defined DAP4 dimensions(mostly DAP2 or DAP4 no groups)
         if (false == d4_def_dim) {
@@ -902,7 +914,7 @@ void FONcArray::write(int ncid) {
     BESDEBUG("fonc", "FONcArray::write() BEGIN  var type: " << d_array_type << " " << endl);
 
     if (d_dont_use_it) {
-        BESDEBUG("fonc", "FONcTransform::write not using variable " << d_varname << endl);
+        BESDEBUG("fonc", "FONcArray::write() - not using variable " << d_varname << endl);
         return;
     }
 
@@ -920,11 +932,10 @@ void FONcArray::write(int ncid) {
         // array. jhrg 6/4/21
 
         // More info: In FONcArray::convert() for arrays of NC_CHAR, even though the
-        // libdap::Array variable has M dimension (e.g., 2) d_ndims will be M+1. The
-        // additional dimension is there because each character is actually a string,
-        // so the code needs to store both the character and a null terminator. This
-        // might be a mistake in the data model - using String for CHAR might not be
-        // the best plan. Right now, it's what we have. jhrg 10/3/22
+        // libdap::Array variable has M dimension (e.g., 2) d_ndims will be M+1 when the
+        // longest string has more than one character. The additional dimension holds the
+        // characters of each string plus a null terminator, so its size is the length of
+        // the longest string + 1. jhrg 10/3/22
 
         write_string_array(ncid);
     }
@@ -960,15 +971,12 @@ void FONcArray::write_for_nc3_types(int ncid) {
             // detects the original variable was of type Byte and typecasts
             // each data value to a short.
             if (element_type == dods_byte_c || element_type == dods_uint8_c) {
-                // The data is retrieved in the define mode. So no need to do it here.
-                // Comment out for the time being.
-                // Uncomment to reduce the memory print. the meory is not allocated in the define mode.
                 if (d_is_dap4)
                     d_a->intern_data();
                 else
                     d_a->intern_data(*get_eval(), *get_dds());
 
-                // There's no practical way to get rid of the value copy, be here we
+                // There's no practical way to get rid of the value copy, but here we
                 // read directly from libdap::Array object's memory.
                 vector<short> data(d_nelements);
                 for (size_t d_i = 0; d_i < d_nelements; d_i++) 
@@ -1013,9 +1021,6 @@ void FONcArray::write_for_nc3_types(int ncid) {
 
             if (element_type == dods_uint16_c) {
 
-                // The data is retrieved in the define mode. So no need to do it here.
-                // Comment out for the time being.
-                // Uncomment to reduce the memory print. the meory is not allocated in the define mode.
                 if (d_is_dap4)
                     d_a->intern_data();
                 else
@@ -1363,7 +1368,10 @@ string FONcArray::name() {
  * @param strm C++ i/o stream to dump the information to
  */
 void FONcArray::dump(ostream &strm) const {
+#if 0
     strm << BESIndent::LMarg << "FONcArray::dump - (" << (void *) this << ")" << endl;
+#endif
+    strm << BESIndent::LMarg << "FONcArray::dump an array object" << endl;
     BESIndent::Indent();
     strm << BESIndent::LMarg << "name = " << d_varname << endl;
     strm << BESIndent::LMarg << "ndims = " << d_ndims << endl;

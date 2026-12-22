@@ -1,0 +1,32 @@
+netcdf test {
+dimensions:
+	time_a = UNLIMITED ; // (1 currently)
+	lat = 2 ;
+	lon = 4 ;
+variables:
+	short u(time_a, lat, lon) ;
+		u:units = "meter per second\nmeter per second" ;
+		u:long_name = "Vector wind eastward component\nVector wind eastward component" ;
+		u:missing_value = "-32767\n-32767" ;
+		u:scale_factor = "0.005\n0.005" ;
+	float lat(lat) ;
+		lat:units = "degree North\ndegree North" ;
+	float lon(lon) ;
+		lon:units = "degree East\ndegree East" ;
+
+// global attributes:
+		:base_time = "88- 10-00:00:00\n88- 10-00:00:00" ;
+		:title = " FNOC UV wind components from 1988- 10 to 1988- 13.\n FNOC UV wind components from 1988- 10 to 1988- 13." ;
+		:history = "removed date-timex fnoc1.nc\n" ;
+		:history_json = "[{\"$schema\":\"https://harmony.earthdata.nasa.gov/schemas/history/0.1.0/history-0.1.0.json\",\"date_time\":\"removed date-time\",\"program\":\"hyrax\",\"version\":\"1.16.3\",\"parameters\":[{\"request_url\":\"fnoc1.nc\"}]}]" ;
+		:DODS_EXTRA.Unlimited_Dimension = "time_a\ntime_a" ;
+data:
+
+ u =
+  -864, -864, -1152, -1427,
+  1664, 1555, 1551, 1190 ;
+
+ lat = 45, 42.5 ;
+
+ lon = -57.5, -55, -52.5, -50 ;
+}
