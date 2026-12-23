@@ -57,7 +57,7 @@ class BESDataHandlerInterface;
  * netcdf file
  *
  * This class transforms each variable of the DataDDS/DMR to a netcdf file. For
- * more information on the transformation please refer to the OpeNDAP
+ * more information on the transformation please refer to the OPeNDAP
  * documents wiki.
  */
 class FONcTransform: public BESObj {
@@ -87,7 +87,7 @@ private:
     bool global_dio_flag = false; 
 
     // The module may add fake dimension name if dimension names are not provided. 
-    // The fake dimension names are just dim0, dim1,dim2 etc regardless of the dimension size.
+    // The fake dimension names are just dim1, dim2, dim3 etc regardless of the dimension size.
     // The following members are used to reduce the dimension names by having the 
     // one dimension name for any dimension that has the same dimension size.
     bool do_reduce_dim = false;

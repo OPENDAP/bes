@@ -14,11 +14,10 @@ BES.Include=dap.conf
 BES.modules+=fonc
 BES.module.fonc=@bes_modules_dir@/libfonc_module.so
 
-# File Out Netcdf (FONc) module specific parameters"
-# FONc.Tempdir: Directory to store temporary netcdf files during transformation"
-# FONc.Reference: URL to the FONc Reference Page at docs.opendap.org"
+# File Out Netcdf (FONc) module specific parameters
+# FONc.Tempdir: Directory to store temporary netcdf files during transformation
+# FONc.Reference: URL to the FONc Reference Page at docs.opendap.org
 # FONc.UseCompression: Use compression when making netCDF4 files
-# FONc.ChunkSize: The default chunk size when making netCDF4 files, in KBytes
 # FONc.ClassicModel: When making a netCDF4 file, use only the 'classic' netCDF 
 # data model.
 
@@ -41,7 +40,7 @@ FONc.RequestMaxSizeKB = 0
 # jhrg 6/15/20
 
 # This key will remove the duplicate module generated dimension names.
-# Uncomment this key if you somehow don't want this behavior.
+# Comment out this key (or set it to false) if you don't want this behavior.
 FONc.ReduceDim=true
 
 # Uncomment the following line to suppress the output of global attributes.

@@ -342,8 +342,8 @@ public:
     }
 
     /**
-     * DMR Int8 variable test - true
-     * test if DMR containing dap4 var [Int8] returns true
+     * DMR Byte variable test - false
+     * test if DMR containing a non-dap4 var [Byte] returns false
      */
     void test_is_dap4_projected_dmr_ddsbyte(){
         Byte *byte = new Byte("byte");
@@ -446,7 +446,7 @@ public:
 
     /**
      * dmr array variable test - true
-     * tests if a dmr with an array containing a dap4 vars returns true
+     * tests if a dmr with an array containing a dap4 var returns true
      */
     void test_is_dap4_projected_dmr_array_int8(){
         Array *array = new Array("array", new Int8("int8"));
