@@ -237,6 +237,28 @@ AM_COND_IF([BUILD_S3],
     [AC_MSG_NOTICE([Building support for the S3 Module])],
     [AC_MSG_NOTICE([Disabled support for the S3 Module])])
 
+dnl Use Redis (via hiredis) for the NGAP DMR++ cache only if the user provides
+dnl --enable-redis-cache. Otherwise the NGAP container uses the FileCache. Asking for
+dnl Redis without hiredis installed is an error, not a quiet fallback. TASK-006, jhrg 12/4/26
+
+AC_ARG_ENABLE([redis-cache],
+    [AS_HELP_STRING([--enable-redis-cache],
+    [Use Redis (requires hiredis) for the NGAP DMR++ cache (default: no)])])
+
+HIREDIS_LIBS=
+AS_IF([test "x$enable_redis_cache" = "xyes"],
+    [AC_CHECK_HEADER([hiredis/hiredis.h], [],
+        [AC_MSG_ERROR([--enable-redis-cache was given, but hiredis/hiredis.h was not found])])
+     AC_CHECK_LIB([hiredis], [redisConnect], [HIREDIS_LIBS="-lhiredis"],
+        [AC_MSG_ERROR([--enable-redis-cache was given, but the hiredis library was not found])])
+     AC_DEFINE([ENABLE_REDIS_CACHE], [1], [Define to use Redis for the NGAP DMR++ cache.])])
+AC_SUBST([HIREDIS_LIBS])
+
+AM_CONDITIONAL([ENABLE_REDIS_CACHE], [test "x$enable_redis_cache" = "xyes"])
+AM_COND_IF([ENABLE_REDIS_CACHE],
+    [AC_MSG_NOTICE([Using Redis for the NGAP DMR++ cache])],
+    [AC_MSG_NOTICE([Using the FileCache for the NGAP DMR++ cache])])
+
 dnl  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -
 
 AS_IF([test "$CC" = "gcc"], [AM_CONDITIONAL([COMPILER_IS_GCC],[true])],
@@ -1267,6 +1289,7 @@ AM_COND_IF([BUILD_NCML], [OPTIONAL_FEATURES="ncml $OPTIONAL_FEATURES"])
 AM_COND_IF([USING_GRIDFIELDS], [OPTIONAL_FEATURES="gridfields $OPTIONAL_FEATURES"])
 AM_COND_IF([BUILD_STARE], [OPTIONAL_FEATURES="stare $OPTIONAL_FEATURES"])
 AM_COND_IF([BUILD_S3], [OPTIONAL_FEATURES="s3_reader $OPTIONAL_FEATURES"])
+AM_COND_IF([ENABLE_REDIS_CACHE], [OPTIONAL_FEATURES="redis_cache $OPTIONAL_FEATURES"])
 
 AM_COND_IF([BES_DEVELOPER], [OPTIONAL_FEATURES="developer $OPTIONAL_FEATURES"])
 

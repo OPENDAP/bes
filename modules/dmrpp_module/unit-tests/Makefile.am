@@ -18,6 +18,10 @@ LIBADD = $(BES_DISPATCH_LIB) $(top_builddir)/dap/.libs/libdap_module.a $(BES_HTT
 	$(top_builddir)/aws/libbes_aws.la $(aws_libs) \
     $(H5_LIBS) $(DAP_SERVER_LIBS) $(DAP_CLIENT_LIBS) $(OPENSSL_LIBS) $(XML2_LIBS) -lz
 
+# The tests link ../.libs/libdmrpp_module.a by path, which skips libtool's dependency_libs,
+# so hiredis must be named here. It is empty unless configure --enable-redis-cache.
+LIBADD += $(HIREDIS_LIBS)
+
 # jhrg 6/2/23 $(BES_EXTRA_LIBS)
 
 if CPPUNIT
