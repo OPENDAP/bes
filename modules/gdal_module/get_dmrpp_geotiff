@@ -1,0 +1,156 @@
+#!/bin/sh
+#
+# get_dmrpp_geotiff: build a DMR++ for a GeoTIFF in one step.
+#
+# Runs GeotiffToDmr to get the GDAL handler's DMR for the file, then
+# GeoDmrToDmrpp to add the chunk information, and removes the intermediate
+# DMR (unless --dmr keeps it). See the GeoDmrToDmrpp section of README.
+#
+# Exit codes: 0 DMR++ written; 1 bad input or usage; 2 unsupported TIFF
+# layout; 3 DMR does not match the TIFF; 4 internal error (1-4 as
+# GeoDmrToDmrpp); 5 GeotiffToDmr could not build the DMR.
+
+prog=get_dmrpp_geotiff
+version=0.1.0
+
+usage() {
+    cat <<EOF
+Usage: $prog -f TIFF [options]
+
+Build a DMR++ for a GeoTIFF in one step: GeotiffToDmr, then GeoDmrToDmrpp.
+
+Required:
+  -f TIFF               The GeoTIFF
+
+Options (as GeoDmrToDmrpp):
+  -o FILE               Write the DMR++ to FILE ('-' or omitted = stdout)
+  -u URL                Value of dmrpp:href, the URL of the GeoTIFF
+                        (default: none)
+  -c BES_CONF           BES configuration file, used by both steps
+  -M                    Add production metadata (build_dmrpp_metadata)
+  -v                    Log progress to stderr
+
+Options for the DMR step (GeotiffToDmr):
+  --dmr FILE            Also keep the intermediate DMR in FILE
+  --besstandalone PATH  besstandalone to run
+  --bes-lib-dir DIR     Directory with the BES dap, cmd and gdal modules
+
+  -h, --help            Show this help
+  -V, --version         Show the version of this script and the two tools
+
+The tools are found in this order: \$GEOTIFFTODMR and \$GEODMRTODMRPP; the
+directory this script is in; PATH.
+
+Exit codes: 0 DMR++ written, 1 bad input/usage, 2 unsupported TIFF layout,
+3 DMR does not match the TIFF, 4 internal error, 5 GeotiffToDmr could not
+build the DMR.
+EOF
+}
+
+die() { # <exit code> <message>
+    echo "$prog: error: $2" >&2
+    exit "$1"
+}
+
+log() {
+    [ -n "$verbose" ] && echo "$prog: $*" >&2
+    return 0
+}
+
+# find_tool <variable value> <name>: the path of a tool, or empty.
+find_tool() {
+    if [ -n "$1" ]; then
+        echo "$1"
+    elif [ -x "$here/$2" ]; then
+        echo "$here/$2"
+    else
+        command -v "$2" 2> /dev/null
+    fi
+}
+
+here=$(cd "$(dirname "$0")" && pwd)
+tiff=""
+output=""
+url=""
+bes_conf=""
+production=""
+verbose=""
+keep_dmr=""
+besstandalone=""
+bes_lib_dir=""
+version_wanted=""
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+    -f | -o | -u | -c | --dmr | --besstandalone | --bes-lib-dir)
+        [ $# -ge 2 ] || die 1 "option $1 needs a value (see --help)"
+        case "$1" in
+        -f) tiff=$2 ;;
+        -o) output=$2 ;;
+        -u) url=$2 ;;
+        -c) bes_conf=$2 ;;
+        --dmr) keep_dmr=$2 ;;
+        --besstandalone) besstandalone=$2 ;;
+        --bes-lib-dir) bes_lib_dir=$2 ;;
+        esac
+        shift 2
+        ;;
+    -M) production=1; shift ;;
+    -v) verbose=1; shift ;;
+    -h | --help) usage; exit 0 ;;
+    -V | --version) version_wanted=1; shift ;;
+    *) die 1 "unknown argument '$1' (see --help)" ;;
+    esac
+done
+
+geotifftodmr=$(find_tool "$GEOTIFFTODMR" GeotiffToDmr)
+geodmrtodmrpp=$(find_tool "$GEODMRTODMRPP" GeoDmrToDmrpp)
+[ -n "$geotifftodmr" ] && [ -x "$geotifftodmr" ] || die 1 "cannot find GeotiffToDmr (set GEOTIFFTODMR)"
+[ -n "$geodmrtodmrpp" ] && [ -x "$geodmrtodmrpp" ] || die 1 "cannot find GeoDmrToDmrpp (set GEODMRTODMRPP)"
+
+if [ -n "$version_wanted" ]; then
+    echo "$prog $version"
+    "$geotifftodmr" --version
+    "$geodmrtodmrpp" --version
+    exit 0
+fi
+
+[ -n "$tiff" ] || die 1 "no GeoTIFF given; use -f TIFF (see --help)"
+[ -f "$tiff" ] || die 1 "cannot read the GeoTIFF '$tiff'"
+[ -z "$bes_conf" ] || [ -f "$bes_conf" ] || die 1 "cannot read the BES configuration '$bes_conf'"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/get_dmrpp_geotiff.XXXXXX") || die 4 "cannot make a temporary directory"
+trap 'rm -rf "$work"' EXIT
+trap 'exit 4' HUP INT TERM
+dmr=$work/input.dmr
+
+# Step 1: the DMR, from the GDAL handler.
+set -- -o "$dmr"
+[ -n "$besstandalone" ] && set -- "$@" --besstandalone "$besstandalone"
+[ -n "$bes_lib_dir" ] && set -- "$@" --bes-lib-dir "$bes_lib_dir"
+[ -n "$bes_conf" ] && set -- "$@" --bes-conf "$bes_conf"
+[ -n "$verbose" ] && set -- "$@" -v
+log "building the DMR: $geotifftodmr $* $tiff"
+"$geotifftodmr" "$@" "$tiff"
+status=$?
+if [ $status -ne 0 ]; then
+    [ $status -eq 1 ] && exit 1 # GeotiffToDmr has explained the bad input
+    die 5 "GeotiffToDmr could not build the DMR for '$tiff' (exit $status)"
+fi
+[ -s "$dmr" ] || die 5 "GeotiffToDmr wrote no DMR for '$tiff'"
+
+if [ -n "$keep_dmr" ]; then
+    cp "$dmr" "$keep_dmr" || die 1 "cannot write the DMR to '$keep_dmr'"
+    log "kept the DMR in $keep_dmr"
+fi
+
+# Step 2: the DMR++. GeoDmrToDmrpp writes -o only if it succeeds.
+set -- -f "$tiff" -r "$dmr"
+[ -n "$output" ] && set -- "$@" -o "$output"
+[ -n "$url" ] && set -- "$@" -u "$url"
+[ -n "$bes_conf" ] && set -- "$@" -c "$bes_conf"
+[ -n "$production" ] && set -- "$@" -M
+[ -n "$verbose" ] && set -- "$@" -v
+log "building the DMR++: $geodmrtodmrpp $*"
+"$geodmrtodmrpp" "$@"
+exit $?

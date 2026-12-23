@@ -83,3 +83,119 @@ The handler can be extended in a number of ways.
   GMLJP2. To do this, add a new FONgTransmitter class, register it with
   FONgModule and have that class call a new FONgTransformer::transform()
   method.
+
+* Building DMR++ files for GeoTIFFs
+
+Three tools, built and installed with this module, make a DMR++ for a
+GeoTIFF so the dmrpp handler can serve it (for example, from S3) with the
+same values the GDAL handler would.
+
+  GeotiffToDmr       Writes the GDAL handler's DMR for a GeoTIFF. It runs
+                     besstandalone with this module.
+  GeoDmrToDmrpp      Reads that DMR and the GeoTIFF and writes the DMR++:
+                     libtiff gives the byte ranges, compression and byte
+                     order of every strip or tile; GDAL gives the
+                     geotransform, from which the northing and easting
+                     values are computed and stored in the DMR++.
+  get_dmrpp_geotiff  A shell script that runs the two in one step.
+
+They are built when configure finds libtiff 4 (pkg-config libtiff-4, or
+--with-tiff=PREFIX); otherwise configure says so and skips them.
+
+One step:
+
+  get_dmrpp_geotiff -f cea.tif -u https://data.example.com/cea.tif \
+      -o cea.tif.dmrpp
+
+The same in two steps:
+
+  GeotiffToDmr -o cea.tif.dmr cea.tif
+  GeoDmrToDmrpp -f cea.tif -r cea.tif.dmr \
+      -u https://data.example.com/cea.tif -o cea.tif.dmrpp
+
+Options of GeoDmrToDmrpp (get_dmrpp_geotiff takes the same, except -r, -d):
+
+  -f TIFF        The GeoTIFF (required)
+  -r DMR         Its DMR, from GeotiffToDmr (required; not for the script)
+  -u URL         The dmrpp:href, the URL the dmrpp handler reads the
+                 GeoTIFF from. Without -u the DMR++ has no dmrpp:href. Use
+                 OPeNDAP_DMRpp_DATA_ACCESS_URL for services that substitute
+                 that placeholder, as they do for build_dmrpp's output.
+  -o FILE        Where to write the DMR++ ('-' or none: stdout). The file
+                 is written only if the whole run succeeds.
+  -c BES_CONF    The BES configuration used for the DMR. With -M, its keys
+                 (minus BES.module lines) are recorded.
+  -M             Add the build_dmrpp_metadata attributes, as build_dmrpp -M
+                 does: created, build_dmrpp, bes, libdap, configuration
+                 (with -c), invocation, plus GeoDmrToDmrpp (its version).
+                 Through get_dmrpp_geotiff, the invocation recorded is
+                 GeoDmrToDmrpp's, with the path of a temporary DMR.
+  -v             Log progress (and libtiff warnings) to stderr
+  -d             BES debug output for the dmrpp code (GeoDmrToDmrpp only)
+  -h, -V         Help; version (with the skip/fail mode, see below)
+
+get_dmrpp_geotiff also takes --dmr FILE (keep the intermediate DMR) and
+passes --besstandalone PATH and --bes-lib-dir DIR to GeotiffToDmr. It finds
+the two tools through $GEOTIFFTODMR and $GEODMRTODMRPP, then in its own
+directory, then in PATH. See GeotiffToDmr --help for that tool's options.
+
+Exit codes:
+
+  0  DMR++ written
+  1  Bad input or usage
+  2  Unsupported TIFF layout (no band could be described; see below)
+  3  The DMR does not match the TIFF (wrong DMR for this file)
+  4  Internal error (libtiff, GDAL, libdap or dmrpp)
+  5  get_dmrpp_geotiff only: GeotiffToDmr could not build the DMR
+
+What a DMR++ can describe, and so what these tools support:
+
+  - One band, or several bands stored in separate planes
+    (PlanarConfiguration=2); each band_N gets its own plane's chunks
+  - Strips or tiles, including partial tiles at the right and bottom
+  - No compression, LZW or Deflate, with or without predictor 2
+    (horizontal) or 3 (floating point)
+  - Byte, UInt16, Int16, UInt32, Int32, Float32 and Float64 samples
+  - Either byte order; classic TIFF or BigTIFF
+  - Strips or tiles that were never written (sparse files): they are left
+    out and dmrpp:fillValue is the band's GDAL no-data value, or 0, which
+    is what GDAL returns for them
+
+Not supported:
+
+  - Other compressions (JPEG, PackBits, ...)
+  - Several bands interleaved pixel by pixel (PlanarConfiguration=1, for
+    example most RGB files): no chunk holds only one band
+  - Sample types the GDAL handler serves as Float64 (Int8, 64-bit integers,
+    complex), and bands GDAL reads as a different type from the samples
+    the file stores (for example an old PIXELTYPE=SIGNEDBYTE file)
+
+By default, variables with an unsupported layout are left out of the DMR++
+with a warning that names them, the reason and a fix (usually a
+gdal_translate command); if that leaves no band, nothing is written and
+the exit code is 2. Configure with
+--enable-geodmrtodmrpp-fail-on-unsupported to fail instead. --help and
+--version say which mode a copy was built with. A DMR that does not match
+the TIFF always fails.
+
+Known differences from the GDAL handler:
+
+  - Strided requests (band_1[0:2:928][0:2:698]): the GDAL handler
+    resamples the band (GDALRasterIO into a smaller buffer), so its values
+    can differ from the stored pixels; the dmrpp handler returns the
+    stored pixels.
+
+libdap 3.22.0 and 3.22.1 can corrupt DAP4 data responses that hold more
+than one variable when DAP4 checksums are off (the BES default). This is
+not specific to DMR++ files. Fixes for libdap and for the BES
+(BESDapResponseBuilder::serialize_dap4_data()) are being prepared. Until
+they are in every build, the data tests below request one variable at a
+time.
+
+Tests: unit-tests/GeoDmrToDmrppTest (libtiff layouts, problems, chunks and
+metadata, with a fake chunk source), and tests/testsuite.at (keywords
+GeoDmrToDmrpp and get_dmrpp_geotiff): DMR++ baselines, error cases, and
+data tests that serve every fixture through the GDAL handler and the
+dmrpp handler and require the same values. The fixtures in data/ and the
+commands that made them are listed in data/README; tests/GeoDmrToDmrpp/
+README describes the test files.

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<Dataset xmlns="http://xml.opendap.org/ns/DAP/4.0#" xmlns:dmrpp="http://xml.opendap.org/dap/dmrpp/1.0.0#" dapVersion="4.0" dmrVersion="removed" name="cea.tif" dmrpp:href="OPeNDAP_DMRpp_DATA_ACCESS_URL" dmrpp:version="removed">
+    <Dimension name="northing" size="515"/>
+    <Dimension name="easting" size="514"/>
+    <Float64 name="northing">
+        <Dim name="/northing"/>
+        <dmrpp:missingdata>removed_missing_data</dmrpp:missingdata>
+    </Float64>
+    <Float64 name="easting">
+        <Dim name="/easting"/>
+        <dmrpp:missingdata>removed_missing_data</dmrpp:missingdata>
+    </Float64>
+    <Byte name="band_1">
+        <Dim name="/northing"/>
+        <Dim name="/easting"/>
+        <Attribute name="PhotometricInterpretation" type="String">
+            <Value>Gray</Value>
+        </Attribute>
+        <Map name="/northing"/>
+        <Map name="/easting"/>
+        <dmrpp:chunks byteOrder="LE">
+            <dmrpp:chunkDimensionSizes>15 514</dmrpp:chunkDimensionSizes>
+            <dmrpp:chunk offset="426" nBytes="7710" chunkPositionInArray="[0,0]"/>
+            <dmrpp:chunk offset="8136" nBytes="7710" chunkPositionInArray="[15,0]"/>
+            <dmrpp:chunk offset="15846" nBytes="7710" chunkPositionInArray="[30,0]"/>
+            <dmrpp:chunk offset="23556" nBytes="7710" chunkPositionInArray="[45,0]"/>
+            <dmrpp:chunk offset="31266" nBytes="7710" chunkPositionInArray="[60,0]"/>
+            <dmrpp:chunk offset="38976" nBytes="7710" chunkPositionInArray="[75,0]"/>
+            <dmrpp:chunk offset="46686" nBytes="7710" chunkPositionInArray="[90,0]"/>
+            <dmrpp:chunk offset="54396" nBytes="7710" chunkPositionInArray="[105,0]"/>
+            <dmrpp:chunk offset="62106" nBytes="7710" chunkPositionInArray="[120,0]"/>
+            <dmrpp:chunk offset="69816" nBytes="7710" chunkPositionInArray="[135,0]"/>
+            <dmrpp:chunk offset="77526" nBytes="7710" chunkPositionInArray="[150,0]"/>
+            <dmrpp:chunk offset="85236" nBytes="7710" chunkPositionInArray="[165,0]"/>
+            <dmrpp:chunk offset="92946" nBytes="7710" chunkPositionInArray="[180,0]"/>
+            <dmrpp:chunk offset="100656" nBytes="7710" chunkPositionInArray="[195,0]"/>
+            <dmrpp:chunk offset="108366" nBytes="7710" chunkPositionInArray="[210,0]"/>
+            <dmrpp:chunk offset="116076" nBytes="7710" chunkPositionInArray="[225,0]"/>
+            <dmrpp:chunk offset="123786" nBytes="7710" chunkPositionInArray="[240,0]"/>
+            <dmrpp:chunk offset="131496" nBytes="7710" chunkPositionInArray="[255,0]"/>
+            <dmrpp:chunk offset="139206" nBytes="7710" chunkPositionInArray="[270,0]"/>
+            <dmrpp:chunk offset="146916" nBytes="7710" chunkPositionInArray="[285,0]"/>
+            <dmrpp:chunk offset="154626" nBytes="7710" chunkPositionInArray="[300,0]"/>
+            <dmrpp:chunk offset="162336" nBytes="7710" chunkPositionInArray="[315,0]"/>
+            <dmrpp:chunk offset="170046" nBytes="7710" chunkPositionInArray="[330,0]"/>
+            <dmrpp:chunk offset="177756" nBytes="7710" chunkPositionInArray="[345,0]"/>
+            <dmrpp:chunk offset="185466" nBytes="7710" chunkPositionInArray="[360,0]"/>
+            <dmrpp:chunk offset="193176" nBytes="7710" chunkPositionInArray="[375,0]"/>
+            <dmrpp:chunk offset="200886" nBytes="7710" chunkPositionInArray="[390,0]"/>
+            <dmrpp:chunk offset="208596" nBytes="7710" chunkPositionInArray="[405,0]"/>
+            <dmrpp:chunk offset="216306" nBytes="7710" chunkPositionInArray="[420,0]"/>
+            <dmrpp:chunk offset="224016" nBytes="7710" chunkPositionInArray="[435,0]"/>
+            <dmrpp:chunk offset="231726" nBytes="7710" chunkPositionInArray="[450,0]"/>
+            <dmrpp:chunk offset="239436" nBytes="7710" chunkPositionInArray="[465,0]"/>
+            <dmrpp:chunk offset="247146" nBytes="7710" chunkPositionInArray="[480,0]"/>
+            <dmrpp:chunk offset="254856" nBytes="7710" chunkPositionInArray="[495,0]"/>
+            <dmrpp:chunk offset="262566" nBytes="7710" chunkPositionInArray="[510,0]"/>
+        </dmrpp:chunks>
+    </Byte>
+    <Attribute name="GLOBAL" type="Container">
+        <Attribute name="Northernmost_Northing" type="Float64">
+            <Value>4255884.543802192</Value>
+        </Attribute>
+        <Attribute name="Southernmost_Northing" type="Float64">
+            <Value>4224973.143255847</Value>
+        </Attribute>
+        <Attribute name="Easternmost_Easting" type="Float64">
+            <Value>2358.211624949061</Value>
+        </Attribute>
+        <Attribute name="Westernmost_Easting" type="Float64">
+            <Value>-28493.16678441252</Value>
+        </Attribute>
+        <Attribute name="GeoTransform" type="String">
+            <Value>-28493.16678441252 60.02213698319374 0 4255884.543802192 0 -60.02213698319374</Value>
+        </Attribute>
+        <Attribute name="Metadata" type="Container">
+            <Attribute name="AREA_OR_POINT" type="String">
+                <Value>Area</Value>
+            </Attribute>
+        </Attribute>
+        <Attribute name="spatial_ref" type="String">
+            <Value>PROJCS[&quot;unnamed&quot;,GEOGCS[&quot;NAD27&quot;,DATUM[&quot;North_American_Datum_1927&quot;,SPHEROID[&quot;Clarke 1866&quot;,6378206.4,294.978698213898,AUTHORITY[&quot;EPSG&quot;,&quot;7008&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;6267&quot;]],PRIMEM[&quot;Greenwich&quot;,0],UNIT[&quot;degree&quot;,0.0174532925199433,AUTHORITY[&quot;EPSG&quot;,&quot;9122&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;4267&quot;]],PROJECTION[&quot;Cylindrical_Equal_Area&quot;],PARAMETER[&quot;standard_parallel_1&quot;,33.75],PARAMETER[&quot;central_meridian&quot;,-117.333333333333],PARAMETER[&quot;false_easting&quot;,0],PARAMETER[&quot;false_northing&quot;,0],UNIT[&quot;metre&quot;,1,AUTHORITY[&quot;EPSG&quot;,&quot;9001&quot;]],AXIS[&quot;Easting&quot;,EAST],AXIS[&quot;Northing&quot;,NORTH]]</Value>
+        </Attribute>
+    </Attribute>
+</Dataset>

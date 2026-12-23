@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<Dataset xmlns="http://xml.opendap.org/ns/DAP/4.0#" xmlns:dmrpp="http://xml.opendap.org/dap/dmrpp/1.0.0#" dapVersion="4.0" dmrVersion="removed" name="cea_lzw.tif" dmrpp:href="OPeNDAP_DMRpp_DATA_ACCESS_URL" dmrpp:version="removed">
+    <Dimension name="northing" size="301"/>
+    <Dimension name="easting" size="300"/>
+    <Float64 name="northing">
+        <Dim name="/northing"/>
+        <dmrpp:missingdata>removed_missing_data</dmrpp:missingdata>
+    </Float64>
+    <Float64 name="easting">
+        <Dim name="/easting"/>
+        <dmrpp:missingdata>removed_missing_data</dmrpp:missingdata>
+    </Float64>
+    <Byte name="band_1">
+        <Dim name="/northing"/>
+        <Dim name="/easting"/>
+        <Attribute name="PhotometricInterpretation" type="String">
+            <Value>Gray</Value>
+        </Attribute>
+        <Map name="/northing"/>
+        <Map name="/easting"/>
+        <dmrpp:chunks compressionType="lzw" byteOrder="LE">
+            <dmrpp:chunkDimensionSizes>16 300</dmrpp:chunkDimensionSizes>
+            <dmrpp:chunk offset="603" nBytes="3067" chunkPositionInArray="[0,0]"/>
+            <dmrpp:chunk offset="3670" nBytes="3102" chunkPositionInArray="[16,0]"/>
+            <dmrpp:chunk offset="6772" nBytes="3273" chunkPositionInArray="[32,0]"/>
+            <dmrpp:chunk offset="10045" nBytes="3397" chunkPositionInArray="[48,0]"/>
+            <dmrpp:chunk offset="13442" nBytes="3424" chunkPositionInArray="[64,0]"/>
+            <dmrpp:chunk offset="16866" nBytes="3313" chunkPositionInArray="[80,0]"/>
+            <dmrpp:chunk offset="20179" nBytes="3373" chunkPositionInArray="[96,0]"/>
+            <dmrpp:chunk offset="23552" nBytes="3394" chunkPositionInArray="[112,0]"/>
+            <dmrpp:chunk offset="26946" nBytes="3283" chunkPositionInArray="[128,0]"/>
+            <dmrpp:chunk offset="30229" nBytes="3259" chunkPositionInArray="[144,0]"/>
+            <dmrpp:chunk offset="33488" nBytes="3283" chunkPositionInArray="[160,0]"/>
+            <dmrpp:chunk offset="36771" nBytes="3301" chunkPositionInArray="[176,0]"/>
+            <dmrpp:chunk offset="40072" nBytes="3342" chunkPositionInArray="[192,0]"/>
+            <dmrpp:chunk offset="43414" nBytes="3309" chunkPositionInArray="[208,0]"/>
+            <dmrpp:chunk offset="46723" nBytes="3282" chunkPositionInArray="[224,0]"/>
+            <dmrpp:chunk offset="50005" nBytes="3295" chunkPositionInArray="[240,0]"/>
+            <dmrpp:chunk offset="53300" nBytes="3322" chunkPositionInArray="[256,0]"/>
+            <dmrpp:chunk offset="56622" nBytes="3189" chunkPositionInArray="[272,0]"/>
+            <dmrpp:chunk offset="59811" nBytes="2479" chunkPositionInArray="[288,0]"/>
+        </dmrpp:chunks>
+    </Byte>
+    <Attribute name="GLOBAL" type="Container">
+        <Attribute name="Northernmost_Northing" type="Float64">
+            <Value>4255224.300295376</Value>
+        </Attribute>
+        <Attribute name="Southernmost_Northing" type="Float64">
+            <Value>4237157.637063435</Value>
+        </Attribute>
+        <Attribute name="Easternmost_Easting" type="Float64">
+            <Value>-10066.37073057205</Value>
+        </Attribute>
+        <Attribute name="Westernmost_Easting" type="Float64">
+            <Value>-28073.01182553017</Value>
+        </Attribute>
+        <Attribute name="GeoTransform" type="String">
+            <Value>-28073.01182553017 60.02213698319374 0 4255224.300295376 0 -60.02213698319374</Value>
+        </Attribute>
+        <Attribute name="Metadata" type="Container">
+            <Attribute name="AREA_OR_POINT" type="String">
+                <Value>Area</Value>
+            </Attribute>
+        </Attribute>
+        <Attribute name="spatial_ref" type="String">
+            <Value>PROJCS[&quot;unnamed&quot;,GEOGCS[&quot;NAD27&quot;,DATUM[&quot;North_American_Datum_1927&quot;,SPHEROID[&quot;Clarke 1866&quot;,6378206.4,294.978698213898,AUTHORITY[&quot;EPSG&quot;,&quot;7008&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;6267&quot;]],PRIMEM[&quot;Greenwich&quot;,0],UNIT[&quot;degree&quot;,0.0174532925199433,AUTHORITY[&quot;EPSG&quot;,&quot;9122&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;4267&quot;]],PROJECTION[&quot;Cylindrical_Equal_Area&quot;],PARAMETER[&quot;standard_parallel_1&quot;,33.75],PARAMETER[&quot;central_meridian&quot;,-117.333333333333],PARAMETER[&quot;false_easting&quot;,0],PARAMETER[&quot;false_northing&quot;,0],UNIT[&quot;metre&quot;,1,AUTHORITY[&quot;EPSG&quot;,&quot;9001&quot;]],AXIS[&quot;Easting&quot;,EAST],AXIS[&quot;Northing&quot;,NORTH]]</Value>
+        </Attribute>
+    </Attribute>
+</Dataset>
