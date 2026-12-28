@@ -25,7 +25,7 @@
 // Suite 200, Champaign, IL 61820  
 
 /// \file HDF5Int16.cc
-/// \brief Implementation of mappign HDF5 signed 16-bit integer to DAP for the default option. 
+/// \brief Implementation of mapping HDF5 signed 16-bit integer to DAP for the default option. 
 /// 
 ///
 /// \author Hyo-Kyung Lee   (hyoklee@hdfgroup.org)
@@ -49,14 +49,6 @@
 using namespace std;
 using namespace libdap;
 
-#if 0
-typedef struct s2_int16_t {
-    /// Buffer for a 16 bit integer in compound data
-    dods_int16 a;
-} s2_int16_t;
-
-#endif
-
 HDF5Int16::HDF5Int16(const string & n, const string &vpath,const string &d) : Int16(n, d),var_path(vpath)
 {
 }
@@ -78,15 +70,8 @@ bool HDF5Int16::read()
         throw InternalErr(__FILE__,__LINE__, msg);
     }
 
-    // We don't need to distingush dap4 from dap2 since var_path is the variable's absolute path.
+    // We don't need to distinguish dap4 from dap2 since var_path is the variable's absolute path.
     hid_t dset_id = H5Dopen2(file_id,var_path.c_str(),H5P_DEFAULT);
-#if 0
-    hid_t dset_id = -1;
-    if(true == is_dap4())
-        dset_id = H5Dopen2(file_id,var_path.c_str(),H5P_DEFAULT);
-    else
-        dset_id = H5Dopen2(file_id,name().c_str(),H5P_DEFAULT);
-#endif 
 
     if(dset_id < 0) {
         H5Fclose(file_id);

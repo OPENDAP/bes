@@ -126,9 +126,6 @@ void map_eos5_cfdds(DDS &dds, hid_t file_id, const string & filename) {
 
         // Retrieve ProjParams from StructMetadata
         p.add_projparams(st_str);
-#if 0
-        //p.print();
-#endif
 
         // Check if the HDF-EOS5 grid has the valid parameters, projection codes.
         if (c.check_grids_unknown_parameters(&p)) {
@@ -157,7 +154,7 @@ void map_eos5_cfdds(DDS &dds, hid_t file_id, const string & filename) {
         f->Adjust_EOS5Dim_Info(&p);
 
         // Translate the parsed output to HDF-EOS5 grids/swaths/zonal.
-        // Several maps related to dimension and coordiantes are set up here.
+        // Several maps related to dimension and coordinates are set up here.
         f->Add_EOS5File_Info(&p, grids_mllcv);
 
         // Add the dimension names
@@ -308,10 +305,6 @@ void map_eos5_cfdas(DAS &das, hid_t file_id, const string &filename) {
         he5ddsparse(&p);
         he5ddslex_destroy();
         p.add_projparams(st_str);
-#if 0
-        //p.print();
-        // cerr<<"main loop  p.za_list.size() = "<<p.za_list.size() <<endl;
-#endif
 
         if (c.check_grids_unknown_parameters(&p)) {
             throw BESInternalError("Unknown HDF-EOS5 grid parameters found in the file",__FILE__,__LINE__);
@@ -368,12 +361,6 @@ void map_eos5_cfdas(DAS &das, hid_t file_id, const string &filename) {
         if (true == is_check_nameclashing) 
            f->Handle_Obj_NameClashing(include_attr);
         f->Set_COARDS_Status();
-
-#if 0
-        //f->Adjust_Dim_Name();
-        //if(true == is_check_nameclashing)
-        //   f->Handle_DimNameClashing();
-#endif
 
         // Add supplemental attributes
         f->Add_Supplement_Attrs(is_add_path_attrs);
@@ -459,29 +446,13 @@ void  gen_dap_oneeos5cf_dds(DDS &dds,const HDF5CF::EOS5CVar* cvar) {
 void  gen_dap_oneeos5cf_das(DAS &das,const vector<HDF5CF::Var*>& vars, const HDF5CF::EOS5CVar* cvar,const unsigned short g_suffix) {
 
     BESDEBUG("h5","Coming to gen_dap_oneeos5cf_das()  "<<endl);
-#if 0
-    float cv_point_lower = cvar->getPointLower();       
-    float cv_point_upper = cvar->getPointUpper();       
-    float cv_point_left  = cvar->getPointLeft();       
-    float cv_point_right = cvar->getPointRight();       
-#endif
     EOS5GridPCType cv_proj_code = cvar->getProjCode();
     const vector<HDF5CF::Dimension *>& dims = cvar->getDimensions();
-
-#if 0   
-cerr<<"cv_point_lower is "<<cv_point_lower <<endl;
-cerr<<"cvar name is "<<cvar->getName() <<endl;
-for(vector<HDF5CF::Dimension*>::const_iterator it_d = dims.begin(); it_d != dims.end(); ++it_d) 
-    cerr<<"dim name das is "<<(*it_d)->getNewName() <<endl;
-#endif
 
     if(dims.size() !=2) {
         string msg = "Currently we only support the 2-D CF coordinate projection system.";
         throw InternalErr(__FILE__,__LINE__, msg);
     }
-#if 0
-    add_cf_grid_cv_attrs(das,vars,cv_proj_code,cv_point_lower,cv_point_upper,cv_point_left,cv_point_right,dims,cvar->getParams(),g_suffix);
-#endif
     add_cf_grid_cv_attrs(das,vars,cv_proj_code,dims,cvar->getParams(),g_suffix);
 
 }
@@ -548,14 +519,6 @@ void gen_dap_oneeos5cvar_dds(DDS &dds,const HDF5CF::EOS5CVar* cvar, const hid_t 
             case CV_EXIST:
             {
 
-#if 0
-for(vector<HDF5CF::Attribute *>::const_iterator it_ra = cvar->getAttributes().begin();
-                 it_ra != cvar->getAttributes().end(); ++it_ra) {
-cerr<<"cvar attribute name is "<<(*it_ra)->getNewName() <<endl;
-cerr<<"cvar attribute value type is "<<(*it_ra)->getType() <<endl;
-}
-cerr<<"cvar new name exist at he s5cfdap.cc is "<<cvar->getNewName() <<endl;
-#endif
                 bool is_latlon = cvar->isLatLon();
                 auto ar_unique = make_unique<HDF5CFArray>(cvar->getRank(),
                                           file_id,
@@ -609,11 +572,6 @@ cerr<<"cvar new name exist at he s5cfdap.cc is "<<cvar->getNewName() <<endl;
                                     bt);
                 auto ar = ar_unique.get();
                 delete bt;
-#if 0
-cerr<<"cvar zone here is "<<cvar->getZone() <<endl;
-cerr<<"cvar Sphere here is "<<cvar->getSphere() <<endl;
-cerr<<"cvar getParams here 1 is "<<cvar->getParams()[0]<<endl;
-#endif
                for(it_d = dims.begin(); it_d != dims.end(); ++it_d) {
                     if (""==(*it_d)->getNewName()) 
                         ar->append_dim((int)((*it_d)->getSize()));
@@ -821,22 +779,8 @@ void gen_eos5_cfdas(DAS &das, hid_t file_id, HDF5CF::EOS5File *f) {
     read_ecs_metadata(file_id, st_str, core_str, arch_str, xml_str,
                           subset_str, product_str, other_str, st_only);
 
-#if 0
-if(st_str!="") "h5","Final structmetadata "<<st_str <<endl;
-if(core_str!="") "h5","Final coremetadata "<<core_str <<endl;
-if(arch_str!="") "h5","Final archivedmetadata "<<arch_str <<endl;
-if(xml_str!="") "h5","Final xmlmetadata "<<xml_str <<endl;
-if(subset_str!="") "h5","Final subsetmetadata "<<subset_str <<endl;
-if(product_str!="") "h5","Final productmetadata "<<product_str <<endl;
-if(other_str!="") "h5","Final othermetadata "<<other_str <<endl;
-
-#endif
     if(st_str != ""){
 
-#if 0
-        string check_disable_smetadata_key ="H5.DisableStructMetaAttr";
-        bool is_check_disable_smetadata = false;
-#endif
         bool is_check_disable_smetadata = HDF5RequestHandler::get_disable_structmeta();
 
         if (false == is_check_disable_smetadata) {
@@ -1000,12 +944,6 @@ void read_ecs_metadata(hid_t s_file_id,
     nelems = g_info.nlinks;
 
     ssize_t oname_size      = 0;
-#if 0
-    int cur_archmeta_suffix = 0;
-    int cur_coremeta_suffix = 0;
-    int cur_strmeta_suffix  = 0;
-    int cur_xmlmeta_suffix  = 0;
-#endif
 
     int archmeta_num        = -1;
     int coremeta_num        = -1;
@@ -1014,7 +952,7 @@ void read_ecs_metadata(hid_t s_file_id,
     int submeta_num         = -1;
     int prometa_num         = -1;
 
-    // Initalize the total number for different metadata.
+    // Initialize the total number for different metadata.
     int archmeta_num_total  = 0;
     int coremeta_num_total  = 0;
     int xmlmeta_num_total   = 0;
@@ -1132,11 +1070,6 @@ void read_ecs_metadata(hid_t s_file_id,
                     strmeta_no_suffix = false;
                 else strmeta_num_total++;
             }
-#if 0
-"h5","strmeta_num_total= "<<strmeta_num_total <<endl;
-if(strmeta_no_suffix) "h5","structmeta data has the suffix" <<endl;
-else "h5","structmeta data doesn't have the suffix" <<endl;
-#endif
         }
 
         if(false == s_st_only) {
@@ -1167,11 +1100,6 @@ else "h5","structmeta data doesn't have the suffix" <<endl;
                        coremeta_no_suffix = false;
                    else coremeta_num_total++;
                 }
-#if 0
-"h5","coremeta_num_total= "<<coremeta_num_total <<endl;
-if(coremeta_no_suffix) "h5","coreuctmeta data has the suffix" <<endl;
-else "h5","coremeta data doesn't have the suffix" <<endl;
-#endif
             }
 
             // OMI has the metadata name as "ArchiveMetadata.0"
@@ -1202,11 +1130,6 @@ else "h5","coremeta data doesn't have the suffix" <<endl;
                     else 
                         archmeta_num_total++;
                 }
-#if 0
-"h5","archmeta_num_total= "<<archmeta_num_total <<endl;
-if(archmeta_no_suffix) "h5","archuctmeta data has the suffix" <<endl;
-else "h5","archmeta data doesn't have the suffix" <<endl;
-#endif
 
             }
 
@@ -1232,11 +1155,6 @@ else "h5","archmeta data doesn't have the suffix" <<endl;
                         submeta_no_suffix = false;
                     else submeta_num_total++;
                 }
-#if 0
-"h5","submeta_num_total= "<<submeta_num_total <<endl;
-if(submeta_no_suffix) "h5","subuctmeta data has the suffix" <<endl;
-else "h5","submeta data doesn't have the suffix" <<endl;
-#endif
 
             }
 
@@ -1263,11 +1181,6 @@ else "h5","submeta data doesn't have the suffix" <<endl;
                         xmlmeta_no_suffix = false;
                     else xmlmeta_num_total++;
                 }
-#if 0
-"h5","xmlmeta_num_total= "<<xmlmeta_num_total <<endl;
-if(xmlmeta_no_suffix) "h5","xmluctmeta data doesn't have the suffix" <<endl;
-else "h5","xmlmeta data has the suffix" <<endl;
-#endif
 
             }
 
@@ -1837,9 +1750,6 @@ void map_eos5_cfdmr(D4Group *d4_root, hid_t file_id, const string &filename) {
 
         // Retrieve ProjParams from StructMetadata
         p.add_projparams(st_str);
-#if 0
-        //p.print();
-#endif
 
         // Check if the HDF-EOS5 grid has the valid parameters, projection codes.
         if (c.check_grids_unknown_parameters(&p)) {
@@ -1902,10 +1812,6 @@ void map_eos5_cfdmr(D4Group *d4_root, hid_t file_id, const string &filename) {
         // Old comments, leave them for the time being:
         // We need to use the CV units to distinguish lat/lon from th 3rd CV when
         // memory cache is turned on.
-#if 0
-        //if((HDF5RequestHandler::get_lrdata_mem_cache() != nullptr) ||
-        //   (HDF5RequestHandler::get_srdata_mem_cache() != nullptr)){
-#endif
 
         // Handle unsupported datatypes including the attributes
         f->Handle_Unsupported_Dtype(true);
@@ -1924,27 +1830,10 @@ void map_eos5_cfdmr(D4Group *d4_root, hid_t file_id, const string &filename) {
         // This function needs to be called after retrieving supported attributes.
         f->Handle_Unsupported_Others(include_attr);
 
-#if 0
-        else {
-
-	        // Handle unsupported datatypes
-	        f->Handle_Unsupported_Dtype(include_attr);
-
-	        // Handle unsupported dataspaces
-	        f->Handle_Unsupported_Dspace(include_attr);
-
-        }
-#endif
- 
-        
         // Need to retrieve the units of CV when memory cache is turned on.
         // The units of CV will be used to distinguish whether this CV is 
         // latitude/longitude or a third-dimension CV. 
         // isLatLon() will use the units value.
-#if 0
-        //if((HDF5RequestHandler::get_lrdata_mem_cache() != nullptr) ||
-        //   (HDF5RequestHandler::get_srdata_mem_cache() != nullptr))
-#endif
         f->Adjust_Attr_Info();
 
         // May need to adjust the object names for special objects. Currently, no operations
@@ -1976,9 +1865,6 @@ void map_eos5_cfdmr(D4Group *d4_root, hid_t file_id, const string &filename) {
 
         // Handle coordinate attributes
         f->Handle_Coor_Attr();
-#if 0
-        //f->Handle_SpVar_Attr();
-#endif
     }
     catch (HDF5CF::Exception &e){
         delete f;
@@ -2071,9 +1957,6 @@ void gen_eos5_cfdmr(D4Group *d4_root,  const HDF5CF::EOS5File *f) {
 
         // If DODS_EXTRA exists, we will not create the unlimited dimensions. 
         if(d4_root->attributes() != nullptr) {
-#if 0
-        //if((d4_root->attributes()->find(dods_extra))==nullptr) {
-#endif
             string unlimited_dim_names;
 
             for (const auto &cvar:cvars) {

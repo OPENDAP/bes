@@ -120,9 +120,6 @@ bool check_eos5(hid_t file_id) {
         string msg = "Fail to determine if the HDF5 group  ";
         msg += eos5_check_group;
         msg +=" exists ";
-#if 0
-//        H5Fclose(file_id);
-#endif
         throw BESInternalError(msg,__FILE__, __LINE__);
     }
 }

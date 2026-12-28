@@ -435,7 +435,7 @@ hid_t get_fileid(const char *filename)
 
 ///////////////////////////////////////////////////////////////////////////////
 /// \fn close_fileid(hid_t fid)
-/// closes HDF5 file reffered by \a fid.
+/// closes HDF5 file referred by \a fid.
 /// 
 /// This function closes the HDF5 file.
 ///
@@ -478,7 +478,7 @@ void get_dataset(hid_t pid, const string &dname, DS_t * dt_inst_ptr)
     hid_t dtype = -1;
     if ((dtype = H5Dget_type(dset)) < 0) {
         H5Dclose(dset);
-        string msg = "cannot get the the datatype of HDF5 dataset  ";
+        string msg = "cannot get the datatype of HDF5 dataset  ";
         msg += dname;
         msg += ".";
         throw BESInternalError(msg,__FILE__, __LINE__);
@@ -510,7 +510,7 @@ void get_dataset(hid_t pid, const string &dname, DS_t * dt_inst_ptr)
     if ((dspace = H5Dget_space(dset)) < 0) {
         H5Tclose(dtype);
         H5Dclose(dset);
-        string msg = "cannot get the the dataspace of HDF5 dataset  ";
+        string msg = "cannot get the dataspace of HDF5 dataset  ";
         msg += dname;
         msg += ".";
         throw BESInternalError(msg,__FILE__, __LINE__);
@@ -665,9 +665,6 @@ string print_attr(hid_t type, int loc, void *sm_buf) {
             BESDEBUG("h5", "=print_attr(): H5T_STRING sm_buf=" << (char *) sm_buf
                 << " size=" << str_size << endl);
             // Not sure why the original code add 1 byte to the buffer, perhaps to keep the c-style? KY 2021-04-12
-#if 0
-            //rep.resize(str_size+1);
-#endif
             rep.resize(str_size);
             strncpy(rep.data(), (char *) sm_buf, str_size);
 
@@ -1813,203 +1810,6 @@ bool has_null_dim_name(hid_t dataset) {
 
 }
 
-#if 0
-///////////////////////////////////////////////////////////////////////////////
-/// \fn obtain_dimnames(hid_t dset, int ndims, DS_t * dt_inst_ptr, vector<link_info_t> & hdf5_hls)
-/// Obtain the dimension names of an HDF5 dataset and save the dimension names.
-/// \param[in] dset   HDF5 dataset ID
-/// \param[in] ndims  number of dimensions
-/// \param[out] dt_inst_ptr  pointer to the dataset struct that saves the dim. names
-/// \param[in/out] hdf5_hls  vector that stores the hard link info of this dimension.
-
-///////////////////////////////////////////////////////////////////////////////
-void obtain_dimnames(hid_t file_id,hid_t dset,int ndims, DS_t *dt_inst_ptr,vector<link_info_t> & hdf5_hls, bool is_eos5, const eos5_dim_info_t &eos5_dim_info) {
-
-    htri_t has_dimension_list = -1;
-    string dimlist_name = "DIMENSION_LIST";
-    has_dimension_list = H5Aexists(dset,dimlist_name.c_str());
-
-    if (has_dimension_list > 0 && ndims > 0)
-        obtain_dimnames_internal(file_id, dset, ndims, dt_inst_ptr,hdf5_hls, is_eos5, dimlist_name, eos5_dim_info);
-
-    return ;
-}
-
-void obtain_dimnames_internal(hid_t file_id,hid_t dset,int ndims, DS_t *dt_inst_ptr,vector<link_info_t> & hdf5_hls,
-                              bool is_eos5, const string &dimlist_name, const eos5_dim_info_t &eos5_dim_info)
-{
-    hobj_ref_t rbuf;
-    vector<hvl_t> vlbuf;
-    vlbuf.resize(ndims);
-
-    hid_t attr_id     = -1;
-    hid_t atype_id    = -1;
-    hid_t amemtype_id = -1;
-    hid_t aspace_id   = -1;
-    hid_t ref_dset    = -1;
-
-    try {
-        attr_id = H5Aopen(dset,dimlist_name.c_str(),H5P_DEFAULT);
-        if (attr_id <0 ) {
-            string msg = "Cannot open the attribute " + dimlist_name + " of HDF5 dataset "+ string(dt_inst_ptr->name);
-            throw BESInternalError(msg,__FILE__, __LINE__);
-        }
-
-        atype_id = H5Aget_type(attr_id);
-        if (atype_id <0) {
-            string msg = "Cannot get the datatype of the attribute " + dimlist_name + " of HDF5 dataset "+ string(dt_inst_ptr->name);
-            throw BESInternalError(msg,__FILE__, __LINE__);
-        }
-
-        amemtype_id = H5Tget_native_type(atype_id, H5T_DIR_ASCEND);
-        if (amemtype_id < 0) {
-            string msg = "Cannot get the memory datatype of the attribute " + dimlist_name + " of HDF5 dataset "+ string(dt_inst_ptr->name);
-            throw BESInternalError(msg,__FILE__, __LINE__);
-
-        }
-
-        if (H5Aread(attr_id,amemtype_id,vlbuf.data()) <0)  {
-            string msg = "Cannot obtain the referenced object for the variable  " + string(dt_inst_ptr->name);
-            throw BESInternalError(msg,__FILE__, __LINE__);
-        }
-
-        vector<char> objname;
-
-        // The dimension names of variables will be the HDF5 dataset names de-referenced from the DIMENSION_LIST attribute.
-        for (int i = 0; i < ndims; i++) {
-
-            bool is_eos5_missing_dimscale = false;
-            if (vlbuf[i].p == nullptr) {
-
-                if (is_eos5) 
-                    is_eos5_missing_dimscale = true;
-                else { // TODO: will handle the general case later.
-                    stringstream sindex ;
-                    sindex <<i;
-                    string msg = "For variable " + string(dt_inst_ptr->name) + "; ";
-                    msg = msg + "the dimension of which the index is "+ sindex.str() + " doesn't exist. ";
-                    throw BESInternalError(msg,__FILE__, __LINE__);
-                }
-            }
-
-            string trim_objname;
-            if (!is_eos5_missing_dimscale){
-                rbuf =((hobj_ref_t*)vlbuf[i].p)[0];
-    
-                if ((ref_dset = H5RDEREFERENCE(attr_id, H5R_OBJECT, &rbuf)) < 0) {
-                    string msg = "Cannot dereference from the DIMENSION_LIST attribute  for the variable " + string(dt_inst_ptr->name);
-                    throw BESInternalError(msg,__FILE__, __LINE__);
-                }
-    
-                trim_objname = obtain_dimname_deref(ref_dset,dt_inst_ptr);
-                obtain_dimname_hardlinks(file_id,ref_dset,hdf5_hls,trim_objname);
-            }
-
-            // Need to save the dimension names
-            // If this is an HDF-EOS5 file and it is using the dimension scales, we need to change the
-            // non-alphanumeric/underscore characters inside the path and the name to underscore.
-            if (is_eos5) {
-
-                // Here we come to patch the missing eos5 dimension scale case. This is the data producer's bug.
-                // However, we are paid to carry out the service. 
-                if (is_eos5_missing_dimscale) {
-                    // Retrieve the dimension name from eos5_dim_info
-                    auto var_full_path= string(dt_inst_ptr->name);
-                    eos5_dim_info_t temp_eos5_dim_info = eos5_dim_info;
-                    auto temp_eos5_varpath_to_dims = temp_eos5_dim_info.varpath_to_dims;
-                    if (temp_eos5_varpath_to_dims.find(var_full_path)!=temp_eos5_varpath_to_dims.end()) {
-                        if (temp_eos5_varpath_to_dims[var_full_path].size()>i) {
-                            string temp_dim_path = (temp_eos5_varpath_to_dims[var_full_path])[i];
-                            string temp_dim_name = temp_dim_path.substr(temp_dim_path.find_last_of("/")+1);
-                            dt_inst_ptr->dimnames.push_back(temp_dim_name);
-                            dt_inst_ptr->dimnames_path.push_back(temp_dim_path);
-                        }
-                        else { // TODO: add phony dim later. Now throw an error.
-                            throw BESInternalError("Cannot find eos5 dimension from the eos5 file to fill in the dimension.",__FILE__, __LINE__);
-                        }
-                    }
-                    else { // TODO: add phony dim later. Now throw an error.
-                        throw BESInternalError("Cannot find eos5 dimension from the eos5 file to fill in the dimension.",__FILE__, __LINE__);
-                    }
-                    
-                }
-                else {
-                    string temp_orig_dim_name = trim_objname.substr(trim_objname.find_last_of("/")+1);
-                    string temp_dim_name = handle_string_special_characters(temp_orig_dim_name);
-                    string temp_dim_path = handle_string_special_characters_in_path(trim_objname);
-                    dt_inst_ptr->dimnames.push_back(temp_dim_name);
-                    dt_inst_ptr->dimnames_path.push_back(temp_dim_path);
-                }
-            }
-            else {
-                dt_inst_ptr->dimnames.push_back(trim_objname.substr(trim_objname.find_last_of("/")+1));
-                dt_inst_ptr->dimnames_path.push_back(trim_objname);
-            }
-
-            if(!is_eos5_missing_dimscale) {
-            if (H5Dclose(ref_dset)<0) {
-                string msg = "Cannot close the HDF5 dataset in the function obtain_dimnames().";
-                throw InternalErr(__FILE__,__LINE__, msg);
-            }
-            }
-
-        }// for (vector<Dimension *>::iterator ird is var->dims.begin()
-        if (vlbuf.empty()== false) {
-
-            if ((aspace_id = H5Aget_space(attr_id)) < 0) {
-                string msg = "Cannot close the HDF5 attribute space successfully for <DIMENSION_LIST> of the variable "+string(dt_inst_ptr->name);
-                throw InternalErr(__FILE__,__LINE__, msg);
-            }
-
-            if (H5Dvlen_reclaim(amemtype_id,aspace_id,H5P_DEFAULT,(void*)vlbuf.data())<0) {
-                string msg = "Cannot reclaim the variable length memory in the function obtain_dimnames().";
-                throw InternalErr(__FILE__,__LINE__, msg);
-            }
-
-            H5Sclose(aspace_id);
-
-        }
-
-        H5Tclose(atype_id);
-        H5Tclose(amemtype_id);
-        H5Aclose(attr_id);
-
-    }
-
-    catch(...) {
-
-        H5Tclose(atype_id);
-        H5Tclose(amemtype_id);
-        H5Sclose(aspace_id);
-        H5Aclose(attr_id);
-
-        throw;
-    }
-}
-string obtain_dimname_deref(hid_t ref_dset, const DS_t *dt_inst_ptr) {
-
-    vector<char>objname;
-    ssize_t objnamelen = -1;
-    if ((objnamelen= H5Iget_name(ref_dset,nullptr,0))<=0) {
-        string msg = "Cannot obtain the dimension name length for the variable " + string(dt_inst_ptr->name);
-        throw InternalErr(__FILE__,__LINE__, msg);
-    }
-
-    objname.resize(objnamelen+1);
-    if ((objnamelen= H5Iget_name(ref_dset,objname.data(),objnamelen+1))<=0) {
-        H5Dclose(ref_dset);
-        string msg = "Cannot obtain the dimension name for the variable " + string(dt_inst_ptr->name);
-        throw InternalErr(__FILE__,__LINE__, msg);
-    }
-
-    auto objname_str = string(objname.begin(),objname.end());
-
-    // Must trim the string delimter.
-    string trim_objname = objname_str.substr(0,objnamelen);
-    return trim_objname;
-}
-#endif
-
 void obtain_dimname_hardlinks(hid_t file_id, hid_t ref_dset, vector<link_info_t>& hdf5_hls, string & trim_objname) {
     // We need to check if there are hardlinks for this variable.
     // If yes, we need to find the hardlink that has the shortest path and at the ancestor group
@@ -2068,15 +1868,8 @@ void obtain_dimname_hardlinks(hid_t file_id, hid_t ref_dset, vector<link_info_t>
                 msg = "Find all hardlinks: H5Lvisit failed to iterate all the objects.";
                 throw BESInternalError(msg,__FILE__,__LINE__);
             }
-#if 0
-            for(int i = 0; i<t_li_info.hl_names.size();i++)
-                    cerr<<"hl name is "<<t_li_info.hl_names[i] <<endl;
-#endif
 
             string shortest_hl = obtain_shortest_ancestor_path(t_li_info.hl_names);
-#if 0
-            //cerr<<"shortest_hl is "<<shortest_hl <<endl;
-#endif
             if (shortest_hl == "") {
                 H5Dclose(ref_dset);
                 string msg = "The shortest hardlink is not located under an ancestor group of all links.";

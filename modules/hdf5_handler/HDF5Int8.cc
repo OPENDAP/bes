@@ -25,7 +25,7 @@
 // Suite 200, Champaign, IL 61820  
 
 /// \file HDF5Int8.cc
-/// \brief Implementation of mapping HDF5 byte to DAP Int8 for the default option.
+/// \brief Implementation of mapping HDF5 8-bit integer to DAP4 Int8 for the default option.
 /// 
 ///
 /// \author Hyo-Kyung Lee   (hyoklee@hdfgroup.org)
@@ -69,16 +69,8 @@ bool HDF5Int8::read()
         throw InternalErr(__FILE__,__LINE__, msg);
     }
 
-    // We don't need to distingush dap4 from dap2 since var_path is the variable's absolute path.
+    // We don't need to distinguish dap4 from dap2 since var_path is the variable's absolute path.
     hid_t dset_id = H5Dopen2(file_id,var_path.c_str(),H5P_DEFAULT);
-
-#if 0
-    hid_t dset_id = -1;
-    if(true == is_dap4())
-        dset_id = H5Dopen2(file_id,var_path.c_str(),H5P_DEFAULT);
-    else
-        dset_id = H5Dopen2(file_id,name().c_str(),H5P_DEFAULT);
-#endif
 
     if(dset_id < 0) {
         H5Fclose(file_id);

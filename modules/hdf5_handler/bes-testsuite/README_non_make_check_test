@@ -1,4 +1,6 @@
 Currently there are a few tests that the normal "make check" doesn't cover. Depending on one's need, they can be easily tested manually. Eventually if it is necessary, a kind of automatic tests should be implemented.
+The download scripts of NASA testing files are under nasa-hdf/opendap/HDF5 the opendap testing server.
+These files are not open to the public.
 
 1. mv hdf5_handlerTest.at hdf5_handlerTest.at.orig
 
@@ -11,10 +13,7 @@ make check
 All tests should get passed.
 
 3. Tests with NASA tests
-1) Obtain NASA data
-cd data.nasa
-./download.sh
-./download_dap4.sh
+1) Obtain NASA data from the opendap testing server.
 cd ..
 cp data/grid_1_2d.h5 data.nasa/
 mv data data.orig

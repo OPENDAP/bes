@@ -68,7 +68,7 @@ void HDF5GMCFSpecialCVArray::obtain_gpm_l3_layer(int64_t nelms, const vector<int
     for (int i = 20; i < 28; i++)
         total_val[i] = total_val[19] + (i - 19);
 
-    // Since we always assign the the missing Z dimension as 32-bit
+    // Since we always assign the missing Z dimension as 32-bit
     // integer, so no need to check the type. The missing Z-dim is always
     // 1-D with natural number 1,2,3,....
     // No need to change the set_value and int, they will never exceed the 2GB.
@@ -103,7 +103,7 @@ void HDF5GMCFSpecialCVArray::obtain_gpm_l3_layer2(int64_t nelms, const vector<in
     for (int i = 2; i < 19; i++)
         total_val[i] = total_val[1] + (i - 1);
 
-    // Since we always assign the the missing Z dimension as 32-bit
+    // Since we always assign the missing Z dimension as 32-bit
     // integer, so no need to check the type. The missing Z-dim is always
     // 1-D with natural number 1,2,3,....
     if (nelms == tnumelm) {
@@ -132,7 +132,7 @@ void HDF5GMCFSpecialCVArray::obtain_gpm_l3_nalt_hgt(int64_t nelms, const vector<
     total_val[3] = 10;
     total_val[4] = 15;
 
-    // Since we always assign the the missing Z dimension as 32-bit
+    // Since we always assign the missing Z dimension as 32-bit
     // integer, so no need to check the type. The missing Z-dim is always
     // 1-D with natural number 1,2,3,....
     if (nelms == tnumelm) {
@@ -148,37 +148,6 @@ void HDF5GMCFSpecialCVArray::obtain_gpm_l3_nalt_hgt(int64_t nelms, const vector<
         set_value(val.data(), (int)nelms);
     }
 }
-
-#if 0
-void HDF5GMCFSpecialCVArray::obtain_gpm_l3_nalt(int64_t nelms, const vector<int64_t>&offset, const vector<int64_t>&step, const vector<int64_t>&/*count*/)
-{
-    // No need to add the large array support. It will never happen to this product.
-    vector<float> total_val;
-    total_val.resize(5);
-
-    total_val[0] = 2;
-    total_val[1] = 4;
-    total_val[2] = 6;
-    total_val[3] = 10;
-    total_val[4] = 15;
-
-    // Since we always assign the the missing Z dimension as 32-bit
-    // integer, so no need to check the type. The missing Z-dim is always
-    // 1-D with natural number 1,2,3,....
-    if (nelms == tnumelm) {
-        set_value(total_val.data(), (int)nelms);
-    }
-    else {
-
-        vector<float> val;
-        val.resize(nelms);
-
-        for (int i = 0; i < nelms; i++)
-            val[i] = total_val[offset[0] + step[0] * i];
-        set_value(val.data(), (int)nelms);
-    }
-}
-#endif
 
 void HDF5GMCFSpecialCVArray::read_data_NOT_from_mem_cache(bool /*add_cache*/, void*/*buf*/)
 {

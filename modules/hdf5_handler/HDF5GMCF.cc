@@ -156,7 +156,7 @@ string GMFile::get_CF_string(string s) {
 
     // HDF5 group or variable path always starts with '/'. When CF naming rule is applied,
     // the first '/' is always changes to "_", this is not necessary. However,
-    // to keep the backward compatability, I use a BES key for people to go back with the original name.
+    // to keep the backward compatibility, I use a BES key for people to go back with the original name.
 
     if(s[0] !='/') 
         return File::get_CF_string(s);
@@ -202,9 +202,6 @@ void GMFile::Update_Product_Type()  {
     if(GPMS_L3 == this->product_type || GPMM_L3 == this->product_type) {
 
         // Check Dimscale attributes 
-#if 0
-        //Check_General_Product_Pattern();
-#endif
 
         Check_Dimscale_General_Product_Pattern();
         if(GENERAL_DIMSCALE == this->gproduct_pattern){
@@ -337,20 +334,6 @@ void GMFile::Adjust_H5_Attr_Value(Attribute *attr)  const{
     // the 64-bit integer is supported in DAP4 and we already add DAP4 64-bit integer support for the CF option.
     // Keeping the old way is error prone since the newer version may have different rule on 
     // how to divide the 64-bit integer to two 32-bit integer numbers. 
-#if 0
-    if (product_type == ACOS_L2S_OR_OCO2_L1B) {
-        if (("Type" == attr->name) && (H5VSTRING == attr->dtype)) {
-            string orig_attrvalues(attr->value.begin(),attr->value.end());
-            if (orig_attrvalues != "Signed64") return;
-            string new_attrvalues = "Signed32";
-            // Since the new_attrvalues size is the same as the orig_attrvalues size
-            // No need to adjust the strsize and fstrsize. KY 2011-2-1
-            attr->value.clear();
-            attr->value.resize(new_attrvalues.size());
-            copy(new_attrvalues.begin(),new_attrvalues.end(),attr->value.begin()); 
-        }
-    } 
-#endif
 }
 
 // Unsupported datatype
@@ -488,9 +471,6 @@ void GMFile:: Gen_GM_VarAttr_Unsupported_Dtype_Info(){
             // attribute REFERENCE_LIST is okay to ignore. No need to report.
             bool is_ignored = ignored_dimscale_ref_list(spvar);
             if (false == spvar->attrs.empty()) {
-#if 0
-                //if (true == spvar->unsupported_attr_dtype) 
-#endif
                 for (const auto &attr:spvar->attrs) {
                     H5DataType temp_dtype = attr->getType();
                     //TODO; check why 64-bit integer is included here.
@@ -509,9 +489,6 @@ void GMFile:: Gen_GM_VarAttr_Unsupported_Dtype_Info(){
     else {
         for (const auto &cvar:this->cvars) {
             if (false == cvar->attrs.empty()) {
-#if 0
-                //if (true == cvar->unsupported_attr_dtype) 
-#endif
                 for (const auto &attr:cvar->attrs) {
                     H5DataType temp_dtype = attr->getType();
                     // TODO: check why 64-bit integer is included here.
@@ -523,9 +500,6 @@ void GMFile:: Gen_GM_VarAttr_Unsupported_Dtype_Info(){
 
         for (const auto &spvar:this->spvars) {
             if (false == spvar->attrs.empty()) {
-#if 0
-                //if (true == spvar->unsupported_attr_dtype) 
-#endif
                 for (const auto &attr:spvar->attrs) {
                     H5DataType temp_dtype = attr->getType();
                     //TODO: check why 64-bit integer is included here.
@@ -642,12 +616,6 @@ void GMFile:: Handle_Unsupported_Others(bool include_attr)  {
     if(General_Product != this->product_type 
         || (General_Product == this->product_type && OTHERGMS != this->gproduct_pattern)){
    //
-#if 0
-    if((General_Product == this->product_type && GENERAL_DIMSCALE== this->gproduct_pattern)
-        || (Mea_Ozone == this->product_type)  || (Mea_SeaWiFS_L2 == this->product_type) 
-        || (Mea_SeaWiFS_L3 == this->product_type)
-        || (OBPG_L3 == this->product_type)) 
-#endif
       remove_netCDF_internal_attributes(include_attr);
       if(include_attr == true) {
             // We also need to remove the _nc3_strict from the root attributes
@@ -691,24 +659,6 @@ void GMFile:: Handle_Unsupported_Others(bool include_attr)  {
                         delete(*ira);
                         ira =cvar->attrs.erase(ira);
                         //"NAME" attribute causes the file netCDF-4 failed.
-#if 0
-
-                        string name_value = Retrieve_Str_Attr_Value(*ira,cvar->fullpath);
-                        if( 0 == name_value.compare(0,cvar->name.size(),cvar->name)) {
-                            delete(*ira);
-                            ira =cvar->attrs.erase(ira);
-                        }
-                        else {
-                            string netcdf_dim_mark= "This is a netCDF dimension but not a netCDF variable";
-                            if( 0 == name_value.compare(0,netcdf_dim_mark.size(),netcdf_dim_mark)) {
-                                delete((*ira));
-                                ira =cvar->attrs.erase(ira);
-                            }
-                            else {
-                                ++ira;
-                            }
-                        }
-#endif
                     }
                     else if((*ira)->name == "_Netcdf4Dimid") {
                         delete(*ira);
@@ -719,12 +669,6 @@ void GMFile:: Handle_Unsupported_Others(bool include_attr)  {
                         ira =cvar->attrs.erase(ira);
                     }
 
-#if 0
-                    else if((*ira)->name == "_nc3_strict") {
-                        delete((*ira));
-                        ira =cvar->attrs.erase(ira);
-                    }
-#endif
                     else {
                         ++ira;
                     }
@@ -734,34 +678,6 @@ void GMFile:: Handle_Unsupported_Others(bool include_attr)  {
     }
     // netCDF Java lifts the string size limitation. All the string attributes can be 
     // represented by netCDF Java. So comment out the code. KY 2018/08/10
-#if 0
-    if(true == this->check_ignored && true == include_attr) {
-        if(true == HDF5RequestHandler::get_drop_long_string()){
-            for (vector<GMCVar *>::iterator irv = this->cvars.begin();
-                 irv != this->cvars.end(); ++irv) {
-                for(vector<Attribute *>::iterator ira = (*irv)->attrs.begin();
-                    ira != (*irv)->attrs.end();++ira) {
-                    if(true == Check_DropLongStr((*irv),(*ira))) {
-                        this->add_ignored_droplongstr_hdr();
-                        this->add_ignored_var_longstr_info((*irv),(*ira));
-                    }
-                }
-            }
-
-            for (vector<GMSPVar *>::iterator irv = this->spvars.begin();
-                irv != this->spvars.end(); ++irv) {
-                for(vector<Attribute *>::iterator ira = (*irv)->attrs.begin();
-                    ira != (*irv)->attrs.end();++ira) {
-                    if(true == Check_DropLongStr((*irv),(*ira))) {
-                        this->add_ignored_droplongstr_hdr();
-                        this->add_ignored_var_longstr_info((*irv),(*ira));
-                    }
-                }
- 
-            }
-        }
-    }
-#endif
 
     if(false == this->have_ignored)
         this->add_no_ignored_info();
@@ -806,15 +722,6 @@ void GMFile::Add_Dim_Name() {
     } 
 
 // Just for debugging
-#if 0
-for (vector<Var*>::iterator irv2 = this->vars.begin();
-    irv2 != this->vars.end(); irv2++) {
-    for (vector<Dimension *>::iterator ird = (*irv2)->dims.begin();
-         ird !=(*irv2)->dims.end(); ird++) {
-         cerr<<"Dimension name afet Add_Dim_Name "<<(*ird)->newname <<endl;
-    }
-}
-#endif
 
 }
 
@@ -907,18 +814,6 @@ void GMFile::Handle_UseDimscale_Var_Dim_Names_Mea_SeaWiFS_Ozone(Var* var)
                 Adjust_Duplicate_FakeDim_Name(dim);
         }
 // Just for debugging
-#if 0
-        for (int i = 0; i < var->dims.size(); ++i) {
-            Add_One_FakeDim_Name((var->dims)[i]);
-            bool gotoMainLoop = false;
-                for (int j =i-1; j>=0 && !gotoMainLoop; --j) {
-                    if (((var->dims)[i])->size == ((var->dims)[j])->size){
-                        Adjust_Duplicate_FakeDim_Name((var->dims)[i]);
-                        gotoMainLoop = true;
-                    }
-                }
-        }
-#endif
         
     }//end of else
 }
@@ -1205,11 +1100,6 @@ void GMFile::Add_Dim_Name_GPM()
 
     // The commented code is for an old version of GPM products. May remove them later. KY 2015-06-16
     // We need to create a fakedim name to fill in. To make the dimension name unique, we use a counter.
-#if 0
-    // int dim_count = 0;
-    // map<string,string> varname_to_fakedim;
-    // map<int,string> gpm_dimsize_to_fakedimname;
-#endif
 
     // We find that GPM has an attribute DimensionNames(nlon,nlat) in this case.
     // We will use this attribute to specify the dimension names.
@@ -1240,16 +1130,6 @@ void GMFile::Add_Dim_Name_GPM()
                     if((var->dims)[i]->name==""){ 
                         Add_One_FakeDim_Name((var->dims)[i]);
 // For debugging
-#if 0
-                        string fakedim = "FakeDim";
-                        stringstream sdim_count;
-                        sdim_count << dim_count;
-                        fakedim = fakedim + sdim_count.str();
-                        dim_count++;
-                        (var->dims)[i]->name = fakedim;
-                        (var->dims)[i]->newname = fakedim;
-                        ind_elems[i] = fakedim;
-#endif
                     }
                     
                     else {
@@ -1275,14 +1155,6 @@ void GMFile::Add_Dim_Name_GPM()
             } //end of if
         } //end of for 
 
-#if 0
-        if(false == has_dim_name_attr) {
-
-            throw4( "The variable ", var->name, " doesn't have the DimensionNames attribute.",
-                    "We currently don't support this case. Please report to the NASA data center.");
-        }
-            
-#endif
     } //end of for 
  
 }
@@ -1302,15 +1174,6 @@ void GMFile::Add_Dim_Name_Aqu_L3() const
        
 // For the time being, don't assign dimension names to palette,
 // we will see if tools can pick up l3m and then make decisions.
-#if 0
-        if ("palette" == (*irv)->name) {
-//"h5","coming to palette" <<endl;
-          ((*irv)->dims)[0]->name = "paldim0";
-           ((*irv)->dims)[0]->newname = "paldim0";
-           ((*irv)->dims)[1]->name = "paldim1";
-           ((*irv)->dims)[1]->newname = "paldim1";
-        }
-#endif
 
     }// end of for 
 }
@@ -1395,7 +1258,7 @@ void GMFile::Add_Dim_Name_ACOS_L2S_OCO2_L1B(){
     } // end of for var
 }
 
-// Add dimension names for general products. Read the descrption of Check_General_Product_Pattern() for different patterns we support.
+// Add dimension names for general products. Read the description of Check_General_Product_Pattern() for different patterns we support.
 void GMFile::Add_Dim_Name_General_Product(){
 
     BESDEBUG("h5", "Coming to Add_Dim_Name_General_Product()"<<endl);
@@ -1674,45 +1537,6 @@ bool GMFile::Check_LatLon2D_General_Product_Pattern_Name_Size(const string & lat
            ll_flag = true;
     }
    
-#if 0
-    
-    for (vector<Var *>::iterator irv = this->vars.begin();
-        irv != this->vars.end(); ++irv) {
-
-        if((*irv)->rank == 2) {
-            if((*irv)->name == latname) {
-
-                // Obtain the variable path
-                string lat_path =HDF5CFUtil::obtain_string_before_lastslash((*irv)->fullpath);
-
-                // Tackle only the root group or the name of the group as "/Geolocation"
-                // By doing this, we assume that the file has lat/lon either under the root or under the "Geolocation
-                // but not BOTH. The following code may generate wrong results if the file contains lat/lon under
-                // both the root and /Geolocation. This is documented in https://jira.hdfgroup.org/browse/HFVHANDLER-175
-                bool has_right_lat = false;
-                if("/" == lat_path || "/Geolocation/" == lat_path) 
-                if("/" == lat_path || "/Geolocation/" == lat_path) {
-                    ll_flag++;
-                    lat_size[0] = (*irv)->getDimensions()[0]->size; 
-                    lat_size[1] = (*irv)->getDimensions()[1]->size; 
-                }
-
-            }
-            else if((*irv)->name == lonname) {
-                string lon_path = HDF5CFUtil::obtain_string_before_lastslash((*irv)->fullpath);
-                if("/" == lon_path || "/Geolocation/" == lon_path) {
-                    ll_flag++;
-                    lon_size[0] = (*irv)->getDimensions()[0]->size; 
-                    lon_size[1] = (*irv)->getDimensions()[1]->size; 
-                }
-            }
-            if(2 == ll_flag)
-                break;
-        } // if((*irv)->rank == 2)
-    } // for (vector<Var *>::iterator irv = this->vars.begin();
- 
-#endif
-
     // Only when both lat/lon are found can we support this case.
     // Before that, we also need to check if the lat/lon shares the same dimensions.
     if(true == ll_flag) {
@@ -1973,12 +1797,6 @@ bool GMFile::Check_LatLon_With_Coordinate_Attr_General_Product_Pattern()  {
                 Build_latg1D_latlon_candidate(t_lat,tempvar_lon);
         }
 
-#if 0
-for(vector<struct Name_Size_2Pairs>::iterator ivs=latloncv_candidate_pairs.begin(); ivs!=latloncv_candidate_pairs.end();++ivs) {
-cerr<<"struct lat lon names are " <<(*ivs).name1 <<" and " << (*ivs).name2 <<endl;
-}
-#endif
-
         // Check if there is duplicate latitude variables for one longitude variable in the latloncv_candidate_pairs.
         // if yes, remove the ones that have duplicate latitude variables. 
         // This will assure that the latloncv_candidate_pairs is one-to-one mapping between latitude and longitude.
@@ -1993,7 +1811,7 @@ cerr<<"struct lat lon names are " <<(*ivs).name1 <<" and " << (*ivs).name2 <<end
         //    If they are not the same, this case is qualified for the category GENERAL_LATLON_COOR_ATTR
         //    else check if there is any variable that has the "coordinates" attribute and the "coordinates" attribute includes
         //    the paths of this lat/lon pair. If the dimensions of such a variable have two sizes that are equal to the size of the lat,
-        //    this case is still qualfied for the category GENERAL_LATLON_COOR_ATTR.
+        //    this case is still qualified for the category GENERAL_LATLON_COOR_ATTR.
         // NOTE: here we deliberately ignore the case when the rank of lat/lon is >2. In some recent developments, we find that
         // there are 3D lat/lon and some tools like Panoply can visualize those data. So maybe we need to accept some 3D lat/lon in the futurei(KY 2016-07-07).        
         if(latloncv_candidate_pairs.empty() == false) {
@@ -2079,10 +1897,6 @@ cerr<<"struct lat lon names are " <<(*ivs).name1 <<" and " << (*ivs).name2 <<end
         release_standalone_var_vector(tempvar_lon);
 
     }
-#if 0
-if(true == ret_value) 
-cerr<<"This product is the coordinate type "<<endl;
-#endif
     // Don't forget to set the flag for this general product pattern.
     if(true == ret_value)
         this->gproduct_pattern = GENERAL_LATLON_COOR_ATTR;
@@ -2279,127 +2093,6 @@ void GMFile::Build_unique_latlon_candidate() {
     }
 }
 // Leave the following code for the time being.
-#if 0
-// In this version, we only check if we have "latitude,longitude","Latitude,Longitude","lat,lon" names.
-// This routine will check this case.
-bool GMFile::Check_LatLonName_General_Product(int ll_rank)  {
-
-    if(ll_rank <1 || ll_rank >2) 
-        throw2("Only support rank = 1 or 2 lat/lon case for the general product. The current rank is ",ll_rank);
-    bool ret_value = false;
-    size_t lat2D_dimsize0 = 0;
-    size_t lat2D_dimsize1 = 0;
-    size_t lon2D_dimsize0 = 0;
-    size_t lon2D_dimsize1 = 0;
-    
-    // The element order is latlon_flag,latilong_flag and LatLon_flag. 
-    vector<short>ll_flag(3,0);
-
-    vector<size_t>lat_size;
-    vector<size_t>lon_size;
-
-    // We only need to check  2-D latlon 
-    if(2 == ll_rank) {
-        //lat/lon is 2-D array, so the size is doubled.
-        lat_size.assign(6,0);
-        lon_size.assign(6,0);
-    }
-
-    for (const auto &var:this->vars) {
-
-        if(var->rank == ll_rank) {
-            if(var->name == "lat") {
-                ll_flag[0]++;
-                if(ll_rank == 2) {
-                    lat_size[0] = var->getDimensions()[0]->size; 
-                    lat_size[1] = var->getDimensions()[1]->size; 
-                    
-                }
-                    
-            }
-            else if(var->name == "lon") {
-                ll_flag[0]++;
-                if(ll_rank == 2) {
-                    lon_size[0] = var->getDimensions()[0]->size; 
-                    lon_size[1] = var->getDimensions()[1]->size; 
-                    
-                }
- 
-            }
-            else if(var->name == "latitude"){
-                ll_flag[1]++;
-                if(ll_rank == 2) {
-                    lat_size[2] = var->getDimensions()[0]->size; 
-                    lat_size[3] = var->getDimensions()[1]->size; 
-                    
-                }
-            }
-            else if(var->name == "longitude"){
-                ll_flag[1]++;
-                if(ll_rank == 2) {
-                    lon_size[2] = var->getDimensions()[0]->size; 
-                    lon_size[3] = var->getDimensions()[1]->size; 
-                    
-                }
- 
-            }
-            else if(var->name == "Latitude"){
-                 ll_flag[2]++;
-                if(ll_rank == 2) {
-                    lat_size[4] = var->getDimensions()[0]->size; 
-                    lat_size[5] = var->getDimensions()[1]->size; 
-                    
-                }
- 
-            }
-            else if(var->name == "Longitude"){
-                ll_flag[2]++;
-                if(ll_rank == 2) {
-                    lon_size[4] = var->getDimensions()[0]->size; 
-                    lon_size[5] = var->getDimensions()[1]->size; 
-                }
-            }
-        }
-    }
-
-    int total_llflag = 0;
-    for (int i = 0; i < ll_flag.size();i++)
-        if(2 == ll_flag[i])  
-            total_llflag ++;
-
-    // We only support 1 (L)lat(i)/(L)lon(g) pair.
-    if(1 == total_llflag) {
-        bool latlon_size_match = true;
-        if(2 == ll_rank) {
-            for (int size_index = 0; size_index <lat_size.size();size_index++) {
-                if(lat_size[size_index] != lon_size[size_index]){
-                    latlon_size_match = false;
-                    break;
-                }
-            }
-        }
-
-        if(true ==  latlon_size_match) {
-            ret_value = true;
-            if(2 == ll_flag[0]) {
-                gp_latname = "lat";
-                gp_lonname = "lon";
-            }
-            else if ( 2 == ll_flag[1]) {
-                gp_latname = "latitude";
-                gp_lonname = "longitude";
-            }
-        
-            else if (2 == ll_flag[2]){
-                gp_latname = "Latitude";
-                gp_lonname = "Longitude";
-            }
-        }
-    }
- 
-    return ret_value;
-}
-#endif
 
 // Add dimension names for the case that has 2-D lat/lon.
 void GMFile::Add_Dim_Name_LatLon2D_General_Product()  {
@@ -2426,10 +2119,6 @@ void GMFile::Add_Dim_Name_LatLon2D_General_Product()  {
                 Adjust_Duplicate_FakeDim_Name2(dim,num_dup_dim_size);
             }
  
-#if 0
-                if (false == setsizeret.second)   
-                    Adjust_Duplicate_FakeDim_Name(dim);
-#endif
         }
 
         // Find variable name that is latitude or lat or Latitude
@@ -2478,13 +2167,7 @@ void GMFile::Add_Dim_Name_LatLon2D_General_Product()  {
         if(true == has_lat_dims_size) {
 
             (var->dims[lat_dim0_index])->name = latdimname0;
-#if 0
-            //(var->dims[lat_dim0_index])->newname = latdimname0;
-#endif
             (var->dims[lat_dim1_index])->name = latdimname1;
-#if 0
-            //(var->dims[lat_dim1_index])->newname = latdimname1;
-#endif
 
         }
     }
@@ -2586,25 +2269,10 @@ void GMFile::Add_Dim_Name_LatLon1D_Or_CoordAttr_General_Product()  {
                 Adjust_Duplicate_FakeDim_Name2(dim,num_dup_dim_size);
             }
             // Comment out the original code for the time being.
-#if 0
-                if (false == setsizeret.second){   
-                    num_dup_dim_size++;
-                    Adjust_Duplicate_FakeDim_Name(dim,num_dup_dim_size);
-                }
-#endif
         }
     }
 
 // leave it here for debugging purpose
-#if 0
-for (vector<Var *>::iterator irv = this->vars.begin();
-        irv != this->vars.end(); ++irv) {
-cerr<<"Var name is "<<(*irv)->newname<<endl;
-         for (vector<Dimension *>::iterator ird= (*irv)->dims.begin();
-            ird != (*irv)->dims.end(); ++ird) 
-cerr<<"Dimension name is "<<(*ird)->newname <<endl;
-}
-#endif
 
 }
 
@@ -2708,9 +2376,6 @@ void GMFile::Add_UseDimscale_Var_Dim_Names_General_Product(const Var *var,const 
     ssize_t objnamelen = -1;
     hobj_ref_t rbuf;
 
-#if 0
-    //hvl_t *vlbuf = nullptr;
-#endif 
     vector<hvl_t> vlbuf;
     
     hid_t dset_id = -1;
@@ -2786,9 +2451,6 @@ void GMFile::Add_UseDimscale_Var_Dim_Names_General_Product(const Var *var,const 
                Insert_One_NameSizeMap_Element(dim->name,dim->size,dim->unlimited_dim);
             dim->newname = dim->name;
             H5Dclose(ref_dset);
-#if 0
-            ref_dset = -1;
-#endif
             objname.clear();
             vlbuf_index++;
         }// end of for ird 
@@ -2876,17 +2538,6 @@ void GMFile::Handle_CVar() {
 void GMFile::Handle_CVar_GPM_L1()  {
 
     BESDEBUG("h5", "Coming to Handle_CVar_GPM_L1()"<<endl);
-#if 0
-    // Loop through the variable list to build the coordinates.
-    for (vector<Var *>::iterator irv = this->vars.begin();
-                irv != this->vars.end(); ++irv) {
-        if((*irv)->name=="AlgorithmRuntimeInfo") {
-            delete(*irv);
-            this->vars.erase(irv); 
-            break;
-        }
-    }
-#endif
  
     // Loop through all variables to check 2-D "Latitude" and "Longitude". 
     // Create coordinate variables based on 2-D "Latitude" and  "Longitude".
@@ -3072,7 +2723,7 @@ void GMFile::Handle_CVar_Mea_SeaWiFS() {
     }
 }
 
-// Handle Coordinate varibles for OSMAPL2S(Note: this function doesn't apply to SMAP)
+// Handle Coordinate variables for OSMAPL2S(Note: this function doesn't apply to SMAP)
 void GMFile::Handle_CVar_OSMAPL2S()  {
 
     BESDEBUG("h5", "Coming to Handle_CVar_OSMAPL2S()"<<endl);
@@ -3284,12 +2935,6 @@ void GMFile::Handle_CVar_Dimscale_General_Product()  {
 
 
 //Debugging
-#if 0
-for (set<string>::iterator irs = dimnamelist.begin();
-        irs != dimnamelist.end();irs++) {
-cerr<<"dimension name is "<<(*irs)<<endl;
-}
-#endif
 
 }
 
@@ -3322,38 +2967,12 @@ void GMFile::Update_M2DLatLon_Dimscale_CVs()  {
         // 2. Obtain 2-D lat/lon variables(only search the CF units and the reserved names)
         Obtain_2DLatLon_Vars(tempcvar_2dlat,tempcvar_2dlon,latlon2d_path_to_index);
 
-#if 0
-for(vector<GMCVar *>::iterator irv = tempcvar_1dlat.begin();irv != tempcvar_1dlat.end();++irv)
-cerr<<"1-D lat variable full path is "<<(*irv)->fullpath <<endl;
-for(vector<GMCVar *>::iterator irv = tempcvar_1dlon.begin();irv != tempcvar_1dlon.end();++irv)
-cerr<<"1-D lon variable full path is "<<(*irv)->fullpath <<endl;
-
-for(vector<Var *>::iterator irv = tempcvar_2dlat.begin();irv != tempcvar_2dlat.end();++irv)
-cerr<<"2-D lat variable full path is "<<(*irv)->fullpath <<endl;
-for(vector<Var *>::iterator irv = tempcvar_2dlon.begin();irv != tempcvar_2dlon.end();++irv)
-cerr<<"2-D lon variable full path is "<<(*irv)->fullpath <<endl;
-#endif
-
         // 3. Sequeeze the 2-D lat/lon vectors by removing the ones that share the same dims with 1-D lat/lon CVs.
         Obtain_2DLLVars_With_Dims_not_1DLLCVars(tempcvar_2dlat,tempcvar_2dlon,tempcvar_1dlat,tempcvar_1dlon,latlon2d_path_to_index);
-
-#if 0
-for(vector<Var *>::iterator irv = tempcvar_2dlat.begin();irv != tempcvar_2dlat.end();++irv)
-cerr<<"2-D Left lat variable full path is "<<(*irv)->fullpath <<endl;
-for(vector<Var *>::iterator irv = tempcvar_2dlon.begin();irv != tempcvar_2dlon.end();++irv)
-cerr<<"2-D Left lon variable full path is "<<(*irv)->fullpath <<endl;
-#endif
 
         // 4. Assemble the final 2-D lat/lon CV candidate vectors by checking if the corresponding 2-D lon of a 2-D lat shares
         // the same dimension and under the same group and if there is another pair of 2-D lat/lon under the same group.
         Obtain_2DLLCVar_Candidate(tempcvar_2dlat,tempcvar_2dlon,latlon2d_path_to_index);
-
-#if 0
-for(vector<Var *>::iterator irv = tempcvar_2dlat.begin();irv != tempcvar_2dlat.end();++irv)
-cerr<<"Final candidate 2-D Left lat variable full path is "<<(*irv)->fullpath <<endl;
-for(vector<Var *>::iterator irv = tempcvar_2dlon.begin();irv != tempcvar_2dlon.end();++irv)
-cerr<<"Final candidate 2-D Left lon variable full path is "<<(*irv)->fullpath <<endl;
-#endif
 
         // 5. Remove the 2-D lat/lon variables that are to be used as CVs from the vector that stores general variables
         // var2d_index, remembers the index of the 2-D lat/lon CVs in the original vector of vars.
@@ -3442,34 +3061,12 @@ cerr<<"Final candidate 2-D Left lon variable full path is "<<(*irv)->fullpath <<
         }
         
 
-#if 0
-//if(iscoard == true)
-//cerr<<"COARD is true"<<endl;
-for(set<string>::iterator irs = grp_cv_paths.begin();irs != grp_cv_paths.end();++irs) {
-cerr<<"group path is "<< (*irs)<<endl;
-
-}
-#endif
-
-#if 0
-//Print CVs
-cerr<<"File name is "<< this->path <<endl;
-cerr<<"CV names are the following "<<endl;
-for (vector<GMCVar *>:: iterator i= this->cvars.begin(); i!=this->cvars.end(); ++i) 
-cerr<<(*i)->fullpath <<endl;
-#endif
-       
-
         // 9. release the resources allocated by the temporary vectors.
         release_standalone_GMCVar_vector(tempcvar_1dlat);
         release_standalone_GMCVar_vector(tempcvar_1dlon);
         release_standalone_var_vector(tempcvar_2dlat);
         release_standalone_var_vector(tempcvar_2dlon);
     }// if(false == Check_1DGeolocation_Dimscale())
-#if 0
-for (vector<GMCVar *>:: iterator i= this->cvars.begin(); i!=this->cvars.end(); ++i) 
-cerr<<(*i)->fullpath <<endl;
-#endif
 
 }
     
@@ -3621,13 +3218,6 @@ bool GMFile::Check_1DGeolocation_Dimscale()  {
         }
             
     }
-
-#if 0
-if(has_only_1d_geolocation_cv == true) 
-cerr <<"has only 1D lat/lon CVs. "<<endl;
-else
-cerr<<"Possibly has 2D lat/lon CVs. "<<endl;
-#endif
 
     return has_only_1d_geolocation_cv;
 
@@ -3813,9 +3403,6 @@ void GMFile::Obtain_2DLLCVar_Candidate(vector<Var*> &var_2dlat,
             irv_2dlat = var_2dlat.erase(irv_2dlat);
         }
         else {// Find lons,check if they are under the same group
-#if 0
-            //string lat2d_group_path = (*irv_2dlat)->fullpath.substr(0,(*irv_2dlat)->fullpath.find_last_of("/"));
-#endif
             string lat2d_group_path = HDF5CFUtil::obtain_string_before_lastslash((*irv_2dlat)->fullpath);
 
             // Check how many lon2d shares the same group with the lat2d
@@ -3850,12 +3437,6 @@ void GMFile::Obtain_2DLLCVar_Candidate(vector<Var*> &var_2dlat,
         lon2d_group_paths.clear();
     }
 
-#if 0
-for(auto irv_2dlat = var_2dlat.begin();irv_2dlat !=var_2dlat.end();++irv_2dlat) 
-cerr<<"2 left 2-D lat variable full path is: "<<(*irv_2dlat)->fullpath <<endl;
-#endif
- 
-
     // Second check 2-D lon, see if we have the corresponding 2-D lat(same dims, under the same group).
     // If no, remove that lon from the vector.
     vector<string> lat2d_group_paths;
@@ -3868,9 +3449,6 @@ cerr<<"2 left 2-D lat variable full path is: "<<(*irv_2dlat)->fullpath <<endl;
                (lat->getDimensions()[1]->name == (*irv_2dlon)->getDimensions()[1]->name) &&
                (lat->getDimensions()[1]->size == (*irv_2dlon)->getDimensions()[1]->size)) 
                lat2d_group_paths.push_back(HDF5CFUtil::obtain_string_before_lastslash(lat->fullpath)); 
-#if 0
-                //lat2d_group_paths.push_back(lat->fullpath.substr(0,lat->fullpath.find_last_of("/")));
-#endif
         }
         // Doesn't find any lats that shares the same dims,remove this lon from this vector
         if(lat2d_group_paths.empty()) {
@@ -3911,26 +3489,10 @@ cerr<<"2 left 2-D lat variable full path is: "<<(*irv_2dlat)->fullpath <<endl;
         //Clear the vector that stores the same dim. since it is only applied to this lon, 
         lat2d_group_paths.clear();
     }
-#if 0
-for(vector<Var*>::iterator itv = var_2dlat.begin(); itv!= var_2dlat.end();++itv) {
-cerr<<"Before unique, 2-D CV latitude name is "<<(*itv)->fullpath <<endl;
-}
-for(vector<Var*>::iterator itv = var_2dlon.begin(); itv!= var_2dlon.end();++itv) {
-cerr<<"Before unique, 2-D CV longitude name is "<<(*itv)->fullpath <<endl;
-}
-#endif
  
     // Final check var_2dlat and var_2dlon to remove non-qualified CVs.
     Obtain_unique_2dCV(var_2dlat,latlon2d_path_to_index);
     Obtain_unique_2dCV(var_2dlon,latlon2d_path_to_index);
-#if 0
-for(vector<Var*>::iterator itv = var_2dlat.begin(); itv!= var_2dlat.end();++itv) {
-cerr<<"2-D CV latitude name is "<<(*itv)->fullpath <<endl;
-}
-for(vector<Var*>::iterator itv = var_2dlon.begin(); itv!= var_2dlon.end();++itv) {
-cerr<<"2-D CV longitude name is "<<(*itv)->fullpath <<endl;
-}
-#endif
  
     // This is to serve as a sanity check. This can help us find bugs in the first place.
     if(var_2dlat.size() != var_2dlon.size()) {
@@ -4161,390 +3723,10 @@ bool GMFile::Flatten_VarPath_In_Coordinates_Attr(Var *var)  {
 // This function flattens the variable path in the "coordinates" attribute for hybrid EOS5.
 // Will implement it later. 
 // It is also used by Handle_Coor_Attr().
-#if 0
-bool GMFile::Flatten_VarPath_In_Coordinates_Attr_EOS5(Var *var)  {
-
-    BESDEBUG("h5", "Coming to Flatten_VarPath_In_Coordinates_Attr_EOS5()"<<endl);
-    string co_attrname = "coordinates";
-    bool has_coor_attr = false;
-    string orig_coor_value;
-    string flatten_coor_value;
-    // Assume the separator is always a space.
-    char sc = ' ';
-
-    for (auto ira =var->attrs.begin(); ira !=var->attrs.end();) {
-
-        // We only check the original attribute name
-        // Remove the original "coordinates" attribute.
-        if((*ira)->name == co_attrname) {
-            Retrieve_H5_Attr_Value((*ira),var->fullpath);
-
-            string orig_attr_value((*ira)->value.begin(),(*ira)->value.end());
-            orig_coor_value = orig_attr_value;
-            has_coor_attr = true;
-            delete(*ira);
-            ira = var->attrs.erase(ira);
-            break;
-        }
-        else 
-            ++ira;
-    }
-
-    if(true == has_coor_attr) {
-
-        // We need to loop through each element in the "coordinates".
-        // For EOS5: we need to  find the swath name.
-        size_t ele_start_pos = 0;
-// cerr<<"orig_coor_value is "<<orig_coor_value <<endl;
-        size_t cur_pos = orig_coor_value.find_first_of(sc);
-        while(cur_pos !=string::npos) {
-            string tempstr = orig_coor_value.substr(ele_start_pos,cur_pos-ele_start_pos);
-            // Find the swath name
-            // tempstr = "swath name" +"_"+tempstr;
-            tempstr = get_CF_string(tempstr);
-            flatten_coor_value += tempstr + sc;
-            ele_start_pos = cur_pos+1;
-            cur_pos = orig_coor_value.find_first_of(sc,cur_pos+1);
-        }
-        // Only one element
-        if(ele_start_pos == 0) {
-            // Find the swath name
-            // tempstr = "swath name" +"_"+tempstr;
-            flatten_coor_value = get_CF_string(tempstr);
-        }
-        else // Add the last element
-            flatten_coor_value += get_CF_string(orig_coor_value.substr(ele_start_pos));
-
-        // Generate the new "coordinates" attribute.
-        Attribute *attr = new Attribute();
-        Add_Str_Attr(attr,co_attrname,flatten_coor_value);
-        var->attrs.push_back(attr);
-    }
-
-    return true;
- 
-} 
-#endif
 
 
 // The following two routines only handle one 2-D lat/lon CVs. It is replaced by the more general 
 // multi 2-D lat/lon CV routines. Leave it here just for references.
-#if 0
-bool  GMFile::Check_2DLatLon_Dimscale(string & latname, string &lonname)  {
-
-    // New code to support 2-D lat/lon, still in development.
-    // Need to handle 2-D latitude and longitude cases.
-    // 1. Searching only the coordinate variables and if getting either of the following, keep the current way,
-    // (A) GMcvar no CV_FILLINDEX:(The 2-D latlon case should have fake CVs)
-    // (B) CV_EXIST: Attributes contain units and units value is degrees_east or degrees_north(have lat/lon) 
-    // (B) CV_EXIST: variables have name pair{lat/latitude/Latitude,lon/longitude/Longitude}(have lat/lon)
-    //
-    // 2. if not 1),  searching all the variables and see if finding variables {lat/latitude/Latitude,lon/longitude/Longitude}; 
-    // If finding {lat/lon},{latitude,longitude},{latitude,Longitude} pair, 
-    //     if the number of dimension of either variable is not 2, keep the current way.
-    //     else check if the dimension name of latitude and longitude are the same, not, keep the current way
-    //          check the units of this CV pair, if units of the latitude is not degrees_north, 
-    //          change it to degrees_north.
-    //          if units of the longitude is not degrees_east, change it to degrees_east.
-    //          make iscoard false.                
-      
-    bool latlon_2d_cv_check1 = false;
-
-    // Some products(TOM MEaSURE) provide the true dimension scales for 2-D lat,lon. So relax this check.
-    latlon_2d_cv_check1 = true;
-#if 0
-    // If having 2-D lat/lon, the corresponding dimension must be pure and the CV type must be FILLINDEX.
-    for (auto ircv = this->cvars.begin();
-        ircv != this->cvars.end(); ++ircv) {
-        if((*ircv)->cvartype == CV_FILLINDEX){ 
-            latlon_2d_cv_check1 = true;
-            break;
-        }
-    }
-#endif
-
-    bool latlon_2d_cv_check2 = true;
-
-    // There may still not be 2-D lat/lon. Check the units attributes and lat/lon pairs.
-    if(true == latlon_2d_cv_check1) {
-        BESDEBUG("h5","Coming to check if having 2d latlon coordinates for a netCDF-4 like product. "<<endl);
-
-        // check if units attribute values have CF lat/lon units "degrees_north" or "degrees_east".
-        for (auto ircv = this->cvars.begin();
-            ircv != this->cvars.end(); ++ircv) {       
-            if((*ircv)->cvartype == CV_EXIST) {
-                for(auto ira = (*ircv)->attrs.begin();
-                     ira != (*ircv)->attrs.end();ira++) {
-                    string attr_name ="units";
-                    string lat_unit_value = "degrees_north";
-                    string lon_unit_value = "degrees_east";
-
-                    // Considering the cross-section case, either is fine.
-                    if((true == Is_Str_Attr(*ira,(*ircv)->fullpath,attr_name,lat_unit_value)) ||
-                       (true == Is_Str_Attr(*ira,(*ircv)->fullpath,attr_name,lon_unit_value))) {
-                        latlon_2d_cv_check2= false;
-                        break;
-                    }
-                }
-            }
-
-            if(false == latlon_2d_cv_check2) 
-                break;
-        }
-    }
-
-    bool latlon_2d_cv_check3 = true;
-
-    // Even we cannot find the CF lat/lon attributes, we may still find lat/lon etc pairs.
-    if(true == latlon_2d_cv_check1 && true == latlon_2d_cv_check2) {
-
-        short latlon_flag   = 0;
-        short LatLon_flag   = 0;
-        short latilong_flag = 0;
-            
-        for (auto ircv = this->cvars.begin();
-            ircv != this->cvars.end(); ++ircv) {       
-            if((*ircv)->cvartype == CV_EXIST) {
-                if((*ircv)->name == "lat")
-                    latlon_flag++;
-                else if((*ircv)->name == "lon")
-                    latlon_flag++;
-                else if((*ircv)->name == "latitude")
-                    latilong_flag++;
-                else if((*ircv)->name == "longitude")
-                    latilong_flag++;
-                else if((*ircv)->name == "Latitude")
-                    LatLon_flag++;
-                else if((*ircv)->name == "Longitude")
-                    LatLon_flag++;
-            }
-
-        }
-        if((2== latlon_flag) || (2 == latilong_flag) || (2 == LatLon_flag ))
-            latlon_2d_cv_check3 = false;
-    }
-
-    bool latlon_2d = false;
-    short latlon_flag   = 0;
-    string latdim1,latdim2,londim1,londim2;
-
-    short LatLon_flag   = 0;
-    string Latdim1,Latdim2,Londim1,Londim2;
-
-    short latilong_flag = 0;
-    string latidim1,latidim2,longdim1,longdim2;
-
-
-    // Final check, we need to check if we have 2-D {lat/latitude/Latitude, lon/longitude/Longitude}
-    // in the general variable list.
-    // Here, depending on the future support, lat/lon pairs with other names(cell_lat,cell_lon etc) may be supported.
-    // KY 2015-12-03
-    if(true == latlon_2d_cv_check1 && true == latlon_2d_cv_check2 && true == latlon_2d_cv_check3) {
-
-        for (auto irv = this->vars.begin();
-            irv != this->vars.end(); ++irv) {
-
-            // 
-            if((*irv)->rank == 2) {
-                if((*irv)->name == "lat") {
-                    latlon_flag++;
-                    latdim1 = (*irv)->getDimensions()[0]->name;
-                    latdim2 = (*irv)->getDimensions()[1]->name;
-                    
-                }
-                else if((*irv)->name == "lon") {
-                    latlon_flag++;
-                    londim1 = (*irv)->getDimensions()[0]->name;
-                    londim2 = (*irv)->getDimensions()[1]->name;
-                }
-                else if((*irv)->name == "latitude"){
-                    latilong_flag++;
-                    latidim1 = (*irv)->getDimensions()[0]->name;
-                    latidim2 = (*irv)->getDimensions()[1]->name;
-                }
-                else if((*irv)->name == "longitude"){
-                    latilong_flag++;
-                    longdim1 = (*irv)->getDimensions()[0]->name;
-                    longdim2 = (*irv)->getDimensions()[1]->name;
- 
-                }
-                else if((*irv)->name == "Latitude"){
-                    LatLon_flag++;
-                    Latdim1 = (*irv)->getDimensions()[0]->name;
-                    Latdim2 = (*irv)->getDimensions()[1]->name;
- 
-                }
-                else if((*irv)->name == "Longitude"){
-                    LatLon_flag++;
-                    Londim1 = (*irv)->getDimensions()[0]->name;
-                    Londim2 = (*irv)->getDimensions()[1]->name;
-                }
-      
-            }
-        }
-
-        // Here we ensure that only one lat/lon(lati/long,Lati/Long) is in the file.
-        // If we find >=2 pairs lat/lon and latitude/longitude, or Latitude/Longitude,
-        // we will not treat this as a 2-D latlon Dimscale case. The data producer
-        // should correct their mistakes.    
-        if(2 == latlon_flag) {
-            if((2 == latilong_flag) || ( 2 == LatLon_flag))
-                latlon_2d = false;
-            else if((latdim1 == londim1) && (latdim2 == londim2)) {
-                latname = "lat";
-                lonname = "lon";
-                latlon_2d = true;
-            }
-        }
-        else if ( 2 == latilong_flag) {
-            if( 2 == LatLon_flag)
-                latlon_2d = false;
-            else if ((latidim1 == longdim1) ||(latidim2 == longdim2)) {
-                latname = "latitude";
-                lonname = "longitude";
-                latlon_2d = true;
-            }
-        }
-        else if (2 == LatLon_flag){
-            if ((Latdim1 == Londim1) ||(Latdim2 == Londim2)) {
-                latname = "Latitude";
-                lonname = "Longitude";
-                latlon_2d = true;
-            }
-        }
-    }
-    
-    return latlon_2d;
-}
-
-
-// Update the coordinate variables for files that use HDF5 dimension scales and have 2-D lat/lon.
-void GMFile::Update_2DLatLon_Dimscale_CV(const string &latname,const string &lonname)  {
-
-    iscoard = false;
-
-    // Update latitude.
-    for (auto irv = this->vars.begin();
-        irv != this->vars.end(); ++irv) {
-
-        if((*irv)->rank == 2) {
-
-            // Find 2-D latitude
-            if((*irv)->name == latname) {
-
-                // Obtain the first dimension of this variable
-                string latdim0 = (*irv)->getDimensions()[0]->name;
-//cerr<<"latdim0 is "<<latdim0 <<endl;
-
-                // Remove the CV corresponding to latdim0
-                for (vector<GMCVar *>:: iterator i= this->cvars.begin(); i!=this->cvars.end(); ) {
-                    if((*i)->cfdimname == latdim0)  {
-                        if(CV_FILLINDEX == (*i)->cvartype) {
-                            delete(*i);
-                            i = this->cvars.erase(i);
-                        }
-                        else if(CV_EXIST == (*i)->cvartype) { 
-                            // Add this var. to the var list.
-                            Var *var = new Var(*i);
-                            this->vars.push_back(var);
-                            // Remove this var. from the GMCVar list.
-                            delete(*i);
-                            i = this->cvars.erase(i);
-
-                        }
-                        else {// the latdimname should be either the CV_FILLINDEX or CV_EXIST.
-                            if(CV_LAT_MISS == (*i)->cvartype) 
-                                throw3("For the 2-D lat/lon case, the latitude dimension name ",latdim0, "is a coordinate variable of type CV_LAT_MISS");
-                            else if(CV_LON_MISS == (*i)->cvartype)
-                                throw3("For the 2-D lat/lon case, the latitude dimension name ",latdim0, "is a coordinate variable of type CV_LON_MISS");
-                            else if(CV_NONLATLON_MISS == (*i)->cvartype)
-                                throw3("For the 2-D lat/lon case, the latitude dimension name ",latdim0, "is a coordinate variable of type CV_NONLATLON_MISS");
-                            else if(CV_MODIFY == (*i)->cvartype)
-                                throw3("For the 2-D lat/lon case, the latitude dimension name ",latdim0, "is a coordinate variable of type CV_MODIFY");
-                            else if(CV_SPECIAL == (*i)->cvartype)
-                                throw3("For the 2-D lat/lon case, the latitude dimension name ",latdim0, "is a coordinate variable of type CV_SPECIAL");
-                            else 
-                                throw3("For the 2-D lat/lon case, the latitude dimension name ",latdim0, "is a coordinate variable of type CV_UNSUPPORTED");
- 
-                        }
-                    }
-                    else 
-                        ++i;
-                }
-                // Add the 2-D latitude(latname) to the CV list.
-                GMCVar* GMcvar = new GMCVar(*irv);
-                GMcvar->cfdimname = latdim0;
-                GMcvar->cvartype = CV_EXIST;
-                GMcvar->product_type = product_type;
-                this->cvars.push_back(GMcvar);
-                delete(*irv);
-                this->vars.erase(irv);
-                break;
-            }
-        }
-    }
-
-    // Update longitude.
-    for (auto irv = this->vars.begin();
-        irv != this->vars.end(); ++irv) {
-
-        if((*irv)->rank == 2) {
-
-            // Find 2-D longitude
-            if((*irv)->name == lonname) {
-
-                // Obtain the second dimension of this variable
-                string londim0 = (*irv)->getDimensions()[1]->name;
-
-                // Remove the CV corresponding to londim0
-                for (vector<GMCVar *>:: iterator i= this->cvars.begin(); i!=this->cvars.end(); ) {
-                    // NEED more work!!! should also remove ntime from the GMCVar list but add it to the cvar list.Same for Lon.
-                    if((*i)->cfdimname == londim0) {
-                        if(CV_FILLINDEX == (*i)->cvartype) {
-                            delete(*i);
-                            i= this->cvars.erase(i);
-                        }
-                        else if(CV_EXIST == (*i)->cvartype) { 
-                            // Add this var. to the var list.
-                            Var *var = new Var(*i);
-                            this->vars.push_back(var);
-                            // Remove this var. from the GMCVar list.
-                            delete(*i);
-                            i = this->cvars.erase(i);
-                        }
-                        else {// the latdimname should be either the CV_FILLINDEX or CV_EXIST.
-                            if(CV_LAT_MISS == (*i)->cvartype) 
-                                throw3("For the 2-D lat/lon case, the longitude dimension name ",londim0, "is a coordinate variable of type CV_LAT_MISS");
-                            else if(CV_LON_MISS == (*i)->cvartype)
-                                throw3("For the 2-D lat/lon case, the longitude dimension name ",londim0, "is a coordinate variable of type CV_LON_MISS");
-                            else if(CV_NONLATLON_MISS == (*i)->cvartype)
-                                throw3("For the 2-D lat/lon case, the longitude dimension name ",londim0, "is a coordinate variable of type CV_NONLATLON_MISS");
-                            else if(CV_MODIFY == (*i)->cvartype)
-                                throw3("For the 2-D lat/lon case, the longitude dimension name ",londim0, "is a coordinate variable of type CV_MODIFY");
-                            else if(CV_SPECIAL == (*i)->cvartype)
-                                throw3("For the 2-D lat/lon case, the longitude dimension name ",londim0, "is a coordinate variable of type CV_SPECIAL");
-                            else 
-                                throw3("For the 2-D lat/lon case, the longitude dimension name ",londim0, "is a coordinate variable of type CV_UNSUPPORTED");
-                        }
-                    }
-                    else
-                        ++i;
-                }
-
-                // Add the 2-D longitude(lonname) to the CV list.
-                GMCVar* GMcvar = new GMCVar(*irv);
-                GMcvar->cfdimname = londim0;
-                GMcvar->cvartype = CV_EXIST;
-                GMcvar->product_type = product_type;
-                this->cvars.push_back(GMcvar);
-                delete(*irv);
-                this->vars.erase(irv);
-                break;
-            }
-        }
-    }
-}
-#endif
 
 // Handle coordinate variables for general HDF5 products that have 1-D lat/lon
 void GMFile::Handle_CVar_LatLon1D_General_Product()  {
@@ -4714,10 +3896,6 @@ void GMFile::Handle_SpVar() {
     // the 64-bit integer is supported in DAP4 and we already add DAP4 64-bit integer support for the CF option.
     // Keeping the old way is error prone since the newer version may have different rule on 
     // how to divide the 64-bit integer to two 32-bit integer numbers. 
-#if 0
-    if (ACOS_L2S_OR_OCO2_L1B == product_type) 
-        Handle_SpVar_ACOS_OCO2();
-#endif
     if(GPM_L1 == product_type) {
         // Loop through the variable list to build the coordinates.
         // These variables need to be removed.
@@ -4811,15 +3989,6 @@ void GMFile::Adjust_Obj_Name()  {
         Adjust_GPM_L3_Obj_Name();
 
 // Just for debugging
-#if 0
-for (auto irv2 = this->vars.begin();
-    irv2 != this->vars.end(); irv2++) {
-    for (auto ird = (*irv2)->dims.begin();
-         ird !=(*irv2)->dims.end(); ird++) {
-         cerr<<"Dimension name afet Adjust_Obj_Name "<<(*ird)->newname <<endl;
-    }
-}
-#endif
 
 }
 
@@ -4855,29 +4024,12 @@ void GMFile:: Adjust_Mea_Ozone_Obj_Name()  const {
         if (objnewname !="") 
            var->newname = objnewname;
 
-#if 0
-//Just for debugging
-for (auto ird = (*irv)->dims.begin();
-                ird !=(*irv)->dims.end();++ird) {
- cerr<<"Ozone dim. name "<<(*ird)->name <<endl;
- cerr<<"Ozone dim. new name "<<(*ird)->newname <<endl;
-}
-#endif
-
     }
 
     for (auto &cvar:this->cvars) {
         objnewname =  HDF5CFUtil::obtain_string_after_lastslash(cvar->newname);
         if (objnewname !="")
            cvar->newname = objnewname;
-#if 0
- //Just for debugging
-for (auto ird = (*irv)->dims.begin();
-                ird !=(*irv)->dims.end();++ird) {
- cerr<<"Ozone CV dim. name "<<(*ird)->name <<endl;
- cerr<<"Ozone CV dim. new name "<<(*ird)->newname <<endl;
-}   
-#endif
     }
 }
 
@@ -4916,15 +4068,6 @@ void GMFile::Flatten_Obj_Name(bool include_attr) {
     }
 
 // Just for debugging
-#if 0
-for (auto irv2 = this->vars.begin();
-    irv2 != this->vars.end(); irv2++) {
-    for (auto ird = (*irv2)->dims.begin();
-         ird !=(*irv2)->dims.end(); ird++) {
-         cerr<<"Dimension name afet Flatten_Obj_Name "<<(*ird)->newname <<endl;
-    }
-}
-#endif
 
 
 }
@@ -5064,9 +4207,6 @@ void GMFile::Handle_DimNameClashing() {
     // Actually, we find such a case in our fake testsuite. So we need to fix it.
     for (const auto &var:this->vars) {
         for (const auto &dim:var->dims) {
-#if 0
-            //setret = dimnameset.insert((*ird)->newname);
-#endif
             setret = dimnameset.insert(dim->name);
             if (setret.second) vdims.push_back(dim);
         }
@@ -5097,26 +4237,10 @@ void GMFile::Handle_DimNameClashing() {
 void GMFile::Adjust_Dim_Name() {
 
     BESDEBUG("h5", "GMFile:Coming to Adjust_Dim_Name()"<<endl);
-#if 0
-    // Just for debugging
-for (auto irv2 = this->vars.begin();
-       irv2 != this->vars.end(); irv2++) {
-    for (auto ird = (*irv2)->dims.begin();
-           ird !=(*irv2)->dims.end(); ird++) {
-         cerr<<"Dimension new name "<<(*ird)->newname <<endl;
-       }
-}
-#endif
 
     // Only need for COARD conventions.
     if( true == iscoard) {
         for (const auto &cvar:this->cvars) {
-#if 0
-cerr<<"1D Cvariable name is "<<cvar->name <<endl;
-cerr<<"1D Cvariable new name is "<<cvar->newname <<endl;
-cerr<<"1D Cvariable dim name is "<<(cvar->dims)[0]->name <<endl;
-cerr<<"1D Cvariable dim new name is "<<(cvar->dims)[0]->newname <<endl;
-#endif
             if (cvar->dims.size()!=1) 
                 throw3("Coard coordinate variable ",cvar->name, "is not 1D");
             if (cvar->newname != ((cvar->dims)[0]->newname)) {
@@ -5138,15 +4262,6 @@ cerr<<"1D Cvariable dim new name is "<<(cvar->dims)[0]->newname <<endl;
    } // end of if( true == iscoard) 
 
 // Just for debugging
-#if 0
-for (auto irv2 = this->vars.begin();
-    irv2 != this->vars.end(); irv2++) {
-    for (auto ird = (*irv2)->dims.begin();
-         ird !=(*irv2)->dims.end(); ird++) {
-         cerr<<"Dimension name afet Adjust_Dim_Name "<<(*ird)->newname <<endl;
-    }
-}
-#endif
 
 
 }
@@ -5496,35 +4611,6 @@ GMFile:: Add_GPM_Attrs()  {
 
     
 // Old code, leave it for the time being
-#if 0
-    const string fill_value_attr_name = "_FillValue";
-    vector<HDF5CF::Var *>::const_iterator it_v;
-    vector<HDF5CF::Attribute *>::const_iterator ira;
-
-    for (it_v = vars.begin();
-                it_v != vars.end(); ++it_v) {
-
-        bool has_fillvalue = false;
-        for(ira = (*it_v)->attrs.begin(); ira!= (*it_v)->attrs.end();ira++) {
-            if (fill_value_attr_name == (*ira)->name){
-                has_fillvalue = true;
-                break;
-            }
-
-        }
-
-        // Add the fill value
-        if (has_fillvalue != true ) {
-            
-            if(H5FLOAT32 == (*it_v)->dtype) {
-                Attribute* attr = new Attribute();
-                    float _FV = -9999.9;
-                    Add_One_Float_Attr(attr,fill_value_attr_name,_FV);
-               (*it_v)->attrs.push_back(attr);
-            }
-        }
-    }// for (it_v = vars.begin(); ...
-#endif
 
 }
 
@@ -5737,150 +4823,6 @@ GMFile:: Add_SeaWiFS_Attrs() const {
 }
 
 // Leave the following code for the time being
-#if 0
-// Handle the "coordinates" and "units" attributes of coordinate variables.
-void GMFile:: Handle_Coor_Attr() {
-
-    string co_attrname = "coordinates";
-    string co_attrvalue="";
-    string unit_attrname = "units";
-    string nonll_unit_attrvalue ="level";
-    string lat_unit_attrvalue ="degrees_north";
-    string lon_unit_attrvalue ="degrees_east";
-
-    for (auto ircv = this->cvars.begin();
-        ircv != this->cvars.end(); ++ircv) {
-//cerr<<"CV name is "<<(*ircv)->name << " cv type is "<<(*ircv)->cvartype <<endl;
-
-        if ((*ircv)->cvartype == CV_NONLATLON_MISS) {
-           Attribute * attr = new Attribute();
-           Add_Str_Attr(attr,unit_attrname,nonll_unit_attrvalue);
-           (*ircv)->attrs.push_back(attr);
-        }
-
-        else if ((*ircv)->cvartype == CV_LAT_MISS) {
-//cerr<<"Should add new attribute "<<endl;
-           Attribute * attr = new Attribute();
-//           float temp = -999.9;
-//           Add_One_Float_Attr(attr,unit_attrname,temp);
-           Add_Str_Attr(attr,unit_attrname,lat_unit_attrvalue);
-           (*ircv)->attrs.push_back(attr);
-//cerr<<"After adding new attribute "<<endl;
-        }
-
-        else if ((*ircv)->cvartype == CV_LON_MISS) {
-           Attribute * attr = new Attribute();
-           Add_Str_Attr(attr,unit_attrname,lon_unit_attrvalue);
-           (*ircv)->attrs.push_back(attr);
-        }
-    } // for (auto ircv = this->cvars.begin(); ...
-   
-    // No need to handle MeaSUREs SeaWiFS level 2 products
-    if(product_type == Mea_SeaWiFS_L2) 
-        return; 
-
-    // GPM level 1 needs to be handled separately
-    else if(product_type == GPM_L1) {
-        Handle_GPM_l1_Coor_Attr();
-        return;
-    }
-    // No need to handle products that follow COARDS.
-    else if (true == iscoard) {
-        // May need to check coordinates for 2-D lat/lon but cannot treat those lat/lon as CV case. KY 2015-12-10-TEMPPP
-        return;
-    }
-   
-
-    // Now handle the 2-D lat/lon case(note: this only applies to the one that dim. scale doesn't apply)
-    for (auto ircv = this->cvars.begin();
-        ircv != this->cvars.end(); ++ircv) {
-        if((*ircv)->rank == 2) {
-
-            // The following code makes sure that the replacement only happens with the general 2-D lat/lon case.
-            if(gp_latname == (*ircv)->name) 
-                Replace_Var_Str_Attr((*ircv),unit_attrname,lat_unit_attrvalue);
-            else if(gp_lonname ==(*ircv)->name) 
-                Replace_Var_Str_Attr((*ircv),unit_attrname,lon_unit_attrvalue);
-        }
-    }
-    
-    // Check the dimension names of 2-D lat/lon CVs
-    string ll2d_dimname0,ll2d_dimname1;
-    bool has_ll2d_coords = false;
-    for (auto ircv = this->cvars.begin();
-        ircv != this->cvars.end(); ++ircv) {
-        if((*ircv)->rank == 2) {
-            // Note: we should still use the original dim. name to match the general variables. 
-            ll2d_dimname0 = (*ircv)->getDimensions()[0]->name;
-            ll2d_dimname1 = (*ircv)->getDimensions()[1]->name;
-            if(ll2d_dimname0 !="" && ll2d_dimname1 !="")
-                has_ll2d_coords = true;
-            break;
-        }
-    }
-    
-    if(true == has_ll2d_coords) {
- 
-        for (auto irv = this->vars.begin();
-                irv != this->vars.end(); ++irv) {
-
-            bool coor_attr_keep_exist = false;
-
-            // May need to delete only the "coordinates" with both 2-D lat/lon dim. KY 2015-12-07
-            if(((*irv)->rank >=2)) { 
-                
-                short ll2dim_flag = 0;
-                for (auto ird = (*irv)->dims.begin();
-                    ird != (*irv)->dims.end(); ++ ird) {
-                    if((*ird)->name == ll2d_dimname0)
-                        ll2dim_flag++;
-                    else if((*ird)->name == ll2d_dimname1)
-                        ll2dim_flag++;
-                }
-
-                if(ll2dim_flag != 2) 
-                    coor_attr_keep_exist = true;
-
-                // The following line doesn't apply to SMAP,it applies to Old SMAP Level 2 Simulation files. 
-                if(product_type == OSMAPL2S)
-                    coor_attr_keep_exist = true;
-
-                if (false == coor_attr_keep_exist) {
-                    for (auto ira =(*irv)->attrs.begin();
-                        ira !=(*irv)->attrs.end();) {
-                        if ((*ira)->newname == co_attrname) {
-                            delete (*ira);
-                            ira = (*irv)->attrs.erase(ira);
-                        }
-                        else {
-                            ++ira;
-                        }
-                    }// for (auto ira =(*irv)->attrs.begin(); ...
-                
-                    // Generate the "coordinates" attribute only for variables that have both 2-D lat/lon dim. names.
-                    for (auto ird = (*irv)->dims.begin();
-                        ird != (*irv)->dims.end(); ++ ird) {
-                        for (auto ircv = this->cvars.begin();
-                            ircv != this->cvars.end(); ++ircv) {
-                            if ((*ird)->name == (*ircv)->cfdimname) 
-                                co_attrvalue = (co_attrvalue.empty())
-                                    ?(*ircv)->newname:co_attrvalue + " "+(*ircv)->newname;
-                        }
-                    }
-
-                    if (false == co_attrvalue.empty()) {
-                        Attribute * attr = new Attribute();
-                        Add_Str_Attr(attr,co_attrname,co_attrvalue);
-                       (*irv)->attrs.push_back(attr);
-                    }
-
-                    co_attrvalue.clear();
-                } // for (auto irv = this->vars.begin(); ...
-            }
-        }
-    }
-}
-#endif
 
 
 // Handle the "coordinates" and "units" attributes of coordinate variables.
@@ -5959,18 +4901,6 @@ void GMFile:: Handle_Coor_Attr() {
             // The following code is commented out since we find an OMPS-NPP case that has the no-CF unit for
             // "Latitude". So just to check the latitude and longitude and if the units are not CF-compliant, 
             // change them. KY 2020-02-27
-#if 0
-            if(gp_latname == cvar->name) { 
-                // Only if gp_latname is not lat/latitude/Latitude, change the units
-                if(false == Is_geolatlon(gp_latname,true)) 
-                    Replace_Var_Str_Attr(cvar,unit_attrname,lat_unit_attrvalue);
-            }
-            else if(gp_lonname ==cvar->name) { 
-                // Only if gp_lonname is not lon/longitude/Longitude, change the units
-                if(false == Is_geolatlon(gp_lonname,false))
-                    Replace_Var_Str_Attr(cvar,unit_attrname,lon_unit_attrvalue);
-            }
-#endif
 
             // We meet several products that miss the 2-D latitude and longitude CF units, although they
             // have the CV names like latitude/longitude, we should double-check this case,
@@ -6042,13 +4972,6 @@ void GMFile:: Handle_Coor_Attr() {
                     break;
             }
         }
-#if 0
-        // Here we may need to consider the special case for HDF-EOS5. The "Data Fields" etc should not be 
-        // in the group path. May need to let DIWG provide a guideline for this issue. 
-        bool is_hybrid_eos5= false;
-        if(force_flatten_coor_attr == true && has_coor_attr_ge_2d_vars == true)
-            is_hybrid_eos5 = Is_Hybrid_EOS5();
-#endif
         for (auto &var:this->vars) {
 
             bool has_coor = false;
@@ -6062,12 +4985,6 @@ void GMFile:: Handle_Coor_Attr() {
  
             // The coordinates attribute is flattened by force.
             if(true == force_flatten_coor_attr && true == has_coor) { 
-#if 0
-                if(is_hybrid_eos5 == true) {
-                    Flatten_VarPath_In_Coordinates_Attr_EOS5(var);
-                }
-                else 
-#endif
                     Flatten_VarPath_In_Coordinates_Attr(var);
             }
             
@@ -6157,12 +5074,6 @@ void GMFile:: Handle_GPM_l1_Coor_Attr() const {
 
         //This CVar must be 2-D array.
         if(cvar->rank == 2) { 
-
-#if 0
-//cerr<<"2-D cv name is "<<cvar->name <<endl;
-//cerr<<"2-D cv new name is "<<cvar->newname <<endl;
-//cerr<<"cvar->cfdimname is "<<cvar->cfdimname <<endl;
-#endif
 
             for (const auto &dim:cvar->dims) 
                 cvar_2d_dimset.insert(dim->name);
@@ -6399,9 +5310,6 @@ bool GMFile::Coord_Match_LatLon_NameSize_Same_Group(const string &coord_values,c
  
     // Assume the 3rd-variable is also located under the same group if rank >=2
     for (const auto &coord_value:coord_values_vec){
-#if 0
-//cerr<<"coordinate values are "<<*irs <<endl;
-#endif
         for(auto ivs=latloncv_candidate_pairs.begin(); ivs!=latloncv_candidate_pairs.end();++ivs) {
             string lat_name = HDF5CFUtil::obtain_string_after_lastslash((*ivs).name1);
             string lat_path = HDF5CFUtil::obtain_string_before_lastslash((*ivs).name1);
@@ -6836,11 +5744,6 @@ void GMFile:: Remove_Unused_FakeDimVars() {
             else 
                 ++ircv;
         }
-#if 0
-        // We need to handle unlimited dimensions
-        //if(removed_fakedim_vars.size()!=0) {
-        //}
-#endif
     }
 
 }
@@ -6869,12 +5772,6 @@ void GMFile::Rename_NC4_NonCoordVars() const {
         }
  
         // Coordinate variables should never contain "_nc4_non_coord_"
-#if 0
-        for (auto ircv = this->cvars.begin(); ircv != this->cvars.end();++ircv) {
-            if((*ircv)->name.find(nc4_non_coord)==0)
-                (*ircv)->newname = (*ircv)->newname.substr(nc4_non_coord_size,(*ircv)->newname.size()-nc4_non_coord_size);
-        }
-#endif
     }
  
 }
@@ -6901,13 +5798,7 @@ void GMFile::Add_Path_Coord_Attr() {
                         else 
                             new_coor_value += sep+cvalue_vec[i];
                         
-#if 0
-//cout<<"co1["<<i<<"]= "<<cvalue_vec[i]<<endl;
-#endif
                     }
-#if 0
-//cout<<"new_coor_value is "<<new_coor_value<<endl;
-#endif
                         Replace_Var_Str_Attr(var,co_attrname,new_coor_value);
                         break;
                 }
@@ -6982,54 +5873,3 @@ GMFile::release_standalone_GMCVar_vector(vector<GMCVar*>&tempgc_vars){
     }
 
 }
-
-#if 0
-void 
-GMFile::add_ignored_info_attrs(bool is_grp,bool is_first){
-
-}
-void 
-GMFile::add_ignored_info_objs(bool is_dim_related, bool is_first) {
-
-}
-#endif
-
-#if 0
-bool
-GMFile::ignored_dimscale_ref_list(Var *var) {
-
-    bool ignored_dimscale = true;
-    if(General_Product == this->product_type && GENERAL_DIMSCALE== this->gproduct_pattern) {
-
-        bool has_dimscale = false;
-        bool has_reference_list = false;
-
-        for(auto ira = var->attrs.begin(); ira != var->attrs.end();ira++) {
-
-             if((*ira)->name == "REFERENCE_LIST" && 
-                false == HDF5CFUtil::cf_strict_support_type((*ira)->getType()))
-                has_reference_list = true;
-             if((*ira)->name == "CLASS") {
-                Retrieve_H5_Attr_Value(*ira,var->fullpath);
-                string class_value;
-                class_value.resize((*ira)->value.size());
-                copy((*ira)->value.begin(),(*ira)->value.end(),class_value.begin());
-
-                // Compare the attribute "CLASS" value with "DIMENSION_SCALE". We only compare the string with the size of
-                // "DIMENSION_SCALE", which is 15.
-                if (0 == class_value.compare(0,15,"DIMENSION_SCALE")) {
-                    has_dimscale = true;
-                }
-            }
- 
-            if(true == has_dimscale && true == has_reference_list) {
-                ignored_dimscale= false;
-                break;
-            }
-           
-        }
-    }
-    return ignored_dimscale;
-}
-    
-#endif

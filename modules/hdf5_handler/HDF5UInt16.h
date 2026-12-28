@@ -64,20 +64,6 @@ class HDF5UInt16:public libdap::UInt16 {
     /// Reads HDF5 unsigned 16-bit integer data into local buffer
     bool read() override;
 
-#if 0
-    /// returns HDF5 dataset id.
-    hid_t get_did();
-
-    /// returns HDF5 datatype id.
-    hid_t get_tid();
-
-    /// remembers HDF5 dataset id.
-    void set_did(hid_t dset);
-
-    /// remembers HDF5 datatype id.
-    void set_tid(hid_t type);
-#endif
-
 };
 
 #endif

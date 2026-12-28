@@ -53,15 +53,6 @@ main(void)
             s1[j].c[i] = i+j+2.77;
      }
 
-#if 0
-        sf.a = -9999.9;
-        for (i = 0; i<3;i++)
-            sf.b[i] = INT16_MAX-i;
-        for (i = 0; i<2;i++)
-            sf.c[i] = 999.9-i*100;
-#endif
-
-    
     /*
  *      * Create the data space.
  *           */

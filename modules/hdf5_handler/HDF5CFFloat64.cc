@@ -23,7 +23,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 /// \file HDF5CFFloat64.cc
-/// \brief The implementation of mapping HDF5 float to DAP float for the CF option 
+/// \brief The implementation of mapping HDF5 64-bit float to DAP Float64 for the CF option 
 ///
 /// In the future, this may be merged with the default option.
 /// \author Kent Yang <myang6@hdfgroup.org>

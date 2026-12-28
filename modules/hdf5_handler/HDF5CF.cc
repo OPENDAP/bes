@@ -62,23 +62,6 @@ Var::Var(const Var *var):
     coord_attr_add_path(var->coord_attr_add_path)
 {
 
-#if 0
-    newname = var->newname;
-    name = var->name;
-    fullpath = var->fullpath;
-    rank = var->rank;
-    total_elems = var->total_elems;
-    zero_storage_size = var->zero_storage_size;
-    dtype = var->dtype;
-    comp_ratio = var->comp_ratio;
-    unsupported_attr_dtype = var->unsupported_attr_dtype;
-    unsupported_attr_dspace = var->unsupported_attr_dspace;
-    unsupported_dspace = var->unsupported_dspace;
-    unsupported_attr_dspace = var->unsupported_attr_dspace;
-    dimnameflag = var->dimnameflag;
-    coord_attr_add_path = var->coord_attr_add_path;
-#endif
-
     for (const auto &vattr:var->attrs) {
         auto attr_unique = make_unique<Attribute>();
         auto attr = attr_unique.release();
@@ -896,12 +879,6 @@ void File::Retrieve_H5_Attr_Value(Attribute *attr, const string & obj_name) cons
                 for (int temp_i = 0; temp_i < num_sect; temp_i++)
                     attr->strsize[temp_i] = sect_newsize[temp_i];
 
-#if 0
-                // "h5","new string value " <<string(attr->value.begin(), attr->value.end()) <<endl;
-                cerr<<"Attr name is "<<attr->name <<endl;
-                for (int temp_i = 0; temp_i <num_sect; temp_i ++)
-                cerr<<"string new section size = " << attr->strsize[temp_i] <<endl;
-#endif
             }
         }
 
@@ -946,87 +923,6 @@ void File::Handle_Unsupported_Dtype(bool include_attr)
 }
 
 //Leave this code here.
-#if 0
-// First the root attributes
-if (true == include_attr) {
-    if (true == this->unsupported_attr_dtype) {
-        for (vector<Attribute *>::iterator ira = this->root_attrs.begin();
-            ira != this->root_attrs.end(); ) {
-            H5DataType temp_dtype = (*ira)->getType();
-            if (false == HDF5CFUtil::cf_strict_support_type(temp_dtype)) {
-                delete (*ira);
-                ira = this->root_attrs.erase(ira);
-
-            }
-            else {
-                ++ira;
-            }
-        }
-    }
-}
-
-// Then the group attributes
-if (false == this->groups.empty()) {
-    for (vector<Group *>::iterator irg = this->groups.begin();
-        irg != this->groups.end(); ++irg) {
-        if (false == (*irg)->attrs.empty()) {
-            if (true == (*irg)->unsupported_attr_dtype) {
-                for (vector<Attribute *>::iterator ira = (*irg)->attrs.begin();
-                    ira != (*irg)->attrs.end(); ) {
-                    H5DataType temp_dtype = (*ira)->getType();
-                    if (false == HDF5CFUtil::cf_strict_support_type(temp_dtype)) {
-                        delete (*ira);
-                        ira = (*irg)->attrs.erase(ira);
-                    }
-                    else {
-                        ++ira;
-                    }
-                }
-            }
-        }
-    }
-}
-}
-
- // Then the variable(HDF5 dataset) and the correponding attributes.
-if (false == this->vars.empty()) {
-if (true == include_attr) {
-    for (vector<Var *>::iterator irv = this->vars.begin();
-        irv != this->vars.end();++irv ) {
-        if (false == (*irv)->attrs.empty()) {
-            if (true == (*irv)->unsupported_attr_dtype) {
-                for (vector<Attribute *>::iterator ira = (*irv)->attrs.begin();
-                    ira != (*irv)->attrs.end(); ) {
-                    H5DataType temp_dtype = (*ira)->getType();
-                    if (false == HDF5CFUtil::cf_strict_support_type(temp_dtype)) {
-                        delete (*ira);
-                        ira = (*irv)->attrs.erase(ira);
-                        //ira--;
-                    }
-                    else {
-                        ++ira;
-                    }
-                }
-            }
-        }
-    }
-}
-if (true == this->unsupported_var_dtype) {
-    // "h5","having unsupported variable datatype" <<endl;
-    for (vector<Var *>::iterator irv = this->vars.begin();
-        irv != this->vars.end(); ) {
-        H5DataType temp_dtype = (*irv)->getType();
-        if (false == HDF5CFUtil::cf_strict_support_type(temp_dtype)) {
-            delete (*irv);
-            irv = this->vars.erase(irv);
-            //irv--;
-        }
-        else
-        ++irv;
-    }
-}
-}
-#endif
 
 void File::Handle_Group_Unsupported_Dtype() 
 {
@@ -1202,7 +1098,7 @@ void File::Gen_DimScale_VarAttr_Unsupported_Dtype_Info()
 
     for (const auto &var:this->vars) {
 
-        // If the attribute REFERENCE_LIST comes with the attribut CLASS, the
+        // If the attribute REFERENCE_LIST comes with the attribute CLASS, the
         // attribute REFERENCE_LIST is okay to ignore. No need to report.
         bool is_ignored = ignored_dimscale_ref_list(var);
         if (false == var->attrs.empty()) {
@@ -1346,41 +1242,12 @@ void File::Handle_Unsupported_Others(bool include_attr)
         if (true == HDF5RequestHandler::get_drop_long_string()) {
 
             // netCDF java doesn't have  limitation for attributes
-#if 0
-            for (vector<Attribute *>::iterator ira = this->root_attrs.begin(); ira != this->root_attrs.end(); ++ira) {
-                if (H5FSTRING == (*ira)->dtype || H5VSTRING == (*ira)->dtype) {
-                    if ((*ira)->getBufSize() > NC_JAVA_STR_SIZE_LIMIT) {
-                        this->add_ignored_droplongstr_hdr();
-                        this->add_ignored_grp_longstr_info("/", (*ira)->name);
-                    }
-                }
-            }
-
-            for (vector<Group *>::iterator irg = this->groups.begin(); irg != this->groups.end(); ++irg) {
-                for (vector<Attribute *>::iterator ira = (*irg)->attrs.begin(); ira != (*irg)->attrs.end(); ++ira) {
-                    if (H5FSTRING == (*ira)->dtype || H5VSTRING == (*ira)->dtype) {
-                        if ((*ira)->getBufSize() > NC_JAVA_STR_SIZE_LIMIT) {
-                            this->add_ignored_droplongstr_hdr();
-                            this->add_ignored_grp_longstr_info((*irg)->path, (*ira)->name);
-                        }
-                    }
-                }
-            }
-#endif
             for (const auto &var:this->vars) {
                 if (true == Check_DropLongStr(var, nullptr)) {
                     this->add_ignored_droplongstr_hdr();
                     this->add_ignored_var_longstr_info(var, nullptr);
                 }
                 // netCDF java doesn't have  limitation for attributes
-#if 0
-                for (auto ira = (*irv)->attrs.begin(); ira != (*irv)->attrs.end(); ++ira) {
-                    if (true == Check_DropLongStr((*irv), (*ira))) {
-                        this->add_ignored_droplongstr_hdr();
-                        this->add_ignored_var_longstr_info((*irv), (*ira));
-                    }
-                }
-#endif
             }
         }
     }
@@ -1484,10 +1351,6 @@ void File::Handle_Obj_AttrNameClashing()
 //class T must have member string newname. In our case, T is either groups, attributes or vars.
 template<class T> void File::Handle_General_NameClashing(set<string>&objnameset, vector<T*>& objvec) 
 {
-
-#if 0
-//    set<string> objnameset;
-#endif
 
     pair<set<string>::iterator, bool> setret;
     set<string>::iterator iss;
@@ -1623,7 +1486,7 @@ void File::Add_One_FakeDim_Name(Dimension *dim)
            //First make sure this new dim name doesn't have name clashing
            // with previous dim names, after the checking, inserting to the
            // dimname list set.
-           // dimnamelist is a private memeber of File.
+           // dimnamelist is a private member of File.
         setret = dimnamelist.insert(added_dimname);
         if (false == setret.second) {
             int clash_index = 1;
@@ -1744,41 +1607,6 @@ void File::Adjust_Duplicate_FakeDim_Name2(Dimension * dim, int dup_dim_size_inde
 }
 
 // Replace all dimension names, this function is currently not used. So comment out. May delete it in the future.
-#if 0
-void File::Replace_Dim_Name_All(const string orig_dim_name, const string new_dim_name)  {
-
-    // The newname of the original dimension should also be replaced by new_dim_name
-    for (vector<Var *>::iterator irv = this->vars.begin();
-        irv != this->vars.end(); ++irv) {
-        for (vector<Dimension *>::iterator ird= (*irv)->dims.begin();
-            ird != (*irv)->dims.end(); ++ird) {
-            if((*ird)->name == orig_dim_name) {
-                (*ird)->name = new_dim_name;
-                (*ird)->newname = new_dim_name;
-            }
-
-        }
-    }
-}
-#endif
-
-#if 0
-void File::Use_Dim_Name_With_Size_All(const string dim_name, const size_t dim_size)  {
-
-    // The newname of the original dimension should also be replaced by new_dim_name
-    for (vector<Var *>::iterator irv = this->vars.begin();
-        irv != this->vars.end(); ++irv) {
-        for (vector<Dimension *>::iterator ird= (*irv)->dims.begin();
-            ird != (*irv)->dims.end(); ++ird) {
-            if((*ird)->size == orig_dim_name) {
-                (*ird)->name = new_dim_name;
-                (*ird)->newname = new_dim_name;
-            }
-
-        }
-    }
-}
-#endif
 
 // Often times we need to add a CF attribute with string datatype because some products don't provide them 
 // Examples are units, comment etc.
@@ -1795,22 +1623,6 @@ void File::Add_Str_Attr(Attribute* attr, const string &attrname, const string& s
     attr->value.resize(strvalue.size());
     copy(strvalue.begin(), strvalue.end(), attr->value.begin());
 }
-
-#if 0
-bool
-File:: Var_Has_Attr(Var*var,const string &attrname) {
-
-    for (vector<Attribute *>:: iterator ira =var->attrs.begin(); ira !=var->attrs.end(); ++ira) {
-
-        // We only check the original attribute name
-        // Remove the original "coordinates" attribute.
-        if((*ira)->name == attrname || (*ira)->newname == attrname) {
-            return true;
-        }
-    }
-    return false;
-}
-#endif
 
 // Rretrieve the variable attribute in string.var_path is the variable path.
 string File::Retrieve_Str_Attr_Value(Attribute *attr, const string & var_path) const
@@ -1941,10 +1753,6 @@ void File::Change_Attr_One_Str_to_Others(Attribute* attr, const Var*var) const
     case H5INT32: {
         num_sli = strtol(&(attr->value[0]), &pEnd, 10);
         //No need to check overflow, the number will always be in the range.
-#if 0
-        //if(num_sli <LONG_MIN || num_sli >LONG_MAX)
-        //    throw5("Attribute type is 32-bit integer, the current attribute ",attr->name, " has the value ",num_sli, ". It is overflowed. ");
-#endif
         attr->dtype = H5INT32;
         attr->value.resize(sizeof(long int));
         memcpy(&(attr->value[0]), (void*) (&num_sli), sizeof(long int));
@@ -2094,13 +1902,6 @@ void File::Add_Supplement_Attrs(bool add_path)
 void File::Replace_Var_Info(const Var *src, Var *target)
 {
 
-#if 0
-    for_each (target->dims.begin (), target->dims.end (),
-        delete_elem ());
-    for_each (target->attrs.begin (), target->attrs.end (),
-        delete_elem ());
-#endif
-
     target->newname = src->newname;
     target->name = src->name;
     target->fullpath = src->fullpath;
@@ -2108,34 +1909,12 @@ void File::Replace_Var_Info(const Var *src, Var *target)
     target->dtype = src->dtype;
     target->unsupported_attr_dtype = src->unsupported_attr_dtype;
     target->unsupported_dspace = src->unsupported_dspace;
-#if 0
-    for (auto ira = target->attrs.begin();
-        ira!=target->attrs.end(); ++ira) {
-        delete (*ira);
-        target->attrs.erase(ira);
-        ira--;
-    }
-#endif
     for (auto ird = target->dims.begin(); ird != target->dims.end();) {
         delete (*ird);
         ird = target->dims.erase(ird);
     }
 
     // Somehow attributes cannot be replaced. 
-#if 0
-    for (vector<Attribute*>::iterator ira = src->attrs.begin();
-        ira!=src->attrs.end(); ++ira) {
-        Attribute* attr= new Attribute();
-        attr->name = (*ira)->name;
-        attr->newname = (*ira)->newname;
-        attr->dtype =(*ira)->dtype;
-        attr->count =(*ira)->count;
-        attr->strsize = (*ira)->strsize;
-        attr->fstrsize = (*ira)->fstrsize;
-        attr->value =(*ira)->value;
-        target->attrs.push_back(attr);
-    }
-#endif
 
     for (const auto& sdim:src->dims) {
         auto dim_unique = make_unique<Dimension>(sdim->size);
@@ -2150,13 +1929,6 @@ void File::Replace_Var_Info(const Var *src, Var *target)
 // Replace the attributes of target with src.
 void File::Replace_Var_Attrs(const Var *src, Var *target)
 {
-
-#if 0
-    for_each (target->dims.begin (), target->dims.end (),
-        delete_elem ());
-    for_each (target->attrs.begin (), target->attrs.end (),
-        delete_elem ());
-#endif
 
     for (auto ira = target->attrs.begin(); ira != target->attrs.end();) {
         delete (*ira);
@@ -2302,35 +2074,10 @@ void File::remove_netCDF_internal_attributes(bool include_attr) {
                         var_has_dimscale = true;
                         
                     }
-#if 0
-                        else if(1) {// Add a BES key,also delete
-
-                        }
-#endif
                     else {
                         ++ira;
                     }
                 }
-#if 0
-                else if((*ira)->name == "NAME") {// Add a BES Key 
-                    string name_value = Retrieve_Str_Attr_Value(*ira,var->fullpath);
-                    if( 0 == name_value.compare(0,var->name.size(),var->name)) {
-                        delete(*ira);
-                        ira =var->attrs.erase(ira);
-                    }
-                    else {
-                        string netcdf_dim_mark= "This is a netCDF dimension but not a netCDF variable";
-                        if( 0 == name_value.compare(0,netcdf_dim_mark.size(),netcdf_dim_mark)) {
-                            delete(*ira);
-                            ira =var->attrs.erase(ira);
-                        }
-                        else {
-                            ++ira;
-                        }
-                    }
-
-                }
-#endif
                 else if((*ira)->name == "_Netcdf4Dimid") {
                         delete(*ira);
                         ira =var->attrs.erase(ira);
@@ -2339,12 +2086,6 @@ void File::remove_netCDF_internal_attributes(bool include_attr) {
                         delete(*ira);
                         ira =var->attrs.erase(ira);
                 }
-#if 0
-                else if((*ira)->name == "_nc3_strict") {
-                        delete((*ira));
-                        ira =var->attrs.erase(ira);
-                }
-#endif
                 else {
                     ++ira;
                 }
@@ -2412,29 +2153,6 @@ void File::add_ignored_info_links_header()
 }
 
 // Leave the code for the time being.
-#if 0
-void
-File:: add_ignored_info_obj_dtype_header() {
-
-    // Add ignored datatype header.
-    ignored_msg += " \n Variables and attributes ignored due to the unsupported datatypes. \n";
-    ignored_msg += " In general, the unsupported datatypes include: \n";
-    ignored_msg += " Signed and unsigned 64-bit integers, HDF5 compound, HDF5 variable size(excluding variable length string),";
-    ignored_msg += " HDF5 reference, HDF5 enum, HDF5 opaque , HDF5 bitfield, HDF5 Array and HDF5 Time datatypes.\n";
-
-}
-
-void
-File:: add_ignored_info_obj_dspace_header() {
-
-    // Add ignored dataspace header.
-    ignored_msg += " \n Variables and attributes ignored due to the unsupported dimensions. \n";
-    ignored_msg += " In general, the unsupported dimensions include: \n";
-    ignored_msg += " 1) variables that have HDF5 NULL dataspace(H5S_NULL)(rarely occurred)\n";
-    ignored_msg += " 2) variables that have any zero size dimensions\n";
-
-}
-#endif
 
 // Add the ignored link info.
 void File::add_ignored_info_links(const string & link_path)
@@ -2588,16 +2306,6 @@ bool File::Check_DropLongStr(const Var *var, const Attribute * attr) const
         }
     }
     // No limitation for the attributes. KY 2018-02-26
-#if 0
-    else {
-        if (H5FSTRING == attr->dtype || H5VSTRING == attr->dtype) {
-            if (attr->getBufSize() > NC_JAVA_STR_SIZE_LIMIT) {
-                drop_longstr = true;
-            }
-        }
-
-    }
-#endif
     return drop_longstr;
 }
 
@@ -2693,109 +2401,6 @@ bool File::Check_VarDropLongStr(const string & varpath, const vector<Dimension *
     
     return drop_longstr;
 }
-#if 0
-bool File::Check_VarDropLongStr(const string & varpath, const vector<Dimension *>& dims, H5DataType dtype)
-    
-{
-
-    bool drop_longstr = false;
-
-    unsigned long long total_elms = 1;
-    if (dims.size() != 0) {
-        for (unsigned int i = 0; i < dims.size(); i++)
-            total_elms = total_elms * ((dims[i])->size);
-    }
-
-    if (total_elms > NC_JAVA_STR_SIZE_LIMIT)
-        drop_longstr = true;
-
-    else { // We need to check both fixed-size and variable-length strings.
-
-        hid_t dset_id = H5Dopen2(this->fileid, varpath.c_str(), H5P_DEFAULT);
-        if (dset_id < 0)
-        throw2("Cannot open the dataset  ", varpath);
-
-        hid_t dtype_id = -1;
-        if ((dtype_id = H5Dget_type(dset_id)) < 0) {
-            H5Dclose(dset_id);
-            throw2("Cannot obtain the datatype of the dataset  ", varpath);
-        }
-
-        size_t ty_size = H5Tget_size(dtype_id);
-        if (ty_size == 0) {
-            H5Tclose(dtype_id);
-            H5Dclose(dset_id);
-            throw2("Cannot obtain the datatype size of the dataset  ", varpath);
-        }
-
-        if (H5FSTRING == dtype) { // Fixed-size, just check the number of elements.
-            if ((ty_size * total_elms) > NC_JAVA_STR_SIZE_LIMIT) drop_longstr = true;
-        }
-        else if (H5VSTRING == dtype) {
-
-            vector<char> strval;
-            strval.resize(total_elms * ty_size);
-            hid_t read_ret = H5Dread(dset_id, dtype_id, H5S_ALL, H5S_ALL, H5P_DEFAULT, (void*) strval.data());
-            if (read_ret < 0) {
-                H5Tclose(dtype_id);
-                H5Dclose(dset_id);
-                throw2("Cannot read the data of the dataset  ", varpath);
-            }
-
-            vector<string> finstrval;
-            finstrval.resize(total_elms);
-            char*temp_bp = strval.data();
-            char*onestring = nullptr;
-            for (unsigned long long i = 0; i < total_elms; i++) {
-                onestring = *(char**) temp_bp;
-                if (onestring != nullptr)
-                    finstrval[i] = string(onestring);
-                else
-                    // We will add a NULL if onestring is NULL.
-                    finstrval[i] = "";
-                temp_bp += ty_size;
-            }
-
-            if (false == strval.empty()) {
-                herr_t ret_vlen_claim;
-                hid_t dspace_id = H5Dget_space(dset_id);
-                if (dspace_id < 0) {
-                    H5Tclose(dtype_id);
-                    H5Dclose(dset_id);
-                    throw2("Cannot obtain the dataspace id.", varpath);
-                }
-                ret_vlen_claim = H5Dvlen_reclaim(dtype_id, dspace_id, H5P_DEFAULT, (void*) strval.data());
-                if (ret_vlen_claim < 0) {
-                    H5Tclose(dtype_id);
-                    H5Sclose(dspace_id);
-                    H5Dclose(dset_id);
-                    throw2("Cannot reclaim the vlen space  ", varpath);
-                }
-                if (H5Sclose(dspace_id) < 0) {
-                    H5Tclose(dtype_id);
-                    H5Dclose(dset_id);
-                    throw2("Cannot close the HDF5 data space.", varpath);
-                }
-            }
-            unsigned long long total_str_size = 0;
-            for (unsigned long long i = 0; i < total_elms; i++) {
-                total_str_size += finstrval[i].size();
-                if (total_str_size > NC_JAVA_STR_SIZE_LIMIT) {
-                    drop_longstr = true;
-                    break;
-                }
-            }
-        }
-        if (H5Tclose(dtype_id) < 0) {
-            H5Dclose(dset_id);
-            throw2("Cannot close the HDF5 data type.", varpath);
-        }
-        if (H5Dclose(dset_id) < 0)
-        throw2("Cannot close the HDF5 data type.", varpath);
-    }
-    return drop_longstr;
-}
-#endif
 
 
 // Provide if the long string is dropped.

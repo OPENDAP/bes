@@ -51,7 +51,7 @@
 // here for future merging of default option and CF option. Currently DAP2 doesn't 
 // support 64-bit integer. We still list int64 bit types since we find ACOSL2S or OCO2L1B have this
 // datatype and we need to provide a special mapping for this datatype. 
-// H5UCHAR also needs a special mapping. Similiarly other unsupported types may need to 
+// H5UCHAR also needs a special mapping. Similarly other unsupported types may need to 
 // have special mappings in the future. So the following enum type may be extended 
 // according to the future need. The idea is that all the necessary special mappings should
 // be handled in the HDF5CF name space. 
@@ -150,28 +150,6 @@ struct HDF5CFUtil {
                static std::string get_int_str(int x);
 
 
-#if 0               
-               //static int GDij2ll(int projcode, int zonecode, double projparm[],
-               //                   int spherecode, int xdimsize, int ydimsize,
-               //                   double upleftpt[], double lowrightpt[],
-               //                   int npnts, int row[], int col[],
-               //                   double longitude[], double latitude[], int pixcen, int pixcnr);
-
-               //static size_t INDEX_nD_TO_1D (const std::vector < size_t > &dims,
-               //                           const std::vector < size_t > &pos);
-#endif
-#if 0
-               template<typename T>  int subset(
-                                                const T input[],
-                                                int rank,
-                                                vector<int> & dim,
-                                                int start[],
-                                                int stride[],
-                                                int edge[],
-                                                std::vector<T> *poutput,
-                                                vector<int>& pos,
-                                                int index);
-#endif
 } ;
 
 static inline struct flock *lock(int type) {
@@ -195,37 +173,10 @@ static inline std::string get_errno() {
 
 
 
-#if 0
-{
-    //
-    //  int a[10][20][30];  // & a[1][2][3] == a + (20*30+1 + 30*2 + 1 *3);
-    //  int b[10][2]; // &b[1][2] == b + (20*1 + 2);
-    // 
-    if(dims.size () != pos.size ())
-        throw InternalErr(__FILE__,__LINE__,"dimension error in INDEX_nD_TO_1D routine.");       
-    size_t sum = 0;
-    size_t  start = 1;
-
-    for (size_t p = 0; p < pos.size (); p++) {
-        size_t m = 1;
-
-        for (size_t j = start; j < dims.size (); j++)
-            m *= dims[j];
-        sum += m * pos[p];
-        start++;
-    }
-    return sum;
-}
-#endif
         int GDij2ll(int projcode, int zonecode, double projparm[],
                     int spherecode, int xdimsize, int ydimsize,
                     double upleftpt[], double lowrightpt[],
                     int npnts, int row[], int col[],
                     double longitude[], double latitude[], EOS5GridPRType pixcen, EOS5GridOriginType pixcnr);
-#if 0
-//extern int inv_init(int insys, int inzone, double *inparm, int indatum, char *fn27, char *fn83, int *iflg, int (*inv_trans[])(double, double, double*, double*));
-
-//extern int for_init(int outsys, int outzone, double *outparm, int outdatum, char *fn27, char *fn83, int *iflg, int (*for_trans[])(double, double, double *, double *));
-#endif
        double HE5_EHconvAng(double inAngle, int code);
 #endif

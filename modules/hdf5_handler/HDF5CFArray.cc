@@ -81,15 +81,12 @@ bool HDF5CFArray::read()
 
         if(HDF5RequestHandler::get_lrdata_mem_cache() != nullptr) {
 
-            // This is the trival case. 
+            // This is the trivial case. 
             // If no information is provided in the configuration file of large data cache,
             // just cache the lat/lon variable per file.
             if(HDF5RequestHandler::get_common_cache_dirs() == false) {
 		        if(cvtype == CV_LAT_MISS || cvtype == CV_LON_MISS 
                     || (cvtype == CV_EXIST && islatlon == true)) {
-#if 0
-//cerr<<"coming to use_cache_flag =2 "<<endl;
-#endif
                     // Only the data with the numeric datatype DAP2 and CF support are cached.
 		            if(HDF5CFUtil::cf_dap2_support_numeric_type(dtype,is_dap4)==true)
 		                use_cache_flag = 2;
@@ -119,15 +116,7 @@ bool HDF5CFArray::read()
                 vector<string> cur_lrd_var_cache_file_list;
                 HDF5RequestHandler::get_lrd_var_cache_file_list(cur_lrd_var_cache_file_list);
                 if(cur_lrd_var_cache_file_list.empty() == false){
-#if 0
-///for(int i =0; i<cur_lrd_var_cache_file_list.size();i++)
-//cerr<<"lrd var cache is "<<cur_lrd_var_cache_file_list[i]<<endl;
-#endif
                     if(true == check_var_cache_files(cur_lrd_var_cache_file_list,filename,varname)){
-#if 0
-//cerr<<"varname is "<<varname <<endl;
-//cerr<<"have var cached "<<endl;
-#endif
 
                          // Only the data with the numeric datatype DAP2 and CF support are cached. 
                         if(HDF5CFUtil::cf_dap2_support_numeric_type(dtype,is_dap4)==true) 
@@ -248,10 +237,6 @@ void HDF5CFArray::read_data_NOT_from_mem_cache(bool add_mem_cache,void*buf) {
             for (int i = 0; i < rank; i++)
                 end[i] = offset[i] +(count[i]-1)*step[i];
             size_t offset_last = INDEX_nD_TO_1D(dimsizes,end);
-#if 0
-//cerr<<"offset_1d is "<<offset_1st <<endl;
-//cerr<<"offset_last is "<<offset_last <<endl;
-#endif
             size_t total_read = dtype_size*(offset_last-offset_1st+1);
             
             off_t fpos = lseek(fd,dtype_size*offset_1st,SEEK_SET);
@@ -713,9 +698,6 @@ bool HDF5CFArray:: valid_disk_cache_for_compressed_data(short dtype_size) const 
     bool ret_value = false;
     // The compression ratio should be smaller than the threshold(hard to compress)
     // and the total var size should be bigger than the defined size(bigger)
-#if 0
-    size_t total_byte = total_elems*dtype_size;
-#endif
     if((comp_ratio < HDF5RequestHandler::get_disk_comp_threshold()) 
        && (total_elems*dtype_size >= HDF5RequestHandler::get_disk_var_size())) {
         if( true == HDF5RequestHandler::get_disk_cache_float_only_comp()) {

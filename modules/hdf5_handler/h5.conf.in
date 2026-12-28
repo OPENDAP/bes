@@ -62,7 +62,7 @@ H5.EnableCF=true
 H5.MetaDataMemCacheEntries=1000
 # H5.MetaDataMemCacheEntries=0
 
-# BES Key: H5.cachepurgelevel
+# BES Key: H5.CachePurgeLevel
 # This key determines how much of the in-memory cache is removed when it is purged. 
 # The default value is 0.2. With the default value, 
 # it configures the software to remove the oldest 20% of items from the cache.  
@@ -213,6 +213,7 @@ H5.EscapeUTF8Attr = true
 # If this key is set to true, the DAS will be cached into a file.
 # The handler will read DAS from the cached file instead of using the HDF5 library 
 # to build since the second time. Note this key only takes effect for DAP2 responses.
+# The directory that stores the DAS cache files is set by the BES key H5.DiskMetaDataCachePath.
 # Since Hyrax 1.15, MetaData Store(MDS) has the similar feature as this key can achieve. 
 # By default, this key is set to false. Users are encouraged to check if turning this key on 
 # can improve performance before setting this key to true.
@@ -230,7 +231,7 @@ H5.EnableDiskMetaDataCache=false
 # is set to true, the calculated latitude and longitude are cached to
 # two flat binary files so that the same latitude and longitude will
 # be obtained from the cached files starting from the second fetch.
-# So it can reduce the time to re-calculate the latitude and longtiude.
+# So it can reduce the time to re-calculate the latitude and longitude.
 # NASA data center reports by using this feature the access time is 
 # greatly reduced. The reported EOS5 grid file is using sinusoidal projection. 
 # Several associated keys must be set correctly when this key is set
@@ -414,7 +415,7 @@ H5.EnableDMR64bitInt=false
 # Advanced users should read the description and change the H5.LargeDataMemCacheEntries and
 # H5.SmallDataMemCacheEntries to an integer value greater than 0. 
 # A suggested number is provided at a comment line right after the line the BES key is set.
-# It may not be an optimial number for an individual case. Users may change the number
+# It may not be an optimal number for an individual case. Users may change the number
 # to acheieve the best performance.
 #
 # 2) This feature only takes effect when the EnableCF key is set to true.
@@ -433,11 +434,11 @@ H5.EnableDMR64bitInt=false
 H5.LargeDataMemCacheEntries=0
 #H5.LargeDataMemCacheEntries=40
 
-# BES Keys: H5.LargeDataMemCacheConfig, H5.DatacachePath, H5.LargeDataMemCacheFileName 
+# BES Keys: H5.LargeDataMemCacheConfig, H5.DataCachePath, H5.LargeDataMemCacheFileName 
 # By turning on the H5.LargeDataMemCacheConfig key to be true, one can provide a configuration file 
 # to tell the handler whether and how one wants to store the latitude/longitude and other variable values.
 #
-# BES key H5.LargeDataMemCacheConfig, H5.DatacachePath, H5.LargeDataMemCacheFileName should be used together
+# BES key H5.LargeDataMemCacheConfig, H5.DataCachePath, H5.LargeDataMemCacheFileName should be used together
 # to tune this feature. 
 # Note: If the above keys are not set or the values are not provided properly, as long as 
 # H5.LargeDataMemCacheEntries is not 0, the values of latitude and longitude coordinate variables are still 
@@ -473,7 +474,7 @@ H5.LargeDataMemCacheEntries=0
 # In other words, Any served HDF5 file of which the full path of the file name contains that directory qualifies 
 # for this case.
 # For example, two grid files mygrid1.h5 and mygrid2.h5 share the same latitude and longitude.
-# They are located under the /cache-ll/foo. The full pathes for these filenames are 
+# They are located under the /cache-ll/foo. The full paths for these filenames are 
 # /cache-ll/foo/mygrid1.h5 and /cache-ll/foo/mygrid2.h5.
 # One can specify  "1 cache-ll" at a line in the ldata.conf.  
 # The handler will just store one pair of latitude/longitude for all file paths that include cache-ll.

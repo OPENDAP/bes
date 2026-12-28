@@ -335,16 +335,6 @@ HDF5CFDAPUtil:: print_attr(H5DataType type, unsigned int loc, void *vals)
                 rep << showpoint;
                 rep << setprecision(10);
                 rep << *(gp.fp+loc);
-#if 0
-                bool is_a_fin = isfinite(attr_val);
-                string tmp_rep_str = rep.str();
-                if (tmp_rep_str.find('.') == string::npos
-                    && tmp_rep_str.find('e') == string::npos
-                    && tmp_rep_str.find('E') == string::npos
-                    && (true == is_a_fin)){
-                    rep<<".";
-                }
-#endif
                 if ((rep.str().find_first_of(".eE")==string::npos) && isfinite(attr_val))
                     rep<<".";
             }
@@ -361,16 +351,6 @@ HDF5CFDAPUtil:: print_attr(H5DataType type, unsigned int loc, void *vals)
                 rep << std::showpoint;
                 rep << std::setprecision(17);
                 rep << *(gp.dp+loc);
-#if 0
-               bool is_a_fin = isfinite(attr_val);
-               string tmp_rep_str = rep.str();
-               if (tmp_rep_str.find('.') == string::npos
-                   && tmp_rep_str.find('e') == string::npos
-                   && tmp_rep_str.find('E') == string::npos
-                   && (true == is_a_fin)) {
-                   rep << ".";
-               }
-#endif
                 if ((rep.str().find_first_of(".eE")==string::npos) && isfinite(attr_val))
                     rep<<".";
             }

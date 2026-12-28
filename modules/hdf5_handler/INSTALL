@@ -1,6 +1,6 @@
-Hyrax 1.13.2 to 1.16.5
+Hyrax 1.13.2 and later
 
-Since the hyrax 1.13.2, HDF5 handler is just treated as a BES module. A standalone
+Since Hyrax 1.13.2, the HDF5 handler is just treated as a BES module. A standalone
 RPM and library is not necessary. Please check the INSTALL under the BES on how
 to install the BES including the HDF4 and HDF5 handlers.
 
@@ -12,7 +12,7 @@ REQUIREMENTS
 INSTALLING RPM
 BUILDING RPM FROM THE SOURCE CODES
 BUILDING THE SOFTWARE FROM THE SOURCE CODES
-BUILDING FROM OUR SVN REPOSITORY
+BUILDING FROM OUR GIT REPOSITORY
 OPTIONAL TESTING WITH NASA DATA
 NOTES
 -------------------------------------------------------------------------------
@@ -106,7 +106,7 @@ BUILDING THE SOFTWARE FROM THE SOURCE CODES
 1) Type `./configure' at the system prompt. On some systems you may have 
    to type `sh configure.' If you want this part of the
    server to install someplace other than /usr/local/bin, use --prefix
-   to change the prefix from the default "/use/local/."
+   to change the prefix from the default "/usr/local/."
 
    If the configure script can't find the HDF5 library in your system, type 
    `./configure --with-hdf5=</path/to/hdf5_libraryinstall_prefix/>' 
@@ -117,25 +117,24 @@ BUILDING THE SOFTWARE FROM THE SOURCE CODES
    This will add the new h5.conf file to the $prefix/etc/bes/modules
    directory. The BES configuration file bes.conf will automatically
    load any module configuration files in that directory. The h5.conf
-   file contains fileout_netcdf specific configurations for use with the
+   file contains hdf5_handler specific configurations for use with the
    BES Framework. This includes some parameters that used to be in the
    bes.conf file, such as the TypeMatch parameter for finding your
    files.
 
-   The h5.conf file has 4 parameters that can change the behavior of 
-   the hdf5_handler module. By default, all parameters except for 
-   the H5.EnableCheckNameClashing option are enabled to serve 
-   NASA HDF5/HDF-EOS5 products in a manner that follows CF conventions. 
-   We strongly recommend you leave the H5.EnableCF be true. 
-   See NOTES below for details.
+   The h5.conf file has parameters (BES keys) that can change the behavior
+   of the hdf5_handler module. Each key and its default value is described
+   in h5.conf.in. We strongly recommend you leave H5.EnableCF set to true
+   to serve NASA HDF5/HDF-EOS5 products in a manner that follows CF
+   conventions. See NOTES below for some of the keys.
   
 For very detailed instructions on building the software, please see
 
    http://hdfeos.org/software/hdf5_handler/doc/install.php
 
-BUILDING FROM OUR SVN REPOSITORY
+BUILDING FROM OUR GIT REPOSITORY
 
-  If you are building from a SVN checkout, run 'autoreconf --verbose'
+  If you are building from a Git checkout, run 'autoreconf --verbose'
   before './configure; make'. If you try to run autoconf, etc., by
   hand and wind up with build files that don't work, use 'autoreconf
   --install --force --verbose'. Once autoreconf has made the configure
@@ -147,21 +146,21 @@ OPTIONAL TESTING WITH NASA DATA
  If you want to test real NASA sample files with the HDF5 handler, please 
 follow the steps below.
 
-1) Make sure that you have 1.2G of disk space and download files using
+1) Make sure that you have enough disk space and download files using one
+   of the download_*.sh scripts under data.nasa/, for example
 
-   %cd data.nasa && ./download.sh
+   %cd data.nasa && ./download_dap_opendap.sh
 
-   It will download all test data from The HDF Group FTP site and put it
-   under data.nasa/ directory.
+   It will download the test data and put it under the data.nasa/ directory.
 
 2) Edit the sample test.nasa.sh script under the top level 
    source directory. You may need to adjust the following paths in the shell 
    script.
     
-  set path=(/hdfdap/hyrax-1.8.0/bin $path)
-  setenv LD_LIBRARY_PATH /hdfdap/hyrax-1.8.0/lib
-  setenv PKG_CONFIG_PATH /hdfdap/hyrax-1.8.0/lib/pkgconfig:/usr/lib/pkgconfig/
-  ./configure  --with-hdf5=/hdfdap/hyrax-1.8.0
+  set path=(/hdfdap/hyrax/bin $path)
+  setenv LD_LIBRARY_PATH /hdfdap/hyrax/lib
+  setenv PKG_CONFIG_PATH /hdfdap/hyrax/lib/pkgconfig:/usr/lib/pkgconfig/
+  ./configure  --with-hdf5=/hdfdap/hyrax
 
   The path should point to the Hyrax and HDF5 installation directory so that 
   besstandalone program, OPeNDAP libraries, and HDF5 library can be found. 
@@ -254,24 +253,16 @@ NOTES
     - When this option is true, StructMetadata attribute will not be generated
       in DAS output. 
  
-  o Testing with Hyrax-1.7.x
-
-    - The hdf5_handler will work fine with Hyrax-1.7.x but 'make check' will 
-      fail in all DDX output tests due to the difference in the XML header:
-  
-        <?xml version="1.0" encoding="UTF-8"?>
-
-     The testsuite is created under Hyrax-1.8.x with the following header:
-
-        <?xml version="1.0" encoding="ISO-8859-1"?>
-
   o Debugging Aids
 
-    - The handler uses BESDEBUG() to print informative error messages in the
-      bes.log file. To enable error logging in BES, start the server with -d 
-      option as follows:
+    - The handler uses BESDEBUG() with the debug context "h5" to print
+      debugging messages. To see them, start the BES with the -d option, for
+      example:
 
-                %besctl start -d "cerr,all" 
+                %besctl start -d "cerr,h5"
+
+      This writes the messages to standard error; replace "cerr" with the
+      path of a file to write them to that file instead.
 
     - The OPeNDAP libdap library includes the following debugging aids that
       may help you in debugging HDF5 handler. 
@@ -282,14 +273,12 @@ NOTES
       header directory).
 
     - DBG2: more elaborate program instrumentation -- by convention this is
-      used for output that is half a page or more, while DEBUG is used for
+      used for output that is half a page or more, while DBG is used for
       single line output.
 
-    - To build with program instrumentation, use `--enable-debug=<level>'
-      where <level> is 1 or 2. By default, debug is *not* enabled.
-
-    - The handler doesn't have many debugging messages in the current version. 
-      More messages will be added in the future release.
+    - To turn on DBG output in a source file, define DODS_DEBUG (and
+      DODS_DEBUG2 for DBG2) before libdap's debug.h is included in that file.
+      By default, DBG and DBG2 are *not* enabled.
 
     - The handler codes are documented in Doxygen style and it comes with a 
       sample Doxygen configuration file under doc/ directory. Please run 

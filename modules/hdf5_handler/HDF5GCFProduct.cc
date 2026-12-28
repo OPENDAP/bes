@@ -834,7 +834,7 @@ bool check_osmapl2s_acosl2s_oco2l1b(hid_t s_root_id, int which_pro) {
                     H5Dclose(s_dset_id);
                     H5Gclose(s_group_id);
                     H5Gclose(s_root_id);
-                    string msg = "cannot get the the dataspace of HDF5 dataset  ";
+                    string msg = "cannot get the dataspace of HDF5 dataset  ";
                     msg += string(ACOS_L2S_OCO2_L1B_DSET_NAME);
                     throw BESInternalError(msg,__FILE__, __LINE__);
                 }
@@ -846,7 +846,7 @@ bool check_osmapl2s_acosl2s_oco2l1b(hid_t s_root_id, int which_pro) {
                     H5Dclose(s_dset_id);
                     H5Gclose(s_group_id);
                     H5Gclose(s_root_id);
-                    string msg = "cannot get the the number of points of HDF5 dataset  ";
+                    string msg = "cannot get the number of points of HDF5 dataset  ";
                     msg += string(ACOS_L2S_OCO2_L1B_DSET_NAME);
                     throw BESInternalError(msg,__FILE__, __LINE__);
                 }
@@ -858,7 +858,7 @@ bool check_osmapl2s_acosl2s_oco2l1b(hid_t s_root_id, int which_pro) {
                     H5Sclose(dspace);
                     H5Gclose(s_group_id);
                     H5Gclose(s_root_id);
-                    string msg = "cannot get the the dataspace of HDF5 dataset  ";
+                    string msg = "cannot get the dataspace of HDF5 dataset  ";
                     msg += string(ACOS_L2S_OCO2_L1B_DSET_NAME);
                     throw BESInternalError(msg,__FILE__, __LINE__);
                 }
@@ -876,7 +876,7 @@ bool check_osmapl2s_acosl2s_oco2l1b(hid_t s_root_id, int which_pro) {
                         H5Sclose(dspace);
                         H5Gclose(s_group_id);
                         H5Gclose(s_root_id);
-                        string msg = "cannot get the the dataspace of HDF5 dataset  ";
+                        string msg = "cannot get the dataspace of HDF5 dataset  ";
                         msg += string(ACOS_L2S_OCO2_L1B_DSET_NAME);
                         throw BESInternalError(msg,__FILE__, __LINE__);
                     }

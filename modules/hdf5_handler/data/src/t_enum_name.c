@@ -24,11 +24,6 @@ int main(void)  {
     H5Tenum_insert(type, "BLUE",   (const void*) &val);
     H5Tcommit2(file,"Color",type,H5P_DEFAULT,H5P_DEFAULT,H5P_DEFAULT);
 
-#if 0
-    enum Color {RED,GREEN,BLUE};
-    enum Color data[] = { BLUE,GREEN,RED,GREEN};
-#endif
- 
     data[0] = 2;
     data[1] = 1;
     data[2] = 0;

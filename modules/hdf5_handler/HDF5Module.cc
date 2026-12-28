@@ -27,7 +27,7 @@
 // Please read the full copyright statement in the file COPYRIGHT_UCAR.
 //
 /// \file HDF5Module.cc
-/// \brief The starting and ending fuctions for the HDF5 OPeNDAP handler via BES
+/// \brief The starting and ending functions for the HDF5 OPeNDAP handler via BES
 ///
 /// \author  Patrick West <pwest@ucar.edu>
 

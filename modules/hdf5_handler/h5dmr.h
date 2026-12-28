@@ -126,7 +126,7 @@ typedef struct {
     std::string cf_gmap_path;
 } eos5_cname_info_t;
 
-// We need to remember all the HDF-EOS5 dimension and variable assocication information to have the correct 
+// We need to remember all the HDF-EOS5 dimension and variable association information to have the correct 
 // mapping from HDF-EOS5 dimension/CF grid to DMR.
 // The information includes variable path and their corresponding  dimension names.
 // The HDF-EOS5 grid path to the corresponding dimension info. The dimension info HE5Dim includes name and size.
@@ -228,9 +228,6 @@ void reorder_vars_internal_final_phase(libdap::D4Group* d4_grp, const std::vecto
                                        const std::vector<int> &mov_front_pos,
                                        const std::vector<libdap::BaseType *> &mov_front_vptr,
                                        const std::vector<libdap::BaseType *> &mov_cv_ptr);
-#if 0
-bool is_cvar(const libdap::BaseType*, const std::unordered_map<std::string,libdap::Array*> &coname_array_maps, const std::unordered_map<std::string,libdap::Array*> & dc_array_maps);
-#endif
 
 /// EOS5 handling 
 string read_struct_metadata(hid_t s_file_id);

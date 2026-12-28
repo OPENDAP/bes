@@ -394,7 +394,7 @@ void read_objects(DAS & das, const string & varname, hid_t oid, int num_attr)
                     BESDEBUG("h5", "=read_objects(): elesize=0" << endl);
                     H5Tclose(ty_id);
                     H5Aclose(attr_id);
-                    string msg = "Unable to get attibute size.";
+                    string msg = "Unable to get attribute size.";
                     throw BESInternalError(msg,__FILE__,__LINE__);
                 }
 
@@ -420,7 +420,7 @@ void read_objects(DAS & das, const string & varname, hid_t oid, int num_attr)
                     else {
                         H5Tclose(ty_id);
                         H5Aclose(attr_id);
-                        string msg = "Unable to convert attibute value to DAP.";
+                        string msg = "Unable to convert attribute value to DAP.";
                         throw BESInternalError(msg,__FILE__,__LINE__);
                     }
                 }

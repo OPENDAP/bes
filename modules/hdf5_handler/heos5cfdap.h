@@ -49,10 +49,6 @@ void gen_eos5_cfdas(libdap::DAS &, hid_t, HDF5CF::EOS5File*);
 void gen_eos5_cf_ignored_obj_info(libdap::DAS &,const HDF5CF::EOS5File*);
 void gen_dap_oneeos5cvar_dds(libdap::DDS &,const HDF5CF::EOS5CVar*,const hid_t, const std::string &);
 
-#if 0
-//void gen_dap_oneeos5cf_dmr(libdap::D4Group*,const HDF5CF::EOS5CVar*);
-#endif
-
 void gen_dap_oneeos5cf_dds(libdap::DDS &,const HDF5CF::EOS5CVar* );
 void gen_dap_oneeos5cf_das(libdap::DAS &,const std::vector<HDF5CF::Var*>&,const HDF5CF::EOS5CVar* ,const unsigned short);
 

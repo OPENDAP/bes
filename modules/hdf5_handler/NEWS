@@ -18,7 +18,7 @@ News for Hyrax 1.16.6-1.16.8
    The HDF5 handler user's guide was completely re-written.
    It is under section 11.C.4 of https://opendap.github.io/hyrax_guide/Master_Hyrax_Guide.html#_hyrax_handlers .
    It can also be found at https://github.com/OPENDAP/hyrax_guide/blob/master/handlers/BES_Modules_The_HDF5_Handler.adoc .
-   In consquence, BES key description in the configuration file h5.conf.in is also updated.
+   In consequence, BES key description in the configuration file h5.conf.in is also updated.
 2. CF option
    1) The DAP4 coverage(https://docs.opendap.org/index.php?title=DAP4:_Specification_Volume_1#Variables) support was added.
    2) Improved the dimension name handling so that NSIDC SMAP polar grid level 3 products can be successfully handled.
@@ -155,7 +155,7 @@ of file open calls.
 
 News for version 2.2.1
 
-Internal code improvments.
+Internal code improvements.
 
 News for version 2.2.0
 

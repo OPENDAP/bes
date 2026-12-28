@@ -415,9 +415,6 @@ int HDF5BaseArray::subset(
             size_t cur_pos = INDEX_nD_TO_1D( dim, pos);
             void* tempbuf = (void*)((char*)input+cur_pos*sizeof(T));
             poutput->push_back(*(static_cast<T*>(tempbuf)));
-#if 0
-            //"poutput->push_back(input[HDF5CFUtil::INDEX_nD_TO_1D( dim, pos)]);"
-#endif
         }
     } // end of for
     return 0;
@@ -436,9 +433,6 @@ size_t HDF5BaseArray::INDEX_nD_TO_1D (const std::vector < size_t > &dims,
     size_t sum = 0;
     size_t  start = 1;
 
-#if 0
-    //for (size_t p = 0; p < pos.size (); p++) {
-#endif
     for (const auto& pos_v:pos) {
         size_t m = 1;
 
@@ -470,13 +464,6 @@ check_str_sect_in_list(const vector<string>&str_list, const string &cur_str,cons
     }
 
     // We will not include the last sect (rightmost sect) of cur_str.
-#if 0
-    //if(ret_str != "") {
-    //    if(ret_str == cur_str.substr(cur_str.find_last_of(sep)+1))  
-    //        ret_str ="";
-    //}
-    //
-#endif
 
     return ret_str;
 
@@ -510,12 +497,6 @@ check_var_cache_files(const vector<string>&slist, const string &fname,const stri
         
 
     for(unsigned int i = 0; i<slist.size();i++) {
-#if 0
-//cerr<<"fullpath is "<<fullpath <<endl;
-//cerr<<"slist[i] is "<<slist[i] <<endl;
-//cerr<<"fullpath - slist size"<<fullpath.size() -slist[i].size()<<endl;
-//cerr<<"fullpath.rfind(slist[i] is "<<fullpath.rfind(slist[i]) <<endl;
-#endif
         if(fullpath.rfind(slist[i])==(fullpath.size()-slist[i].size())){
             ret_value = true;
             break;
@@ -535,14 +516,6 @@ handle_data_with_mem_cache(H5DataType h5_dtype, size_t total_elems,const short c
     else if(cache_flag > 1) {
         mem_data_cache = HDF5RequestHandler::get_lrdata_mem_cache();
 
-#if 0
-//cerr<<"coming to the large metadata cache "<<endl;
-//cerr<<"The cache key is "<<cache_key <<endl;
-
-// dump the values in the cache,keep this line to check if memory cache works.
-//mem_data_cache->dump(cerr);
-#endif
-
     }
 
 
@@ -558,10 +531,6 @@ handle_data_with_mem_cache(H5DataType h5_dtype, size_t total_elems,const short c
                  <<" 3 large data cache common dir, 4 large data cache real var" <<endl);
        
         BESDEBUG("h5","Data Memory Cache hit, the variable name is "<<name() <<". The cache flag is "<< cache_flag<<endl);
-
-#if 0
-        //const string var_name = mem_cache_ptr->get_varname();
-#endif
 
         // Obtain the buffer and do subsetting
         const size_t var_size = mem_cache_ptr->get_var_buf_size();

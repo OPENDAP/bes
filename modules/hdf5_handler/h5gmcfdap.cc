@@ -160,10 +160,6 @@ void map_gmh5_cfdds(DDS &dds, hid_t file_id, const string& filename){
  
         f->Remove_Unused_FakeDimVars();
         f->Rename_NC4_NonCoordVars();
-#if 0
-        if (f->HaveUnlimitedDim())
-            f->Update_NC4_PureDimSize();
-#endif
     }
     catch (HDF5CF::Exception &e){
         throw InternalErr(e.what());
@@ -288,13 +284,6 @@ void map_gmh5_cfdmr(D4Group *d4_root, hid_t file_id, const string& filename){
 
         // Handle coordinate variables
         f->Handle_CVar();
-#if 0
-        // We need to retrieve  coordinate variable attributes for memory cache use.
-        //f->Retrieve_H5_CVar_Supported_Attr_Values(); 
-        //if((HDF5RequestHandler::get_lrdata_mem_cache() != nullptr) || 
-        //   (HDF5RequestHandler::get_srdata_mem_cache() != nullptr)){
-        //    f->Retrieve_H5_Supported_Attr_Values();
-#endif
 
         // Handle special variables
         f->Handle_SpVar();
@@ -339,12 +328,6 @@ void map_gmh5_cfdmr(D4Group *d4_root, hid_t file_id, const string& filename){
         f->Handle_Hybrid_EOS5();
         if(true == f->Have_Grid_Mapping_Attrs()) 
             f->Handle_Grid_Mapping_Vars();
-#if 0
-        // Need to handle the "coordinate" attributes when memory cache is turned on.
-        if((HDF5RequestHandler::get_lrdata_mem_cache() != nullptr) || 
-           (HDF5RequestHandler::get_srdata_mem_cache() != nullptr))
-            f->Handle_Coor_Attr();
-#endif
  
         f->Remove_Unused_FakeDimVars();
         f->Rename_NC4_NonCoordVars();
@@ -602,11 +585,6 @@ void gen_gmh5_cfdas( DAS & das, HDF5CF:: GMFile *f) {
             }// if(true == still_has_unlimited)
             
         }//if(cvars.size()>0)
-#if 0
-        // The following line will generate the string like "Band1 str1 str2".
-        //if(unlimited_names!="") 
-        //         //   at->append_attr("Unlimited_Dimension","String",unlimited_names);
-#endif
     }
 }
 

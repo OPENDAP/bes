@@ -51,7 +51,7 @@ public:
     ~ HDF5GMCFFillIndexArray() override = default;
     libdap::BaseType *ptr_duplicate() override;
     bool read() override;
-    void read_data_NOT_from_mem_cache(bool add_cache, void* /*buf FIXME Not used ever? jhrg 7/5/17*/) override;
+    void read_data_NOT_from_mem_cache(bool add_cache, void* /*buf*/) override;
 
 private:
     int rank;

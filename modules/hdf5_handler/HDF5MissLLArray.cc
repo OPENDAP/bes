@@ -13,9 +13,6 @@
 
 #include "HDF5MissLLArray.h"
 #include "HDF5CFUtil.h"
-#if 0
-#include "HDF5RequestHandler.h"
-#endif
 
 using namespace std;
 using namespace libdap;
@@ -59,7 +56,7 @@ bool HDF5MissLLArray::read_data_non_geo() {
     }
 
     if (nelms <= 0) { 
-       string msg = "The number of elments is negative.";
+       string msg = "The number of elements is negative.";
        throw BESInternalError(msg,__FILE__,__LINE__);
     }
 
@@ -70,7 +67,7 @@ bool HDF5MissLLArray::read_data_non_geo() {
     }
 
     if(g_info.ydim_size <=0 || g_info.xdim_size <=0) {
-        string msg = "The number of elments at each dimension should be greater than 0.";
+        string msg = "The number of elements at each dimension should be greater than 0.";
 	throw BESInternalError(msg,__FILE__,__LINE__);
     }
         

@@ -208,12 +208,6 @@ void gen_dap_onevar_dds_array(DDS &dds, const HDF5CF::Var *var, hid_t file_id, c
     } else {
         switch (var->getType()) {
             // cannot use unique_ptr in the macro.
-#if 0
-#define HANDLE_CASE(tid, type)                                  \
-            case tid:                                           \
-                auto type_unique = make_unique<type>(var->getNewName(),var->getFullPath()); bt = type_unique.release(); \
-            break;
-#endif
 #define HANDLE_CASE(tid, type)                                  \
             case tid:                                           \
                 bt = new (type)(var->getNewName(),var->getFullPath()); \
@@ -339,18 +333,6 @@ bool is_fvalue_valid(H5DataType var_dtype, const HDF5CF::Attribute* attr)
         // However, since the variable type signed char is always mapped to int16, so there 
         // will never be an overflow case(the signed char case is the only possible one). 
         // Still the data producer should not do this. We will not check this in the handler.KY 2016-03-04
-#if 0
-        case H5UCHAR:
-        {
-            unsigned char final_fill_value = *((unsigned char*)((void*)(&(attr->getValue()[0]))));
-            if(var_dtype == H5CHAR) {
-                if(final_fill_value >127)
-                ret_value = false;
-            }
-            return ret_value;
-        }
-
-#endif
 
     default:
         return ret_value;
@@ -609,7 +591,7 @@ void gen_dap_onevar_dmr_array(D4Group* d4_grp, const HDF5CF::Var* var, hid_t fil
  * only be called for string attributes. Except as noted below, the
  * attribute values are escaped so that non-printable ASCII characters
  * are represented by a backslash and an octal code (e.g. \005).The operation
- * occurrs in the libdap4 rather than in the handler level.
+ * occurs in the libdap4 rather than in the handler level.
  *
  * @note If the given HDF5CF::Attribute uses UTF-8, it will still be
  * escaped as if it were an ASCII string (or used iso-8859-1 encoding)
@@ -1286,7 +1268,7 @@ void add_gm_spcvs(libdap::D4Group *d4_root, EOS5GridPCType cv_proj_code, float c
                   float cv_point_left, float cv_point_right, const std::vector<HDF5CF::Dimension*>& dims) {
 
     //1. Check the projection information: we first just handled the sinusoidal projection. 
-    // We also add the LAMAZ and PS support. These 1-D varaibles are the same as the sinusoidal one.
+    // We also add the LAMAZ and PS support. These 1-D variables are the same as the sinusoidal one.
     if (HE5_GCTP_SNSOID == cv_proj_code || HE5_GCTP_LAMAZ == cv_proj_code || HE5_GCTP_PS == cv_proj_code) {
 
         //2. Obtain the dimension information from latitude and longitude(fieldtype =1 or fieldtype =2)
