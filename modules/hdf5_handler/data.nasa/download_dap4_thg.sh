@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# This script downloads NASA test data from The HDF Group's FTP server.
+# This script downloads NASA test data from NASA data centers and other download sites.
 #
 # Check whether "wget" or "curl" is available first.
 GET=""
