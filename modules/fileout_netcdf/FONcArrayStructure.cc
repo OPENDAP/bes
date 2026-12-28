@@ -36,7 +36,7 @@
  * Structure instance. If not, it throws an exception
  *
  * @param b A DAP BaseType that should be an array of Structure
- * @throws BESInternalError if the BaseType is not a an array
+ * @throws BESInternalError if the BaseType is not an array
  */
 FONcArrayStructure::FONcArrayStructure(BaseType *b) :
     FONcBaseType(),_as(dynamic_cast<Array*>(b))
@@ -151,7 +151,7 @@ void FONcArrayStructure::convert(vector<string> embed, bool _dap4, bool is_dap4_
  *
  * @note This will call the FONcArrayStructureField's define() method for individual member.
  * Because the FONcArrayStructure::convert() method above only
- * builds a FONcArrayStructure for elements of the DAP Structure with send_p true,
+ * builds a FONcArrayStructureField for elements of the DAP Structure with send_p true,
  * the code is protected from trying to operate on DAP variables that should
  * not be sent. This is important because those variables likely don't contain
  * any values!
@@ -199,7 +199,7 @@ void FONcArrayStructure::write(int ncid)
     for (const auto &var:_vars) {
         var->write(ncid);
     }
-    BESDEBUG("fonc", "FONcArrayStructure::define - done writing " << d_varname << endl);
+    BESDEBUG("fonc", "FONcArrayStructure::write - done writing " << d_varname << endl);
 }
 
 /** @brief Returns the name of the structure

@@ -1,4 +1,4 @@
-// FONcUUInt64.cc
+// FONcUInt64.cc
 
 // This file is part of BES Netcdf File Out Module
 
@@ -103,9 +103,9 @@ FONcUInt64::define( int ncid )
     }
 }
 
-/** @brief Write the unsigned int out to the netcdf file
+/** @brief Write the unsigned 64-bit int out to the netcdf file
  *
- * Once the unsigned int is defined, the value of the unsigned int can be written out
+ * Once the unsigned 64-bit int is defined, its value can be written out
  *
  * @param ncid The id of the netcdf file
  * @throws BESInternalError if there is a problem writing the value

@@ -213,7 +213,7 @@ void FONcStructure::write(int ncid)
         fbt->write(ncid);
         nc_sync(ncid);
     }
-    BESDEBUG("fonc", "FONcStructure::define - done writing " << d_varname << endl);
+    BESDEBUG("fonc", "FONcStructure::write - done writing " << d_varname << endl);
 }
 
 /** @brief Returns the name of the structure

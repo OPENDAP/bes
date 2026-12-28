@@ -3,7 +3,7 @@ valgrind besstandalone -c tests/bes.conf -i tests/bescmd/simpleT00.1.bescmd | ge
 valgrind besstandalone -c tests/bes.conf -i tests/bescmd/simpleT00.2.bescmd >test.nc
 valgrind besstandalone -c tests/bes.conf -i tests/bescmd/simpleT00.3.bescmd >test.nc
 
-#dnl The same data (bescmd/same .dods response but with different constraints
+#dnl The same data (same .dods response) but with different constraints
 valgrind besstandalone -c tests/bes.conf -i tests/bescmd/simpleT00.4.bescmd >test.nc
 valgrind besstandalone -c tests/bes.conf -i tests/bescmd/simpleT00.5.bescmd >test.nc
 
@@ -61,8 +61,8 @@ valgrind besstandalone -c tests/bes.conf -i tests/bescmd/structT02.3.bescmd >tes
 #AT_BESCMD_NETCDF_RESPONSE_TEST(bescmd/.3.bescmd
 
 #dnl This test reads attributes from a .das in addition to data from 
-#dnl a .dods file. Its baselines are interchangable with the fnoc1.nc
-#dnl data file (bescmd/but that requires the netcdf handler.
+#dnl a .dods file. Its baselines are interchangeable with the fnoc1.nc
+#dnl data file (but that requires the netcdf handler).
 
 valgrind besstandalone -c tests/bes.conf -i tests/bescmd/fnoc.0.bescmd
 valgrind besstandalone -c tests/bes.conf -i tests/bescmd/fnoc.1.bescmd >test.nc

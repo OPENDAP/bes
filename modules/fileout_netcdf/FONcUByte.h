@@ -23,7 +23,7 @@
 //
 // Authors:
 //      kyang     Kent Yang  <myang6@hdfgroup.org>
-// Note: The code follows FONcUByte.h.
+// Note: The code follows FONcShort.h.
 
 
 #ifndef FONcUByte_h_

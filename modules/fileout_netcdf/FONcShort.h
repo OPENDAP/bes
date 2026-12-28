@@ -38,11 +38,11 @@ using namespace libdap ;
 
 #include "FONcBaseType.h"
 
-/** @brief A DAP Int16 and UInt16 with file out netcdf information included
+/** @brief A DAP Int16 and Byte with file out netcdf information included
  *
- * This class represents a DAP Int16 and UInt16 with additional information
+ * This class represents a DAP Int16 and Byte (stored as short) with additional information
  * needed to write it out to a netcdf file. Includes a reference to the
- * actual DAP Int16 or UInt16 being converted
+ * actual DAP Int16 or Byte being converted
  */
 class FONcShort : public FONcBaseType
 {

@@ -54,7 +54,7 @@ FONcSequence::FONcSequence(libdap::BaseType *b) :
 /** @brief Destructor that cleans up the sequence
  *
  * The DAP Sequence instance does not belong to the FONcSequence
- * instance, so it is not delete it.
+ * instance, so it is not deleted.
  */
 FONcSequence::~FONcSequence()
 {

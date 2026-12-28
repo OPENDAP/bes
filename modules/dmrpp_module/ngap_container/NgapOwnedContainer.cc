@@ -325,6 +325,27 @@ string NgapOwnedContainer::build_dmrpp_url_to_local_path(const string &rest_path
         return NgapOwnedContainer::get_data_source_location() + rest_path;
 }
 
+/**
+ * @grief Build an S3 bucket+object URI to a DMR++ document.
+ * @param rest_path The REST path of the granule: '/s3/<https source>/<path/object-key>'
+ * @return The URL to the item in a S3 bucket
+ */
+string NgapOwnedContainer::build_dmrpp_url_to_s3_bucket(const std::string &rest_path) {
+    BES_MODULE_TIMING(prolog + rest_path);
+    constexpr auto s3_key_l = std::strlen(NGAP_S3_KEY);
+    if (rest_path.compare(0, s3_key_l, NGAP_S3_KEY) != 0 ||
+        rest_path.find('/', s3_key_l) == std::string::npos) {
+        throw BESSyntaxUserError("Invalid OpeNDAP 'source' path: " + rest_path, __FILE__, __LINE__);
+    }
+    string dmrpp_url_str = "https://" + rest_path.substr(s3_key_l);
+    constexpr static auto dmrpp_ext = ".dmrpp";
+    constexpr auto dmrpp_ext_l = std::strlen(dmrpp_ext);
+    if (dmrpp_url_str.size() > dmrpp_ext_l &&
+        dmrpp_url_str.compare(dmrpp_url_str.size() - dmrpp_ext_l, dmrpp_ext_l, dmrpp_ext) != 0)
+        dmrpp_url_str.append(dmrpp_ext);
+    return dmrpp_url_str;
+}
+
 bool NgapOwnedContainer::get_item_from_dmrpp_cache(string &dmrpp_string) const {
 
     // Read the cache entry if it exists. jhrg 4/29/24
@@ -579,6 +600,30 @@ void NgapOwnedContainer::dmrpp_read_from_daac_bucket(string &dmrpp_string) const
 }
 
 /**
+ * @brief Read the DMR++ directly from an S3 bucket.
+ * @param dmrpp_string value-result parameter for the DMR++ doc as a string
+ * @exception http::HttpError if the granule is not found
+ */
+void NgapOwnedContainer::dmrpp_read_from_s3_bucket(std::string &dmrpp_string) const {
+    BES_MODULE_TIMING(prolog + get_real_name());
+    string dmrpp_url_str = build_dmrpp_url_to_s3_bucket(get_real_name());
+    INFO_LOG(prolog + "Look in the S3-bucket for the DMRpp for: " + dmrpp_url_str);
+    try {
+        curl::http_get(dmrpp_url_str, dmrpp_string, curl::sign_url_for_s3_if_possible(dmrpp_url_str, nullptr));
+    } catch (http::HttpError &http_error) {
+        if (is_http_5xx(http_error.http_status()))
+            add_service_chaining_message(http_error, prolog, "attempting to read the DMR++ from the S3 bucket.");
+        throw;
+    }
+    map<string, string, std::less<>> content_filters;
+    if (!get_opendap_content_filters(content_filters)) {
+        throw BESInternalError("Could not build opendap content filters for DMR++", __FILE__, __LINE__);
+    }
+    filter_response(content_filters, dmrpp_string);
+    INFO_LOG(prolog + "Found the DMRpp in the S3-bucket for: " + dmrpp_url_str);
+}
+
+/**
  * @brief Get the DMR++ from a remote source or a cache
  *
  * This method will try to read a DMR++ from an S3 bucket if that DMR++ cannot be found in the
@@ -615,6 +660,10 @@ bool NgapOwnedContainer::get_dmrpp_from_cache_or_remote_source(string &dmrpp_str
     // ...or try a DAAC bucket, if indicated by the path prefix...
     else if (get_real_name().find("collections/") == 0 || get_real_name().find("providers/") == 0) {
         dmrpp_read_from_daac_bucket(dmrpp_string);
+    }
+    // ..or try a direct S3 object, if indicated by the path prefix...
+    else if (get_real_name().compare(0,std::strlen(NGAP_S3_KEY),NGAP_S3_KEY) == 0) {
+        dmrpp_read_from_s3_bucket(dmrpp_string);
     }
     // ...or try to read from the local file system, if supported.
     else if (NgapOwnedContainer::d_enable_dmrpp_local_files_for_testing) {

@@ -92,7 +92,7 @@ bes.conf: $(srcdir)/$(BES_CONF_IN) $(top_srcdir)/configure.ac
 if CPPUNIT
 
 UNIT_TESTS = DmrppArrayTest SuperChunkTest ChunkTest DmrppCommonTest CurlHandlePoolTest \
-DMZTest build_dmrpp_util_test DmrppChunkOdometerTest vlsa_util_test lzw_util_test
+DMZTest build_dmrpp_util_test DmrppChunkOdometerTest vlsa_util_test lzw_util_test ThreadCountTest
 
 else
 
@@ -144,3 +144,6 @@ vlsa_util_test_LDADD   = ../.libs/libdmrpp_module.a $(LIBADD)
 
 lzw_util_test_SOURCES = lzw_util_test.cc
 lzw_util_test_LDADD   = ../.libs/libdmrpp_module.a $(LIBADD)
+
+ThreadCountTest_SOURCES = ThreadCountTest.cc
+ThreadCountTest_LDADD   = ../.libs/libdmrpp_module.a $(LIBADD)

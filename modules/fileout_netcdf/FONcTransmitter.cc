@@ -166,7 +166,7 @@ void FONcTransmitter::send_dap2_data(BESResponseObject *obj, BESDataHandlerInter
 }
 
 /**
- * Follow the send_data() 
+ * Follows send_dap2_data()
  * @brief The static method registered to transmit OPeNDAP data objects as
  * a netcdf file.
  *
@@ -175,7 +175,7 @@ void FONcTransmitter::send_dap2_data(BESResponseObject *obj, BESDataHandlerInter
  * streams back that netcdf file back to the requester using the stream
  * specified in the BESDataHandlerInterface.
  *
- * @param obj The BESResponseObject containing the OPeNDAP DataDDS object
+ * @param obj The BESResponseObject containing the OPeNDAP DMR object
  * @param dhi BESDataHandlerInterface containing information about the
  * request and response
  * @throws BESInternalError if the response is not an OPeNDAP DMR or if

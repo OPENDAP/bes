@@ -90,12 +90,13 @@ using namespace std;
 
 /** @brief Constructor that creates transformation object from the specified BESResponseObject object to the specified file
  *
- * @param dds DataDDS object that contains the data structure, attributes
- * and data
+ * @param obj The BESResponseObject (DAP2 DataDDS or DAP4 DMR) that contains the
+ * data structure, attributes and data
  * @param dhi The data interface containing information about the current
  * request
  * @param localfile netcdf to create and write the information to
- * @throws BESInternalError if dds provided is empty or not read, if the
+ * @param ncVersion The requested return format (netcdf or netcdf-4)
+ * @throws BESInternalError if the response object provided is empty or not read, if the
  * file is not specified or failed to create the netcdf file
  */
 FONcTransform::FONcTransform(BESResponseObject *obj, BESDataHandlerInterface *dhi, const string &localfile,
@@ -143,9 +144,10 @@ FONcTransform::~FONcTransform() {
 
 /**
  *
- * @param dap_version Dap version of the request 2 || 4)
+ * @brief Build the error message used when the response is too big.
+ * @param dap_version DAP version of the request (2 or 4)
  * @param return_encoding Should be netcdf-3|4 (classic)|{64-bit
- * @param config_max_response_size_kb
+ * @param dap2_response_size_kb The size of the response, in KB
  * @param contextual_max_response_size_kb
  * @param ce
  * @return
@@ -347,11 +349,11 @@ void FONcTransform::transform_dap2() {
         _dds->mark_all(false);
 
         // Look for one or more top level Structures whose name indicates (by way of ending with
-        // "_uwrap") that their contents should be moved to the top level.
+        // "_unwrap") that their contents should be moved to the top level.
         //
         // This is in support of a hack around the current API where server side functions
         // may only return a single DAP object and not a collection of objects. The name suffix
-        // "_unwrap" is used as a signal from the function to the the various response
+        // "_unwrap" is used as a signal from the function to the various response
         // builders and transmitters that the representation needs to be altered before
         // transmission, and that in fact is what happens in our friend
         // promote_function_output_structures()
@@ -477,11 +479,12 @@ void FONcTransform::transform_dap2() {
 }
 
 /**
- * @brief Throws a BESSyntaxUserError if the size of the responses exceeds what is permitted or possible
- * .\
+ * @brief Throws a BESSyntaxUserError if the size of the responses exceeds what is permitted or possible.
+ *
  * The DDS stores the response size limit in Bytes even though the context
  * param uses KB. The DMR uses KB throughout.
- * @param dds
+ * @param dmr
+ * @param dap4_ce
  */
 void FONcTransform::throw_if_dap4_response_too_big(DMR *dmr, const string &dap4_ce)
 {
@@ -489,7 +492,7 @@ void FONcTransform::throw_if_dap4_response_too_big(DMR *dmr, const string &dap4_
     BESDEBUG(MODULE, prolog << "Configured max_request_size_kb: " << max_response_size_kb << endl);
 
     unsigned long long req_size_kb = dmr->request_size_kb(true);
-    BESDEBUG(MODULE, prolog << "dmr->get_request_size_kb(): " << req_size_kb << endl);
+    BESDEBUG(MODULE, prolog << "dmr->request_size_kb(): " << req_size_kb << endl);
 
     string return_encoding;
     set_max_size_and_encoding(max_response_size_kb, return_encoding);
@@ -514,7 +517,7 @@ void FONcTransform::throw_if_dap4_response_too_big(DMR *dmr, const string &dap4_
  *
  * @param var The variable.
  * @param adjust_for_dio If true and var is an Array whose dio flag is set, an
- * integer array counts as 1/10 and a float array as 1/5 of its size, an
+ * integer array counts as 1/20 and a float array as 1/4 of its size, an
  * estimate of the compressed size that direct IO will write. Fields of a
  * Structure/Sequence are never adjusted: the transform only evaluates direct
  * IO for group-level arrays.
@@ -531,7 +534,7 @@ uint64_t FONcTransform::dio_var_size(BaseType *var, bool adjust_for_dio) const
         auto ctr = dynamic_cast<Constructor *>(var);
         if (ctr) {
             for (auto field : ctr->variables())
-                // Notice: DIO is not supported for the structure ec.
+                // Notice: DIO is not supported for the structure etc.
                 ctr_size += dio_var_size(field, false);
         }
         return ctr_size;
@@ -693,11 +696,10 @@ string FONcTransform::too_big_dio_error_msg(uint64_t max_response_size_bytes, ui
  * 3. Otherwise apply the subset rules of set_constraint_var_dio_flag() to every marked
  *    array with the dio flag set (check_constraint_var_dio_flags()), so that a subset that
  *    cannot use direct IO loses its dio flag. Then add up the sizes again, with each Array
- *    whose dio flag is still set counted at 1/10 (integer types) or 1/5 (float types) of its
+ *    whose dio flag is still set counted at 1/20 (integer types) or 1/4 (float types) of its
  *    size. If this adjusted total is still over the limit, throw.
  *
  * @param dmr The DMR after the constraint has been applied.
- * @param dap4_ce The DAP4 constraint, used in the error message.
  */
 void FONcTransform::throw_if_dap4_response_too_big_dio(DMR *dmr) const
 {
@@ -832,10 +834,10 @@ void FONcTransform::transform_dap4() {
         
             D4Dimensions *root_dims = root_grp_debug->dims();
             for (D4Dimensions::D4DimensionsIter di = root_dims->dim_begin(), de = root_dims->dim_end(); di != de; ++di) {
-                BESDEBUG(MODULE,  prolog << "transform_dap4() - check dimensions" << endl);
-                BESDEBUG(MODULE,  prolog << "transform_dap4() - dim name is: " << (*di)->name() << endl);
-                BESDEBUG(MODULE,  prolog << "transform_dap4() - dim size is: " << (*di)->size() << endl);
-                BESDEBUG(MODULE,  prolog << "transform_dap4() - fully_qualfied_dim name is: " << (*di)->fully_qualified_name() << endl);
+                BESDEBUG(MODULE,  prolog << "check dimensions" << endl);
+                BESDEBUG(MODULE,  prolog << "dim name is: " << (*di)->name() << endl);
+                BESDEBUG(MODULE,  prolog << "dim size is: " << (*di)->size() << endl);
+                BESDEBUG(MODULE,  prolog << "fully_qualfied_dim name is: " << (*di)->fully_qualified_name() << endl);
             }
         }
  
@@ -1018,10 +1020,10 @@ void FONcTransform::transform_dap4_no_group() {
 #if !NDEBUG
     D4Dimensions *root_dims = root_grp->dims();
     for (D4Dimensions::D4DimensionsIter di = root_dims->dim_begin(), de = root_dims->dim_end(); di != de; ++di) {
-        BESDEBUG(MODULE,  prolog << "transform_dap4() - check dimensions" << endl);
-        BESDEBUG(MODULE,  prolog << "transform_dap4() - dim name is: " << (*di)->name() << endl);
-        BESDEBUG(MODULE,  prolog << "transform_dap4() - dim size is: " << (*di)->size() << endl);
-        BESDEBUG(MODULE,  prolog << "transform_dap4() - fully_qualfied_dim name is: " << (*di)->fully_qualified_name() << endl);
+        BESDEBUG(MODULE,  prolog << "check dimensions" << endl);
+        BESDEBUG(MODULE,  prolog << "dim name is: " << (*di)->name() << endl);
+        BESDEBUG(MODULE,  prolog << "dim size is: " << (*di)->size() << endl);
+        BESDEBUG(MODULE,  prolog << "fully_qualfied_dim name is: " << (*di)->fully_qualified_name() << endl);
     }
 #endif
 
@@ -1184,9 +1186,9 @@ void FONcTransform::transform_dap4_group(D4Group *grp,
 
 /**
  * @brief The internal routine to transform DMR to netCDF-4 when there are groups.
- * @param grp
+ * @param d4_grp
  * @param is_root_grp
- * @param par_grp_id
+ * @param par_nc4_grp_id
  * @param fdimname_to_id
  * @param rds_nums
  */
@@ -1459,7 +1461,7 @@ void FONcTransform::gen_included_grp_list(D4Group *grp) {
 
 void FONcTransform::check_and_obtain_dimensions(D4Group *grp, bool is_root_grp) {
 
-    // We may not need to do this way,it may overkill.
+    // We may not need to do it this way; it may be overkill.
     bool included_grp = false;
 
     if (_dmr->get_ce_empty())
@@ -1608,7 +1610,7 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
         for (; di != de; di++) {
             if (t_a->dimension_stride_ll (di, true) != 1) {
                 BESDEBUG(MODULE, prolog << "The stride of a dimension is: " <<t_a->dimension_stride_ll(di,true)  << endl);
-                BESDEBUG(MODULE, prolog << "Cannot do direct IO subset: the variable name is: " <<t_a->var()->name() << endl);
+                BESDEBUG(MODULE, prolog << "Stride is not 1; direct IO subset is possible only for the non-contiguous special case. The variable name is: " <<t_a->var()->name() << endl);
                 no_dio = true;
                 break;
             }
@@ -1644,7 +1646,7 @@ void FONcTransform::set_constraint_var_dio_flag(D4Group *d4_grp, Array* t_a, con
         }
         if (no_dio) {
 #if !NDEBUG
-                BESDEBUG(MODULE, prolog << "Can do direct IO subset: the variable name is: " <<t_a->var()->name() << endl);
+                BESDEBUG(MODULE, prolog << "Cannot do direct IO subset: the subset is smaller than a chunk on a dimension that is not unlimited. The variable name is: " <<t_a->var()->name() << endl);
 #endif
             t_a->set_dio_flag(false);   
             return;
@@ -1767,7 +1769,7 @@ void FONcTransform::build_reduce_dim_internal(D4Group *grp, D4Group *root_grp) {
    
                     int64_t dimsize = t_a->dimension_size_ll(dim_i, true);
 
-                    // We need to update the number of occurences this dim size is used in this array.
+                    // We need to update the number of occurrences this dim size is used in this array.
                     bool local_dsize_found = false;
                     if(local_dsize_count.find(dimsize)!=local_dsize_count.end()) {
                         int prev_count = local_dsize_count[dimsize];
@@ -1885,7 +1887,7 @@ bool FONcTransform::obtain_unlimited_dimension_info(libdap::D4Group *d4_grp, vec
 bool FONcTransform::no_dio_dimension(D4Group *d4_grp, Array * d_a, const vector<string> &unlimited_dimnames, Array::Dim_iter di) const{
 
     string dim_name = d_a->dimension_name(di);
-    // When dimension name is 0, definitely cannot do dio.
+    // When the dimension name is empty, definitely cannot do dio.
     if (dim_name.empty())
         return true;
 

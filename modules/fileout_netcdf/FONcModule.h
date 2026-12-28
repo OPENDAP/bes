@@ -36,7 +36,7 @@
 /** @brief Module that allows for OPeNDAP Data objects to be returned as
  * netcdf files
  *
- * The FONcModule (File Out Netcdf Module) is provided to allow for OPenDAP
+ * The FONcModule (File Out Netcdf Module) is provided to allow for OPeNDAP
  * Data objects to be returned as netcdf files. The get request to the BES
  * would be for the dods data product with the added element attribute of
  * returnAs="netcdf".

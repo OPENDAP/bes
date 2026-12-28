@@ -43,7 +43,7 @@
 
 /** @brief Constructor for FONcMap that takes an array as the map
  *
- * This constructor takes a FONCArray that could be or is a map for a
+ * This constructor takes a FONcArray that could be or is a map for a
  * DAP Grid.
  *
  * If ingrid is true, then the map was created within the context of a
@@ -195,7 +195,7 @@ FONcMap::define(int ncid)
     }
 }
 
-/** @brief writes out the vallues of the map to the netcdf file by
+/** @brief writes out the values of the map to the netcdf file by
  * calling write on the FONcArray
  *
  * @param ncid The id of the netcdf file

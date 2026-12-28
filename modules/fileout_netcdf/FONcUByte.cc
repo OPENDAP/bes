@@ -22,7 +22,7 @@
 //
 // Authors:
 //      kyang     Kent Yang  <myang6@hdfgroup.org>
-// Note: The code follows FONcUByte.cc.
+// Note: The code follows FONcShort.cc.
 
 
 
@@ -139,7 +139,7 @@ FONcUByte::name()
 
 /** @brief returns the netcdf type of the DAP Byte
  *
- * @returns The nc_type of NC_BYTE
+ * @returns The nc_type of NC_UBYTE
  */
 nc_type
 FONcUByte::type()

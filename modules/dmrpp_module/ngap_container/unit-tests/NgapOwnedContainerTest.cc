@@ -236,6 +236,32 @@ public:
                                      NgapOwnedContainer::build_dmrpp_url_to_local_path(rest_path), BESError);
     }
 
+    void test_build_dmrpp_url_to_s3() {
+        TEST_NAME;
+        NgapOwnedContainer::set_data_source_location(TEST_DATA_LOCATION);
+
+        string rest_path = "/s3/opendap.test/data/dmrpp/chunked_oneD.h5";
+        string expected = "https://opendap.test/data/dmrpp/chunked_oneD.h5.dmrpp";
+        string actual = NgapOwnedContainer::build_dmrpp_url_to_s3_bucket(rest_path);
+
+        CPPUNIT_ASSERT_EQUAL_MESSAGE(
+            "The S3 DMR++ path should be built.",
+            actual, expected);
+    }
+
+    void test_build_dmrpp_url_to_s3_path_keeps_extension() {
+        TEST_NAME;
+        NgapOwnedContainer::set_data_source_location(TEST_DATA_LOCATION);
+
+        string rest_path = "/s3/opendap.test/data/dmrpp/chunked_oneD.h5.dmrpp";
+        string expected = "https://opendap.test/data/dmrpp/chunked_oneD.h5.dmrpp";
+        string actual = NgapOwnedContainer::build_dmrpp_url_to_s3_bucket(rest_path);
+
+        CPPUNIT_ASSERT_EQUAL_MESSAGE(
+            "The D3 DMR++ path should preserve the extension.",
+            actual, expected);
+    }
+
     void test_dmrpp_read_from_local_path() {
         TEST_NAME;
         NgapOwnedContainer container;
@@ -526,6 +552,42 @@ public:
         CPPUNIT_ASSERT_MESSAGE("The container attributes should be 'as-string'", attrs == "as-string");
     }
 
+    void test_access_s3_direct() {
+        TEST_NAME;
+
+        auto cmac_url_c_str = getenv("CMAC_URL");
+        if (cmac_url_c_str == nullptr) {
+            DBG(cerr << "Skipping test_access_s3 because CMAC_URL is not set.\n");
+            return;
+        }
+
+        string cmac_url(cmac_url_c_str);
+        if (getenv("CMAC_ID") == nullptr || cmac_url.find(DMRPP_TEST_BUCKET_OPENDAP_AWS) == string::npos) {
+            DBG(cerr << "Skipping test_access_s3 because CMAC_ID (AWS_ACCESS_KEY_ID) is not set.\n");
+            return;
+        }
+
+        NgapOwnedContainer container;
+        // The REST path will become ngap_owned/d_int.h5. This exists in the S3 bucket
+        // s3-module-test-bucket that DMRPP_TEST_BUCKET_OPENDAP_AWS points toward. jhrg 5/17/24
+        container.set_real_name("/s3/" + string(DMRPP_TEST_BUCKET_OPENDAP_AWS) + "/ngap_owned/d_int.h5");
+        // Set the location of the data as a file:// URL for this test.
+        // FIXME jhrg container.set_data_source_location(DMRPP_TEST_BUCKET_OPENDAP_AWS);
+
+        CPPUNIT_ASSERT_MESSAGE("The container type should be 'dmrpp'",
+                               container.access() == "" && container.get_container_type() == "dmrpp");
+
+        string dmrpp;
+        CPPUNIT_ASSERT_NO_THROW_MESSAGE("This should not throw an exception", dmrpp = container.alt_access());
+        DBG2(cerr << "DMR++: " << dmrpp << '\n');
+        CPPUNIT_ASSERT_MESSAGE("The response should not be empty", !dmrpp.empty());
+        string dmrpp_str = R"(dmrpp:href="https://s3.amazonaws.com/cloudydap/ngap_owned/d_int.h5")";
+        CPPUNIT_ASSERT_MESSAGE("The response should be a DMR++ XML document", dmrpp.find(dmrpp_str) != string::npos);
+
+        string attrs = container.get_attributes();
+        CPPUNIT_ASSERT_MESSAGE("The container attributes should be 'as-string'", attrs == "as-string");
+    }
+
     void test_filter_response_injects_s3_data_urls() {
         TEST_NAME;
 
@@ -589,7 +651,7 @@ public:
                                   R"(<dmrpp:chunk offset="0" nBytes="8" href="OPeNDAP_DMRpp_MISSING_DATA_ACCESS_URL"/>)"
                                   R"(<dmrpp:chunk offset="8" nBytes="8" href="OPeNDAP_DMRpp_SC_DATA_ACCESS_URL"/>)"
                                   R"(</Dataset>)";
-                                  
+
     // The next three functions are helpers for the five tests that follow. jhrg 11/24/26
     void apply_daac_filters(const NgapApi::DataAccessUrls &data_urls, string &dmrpp) {
         map<string, string, std::less<>> content_filters;
@@ -672,6 +734,8 @@ public:
     CPPUNIT_TEST(test_build_dmrpp_url_to_local_path_requires_enable_flag);
     CPPUNIT_TEST(test_build_dmrpp_url_to_local_path_rejects_parent_segments);
     CPPUNIT_TEST(test_build_dmrpp_url_to_local_path_rejects_parent_segments_in_data_source_location);
+    CPPUNIT_TEST(test_build_dmrpp_url_to_s3);
+    CPPUNIT_TEST(test_build_dmrpp_url_to_s3_path_keeps_extension);
     CPPUNIT_TEST(test_dmrpp_read_from_local_path);
 
     CPPUNIT_TEST(test_item_in_cache);
@@ -689,6 +753,7 @@ public:
     CPPUNIT_TEST(test_access);
     CPPUNIT_TEST(test_alt_access);
     CPPUNIT_TEST(test_access_s3);
+    CPPUNIT_TEST(test_access_s3_direct);
 
     CPPUNIT_TEST(test_filter_response_injects_s3_data_urls);
     CPPUNIT_TEST(test_filter_response_injects_s3_data_urls_even_if_empty);

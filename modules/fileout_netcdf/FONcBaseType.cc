@@ -162,7 +162,7 @@ void FONcBaseType::updateAttrType(libdap::AttrTable &attrs, nc_type t)
 // used for other purposes. 
 libdap::AttrType FONcBaseType::getAttrType(nc_type nct)
 {
-    BESDEBUG("fonc", "FONcArray getAttrType " << endl);
+    BESDEBUG("fonc", "FONcBaseType::getAttrType " << endl);
     libdap::AttrType atype = Attr_unknown;
     switch (nct) {
 

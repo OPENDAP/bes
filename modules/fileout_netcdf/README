@@ -2,8 +2,7 @@ Updated for version 1.4.0
 
 The handler now supports several new configuration parameters:
 # FONc.UseCompression: Use compression when making netCDF4 files
-# FONc.ChunkSize: The default chunk size when making netCDF4 files, in KBytes
-# FONc.ClassicModel: When making a netCDF4 file, use only the 'classic' netCDF 
+# FONc.ClassicModel: When making a netCDF4 file, use only the 'classic' netCDF data model.
 
 A bug with string data has been fixed:
 Now the handler returns a valid netCDF3 or 4 classic model file where
@@ -55,7 +54,7 @@ most of the handlers. Some read the data in directly, so the read call just
 returns.
 
 After calling read, the FONcTransmitter hands over everything to the
-FONcGridTransform class to write the data structure and data out to the
+FONcTransform class to write the data structure and data out to the
 netcdf file, and then that file is streamed (transmitted) back to the client.
 
 Any questions, please contact Patrick West at pwest@opendap.org.

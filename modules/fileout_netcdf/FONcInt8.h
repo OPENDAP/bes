@@ -23,7 +23,7 @@
 //
 // Authors:
 //      kyang     Kent Yang  <myang6@hdfgroup.org>
-// Note: The code follows FONcByte.h.
+// Note: The code follows FONcUByte.h.
 
 
 #ifndef FONcInt8_h_

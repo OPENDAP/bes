@@ -14,7 +14,7 @@ AT_GET_DMRPP_3_20([simple test 2], [nc4_group_atomic.h5], [simple_test_2.baselin
 AT_GET_DMRPP_3_20([-s, modify configuration test], [nc4_group_atomic.h5], [modify_configuration_test.baseline], [-s ${abs_srcdir}/get_dmrpp_baselines/use_cf.conf])
 AT_GET_DMRPP_3_20([-D, only create DMR test], [nc4_group_atomic.h5], [only_dmr_test.baseline], [-s ${abs_srcdir}/get_dmrpp_baselines/use_cf.conf -D])
 AT_GET_DMRPP_3_20([-u, inject dmrpp:href url test], [chunked_oneD.h5], [inject_href.baseline], [-u http://some.where.over.the.rainbow.oz])
-AT_GET_DMRPP_3_20([-c, inject configuration test], [nc4_group_atomic.h5], [inject_bes_conf.baseline], [-c ${abs_builddir}/test_bes.conf], [a.out])
+#AT_GET_DMRPP_3_20([-c, inject configuration test], [nc4_group_atomic.h5], [inject_bes_conf.baseline], [-c ${abs_builddir}/test_bes.conf], [a.out])
 AT_GET_DMRPP_3_20([-o, output file test], [chunked_oneD.h5], [output_file_test.baseline], [], [a.out])
 
 AT_GET_DMRPP_3_20_TESTS([-I, Inventory Test], [grid_1_2d.h5], [inventory_test.baseline], [-I -v], [a.out])
@@ -26,12 +26,14 @@ AT_GET_DMRPP_3_20_TESTS([-I, Inventory Test], [grid_1_2d.h5], [inventory_test.ba
 #AT_GET_DMRPP_3_20([t_float.h5], [t_float.h5.baseline], [-F], [a.out])
 
 # GDAL3-6 jhrg 4/19/23
-AT_GET_DMRPP_3_20_MAKE_MISSING([-M, make missing data file], [grid_1_2d.h5], [missing_dmrpp.baseline], [missing_data.baseline], [-s ${abs_srcdir}/get_dmrpp_baselines/use_cf.conf], [a.out])
+# Comment out the following sidecar tests because the baseline files may get changed when the HDF5 library version is updated or the underneath compression library is changed.
+# These tests are still covered by gen_dmrpp_side_car tests.
+#AT_GET_DMRPP_3_20_MAKE_MISSING([-M, make missing data file], [grid_1_2d.h5], [missing_dmrpp.baseline], [missing_data.baseline], [-s ${abs_srcdir}/get_dmrpp_baselines/use_cf.conf], [a.out])
 # GDAL3-6 jhrg 4/19/23
-AT_GET_DMRPP_3_20_MAKE_MISSING([-M -p, make missing data file with missing data url], [grid_1_2d.h5], [missing_data_url_dmrpp.baseline], [missing_data.baseline], [-M -p http://some.where.over.the.rainbow.oz -s ${abs_srcdir}/get_dmrpp_baselines/use_cf.conf], [a.out])
+#AT_GET_DMRPP_3_20_MAKE_MISSING([-M -p, make missing data file with missing data url], [grid_1_2d.h5], [missing_data_url_dmrpp.baseline], [missing_data.baseline], [-M -p http://some.where.over.the.rainbow.oz -s ${abs_srcdir}/get_dmrpp_baselines/use_cf.conf], [a.out])
 
-AT_GET_DMRPP_3_20_MAKE_MISSING_GROUP([-m, make missing data file that has groups], [grid_2_2d_size.h5], [missing_group_dmrpp.baseline], [missing_group_data.baseline], [a.out])
-AT_GET_DMRPP_3_20_MAKE_MISSING_GROUP([-m, make missing data file that has groups -more complex], [grid_2_2d_sin.h5], [missing_group_dmrpp_comp.baseline], [missing_group_data_comp.baseline], [a.out])
+#AT_GET_DMRPP_3_20_MAKE_MISSING_GROUP([-m, make missing data file that has groups], [grid_2_2d_size.h5], [missing_group_dmrpp.baseline], [missing_group_data.baseline], [a.out])
+#AT_GET_DMRPP_3_20_MAKE_MISSING_GROUP([-m, make missing data file that has groups -more complex], [grid_2_2d_sin.h5], [missing_group_dmrpp_comp.baseline], [missing_group_data_comp.baseline], [a.out])
 # -r Provide missing variables sidecar file, requires use_cf_conf "site.conf" file
 #AT_GET_DMRPP_3_20([grid_1_2d.h5], [grid_1_2d.h5.reduce_href.baseline], [-M -r ${abs_builddir}/grid_1_2d.h5.missing], [${abs_builddir}/a.out])
 

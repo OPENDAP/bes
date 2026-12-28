@@ -38,13 +38,13 @@
 #include "FONcUtils.h"
 #include "FONcAttributes.h"
 
-/** @brief Constructor for FONcShort that takes a DAP Int16 or UInt16
+/** @brief Constructor for FONcShort that takes a DAP Int16 or Byte
  *
  * This constructor takes a DAP BaseType and makes sure that it is a DAP
- * Int16 or UInt16 instance. If not, it throws an exception
+ * Int16 or Byte instance. If not, it throws an exception
  *
- * @param b A DAP BaseType that should be a byte
- * @throws BESInternalError if the BaseType is not a Int16 or UInt16
+ * @param b A DAP BaseType that should be an Int16 or Byte
+ * @throws BESInternalError if the BaseType is not an Int16 or Byte
  */
 FONcShort::FONcShort(BaseType *b)
         : FONcBaseType(), _bt(b)
@@ -81,14 +81,14 @@ FONcShort::FONcShort(BaseType *b, bool unsigned_int8)
 
 /** @brief Destructor that cleans up the short
  *
- * The DAP Int16 instance does not belong to the FONcShort
+ * The DAP Int16 or Byte instance does not belong to the FONcShort
  * instance, so it is not deleted.
  */
 FONcShort::~FONcShort()
 {
 }
 
-/** @brief define the DAP Int16 or UInt16 in the netcdf file
+/** @brief define the DAP Int16 or Byte in the netcdf file
  *
  * The definition actually takes place in FONcBaseType. This function
  * adds the attributes for the variable instance as well as an attribute if
@@ -96,7 +96,7 @@ FONcShort::~FONcShort()
  *
  * @param ncid The id of the NetCDF file
  * @throws BESInternalError if there is a problem defining the
- * Byte
+ * variable
  */
 void
 FONcShort::define(int ncid)
@@ -167,9 +167,9 @@ FONcShort::write(int ncid)
     BESDEBUG("fonc", "FONcShort::done write for var " << d_varname << endl);
 }
 
-/** @brief returns the name of the DAP Int16 or UInt16
+/** @brief returns the name of the DAP Int16 or Byte
  *
- * @returns The name of the DAP Int16 or UInt16
+ * @returns The name of the DAP Int16 or Byte
  */
 string
 FONcShort::name()

@@ -39,7 +39,7 @@ namespace libdap {
  *
  * This class represents a DAP UInt16 with additional information
  * needed to write it out to a netcdf file. Includes a reference to the
- * actual DAP Int16 or UInt16 being converted
+ * actual DAP UInt16 being converted
  */
 class FONcUShort : public FONcBaseType
 {
