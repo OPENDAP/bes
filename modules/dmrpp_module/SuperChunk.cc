@@ -23,6 +23,11 @@
 
 #include "config.h"
 
+#include <chrono>
+#include <future>
+#include <list>
+#include <memory>
+#include <queue>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -37,20 +42,22 @@
 #include "DmrppNames.h"
 #include "DmrppRequestHandler.h"
 #include "SuperChunk.h"
+#include "ThreadCount.h"
 
 #define prolog std::string("SuperChunk::").append(__func__).append("() - ")
 
 #define SUPER_CHUNK_MODULE "dmrpp:3"
 
+using std::future;
+using std::list;
+using std::queue;
+using std::shared_ptr;
 using std::string;
 using std::stringstream;
 using std::vector;
 
 namespace dmrpp {
 
-// ThreadPool state variables.
-std::mutex chunk_processing_thread_pool_mtx; // mutex for critical section
-atomic_uint chunk_processing_thread_counter(0);
 #define COMPUTE_THREADS "compute_threads"
 
 #define DMRPP_ENABLE_THREAD_TIMERS 0
@@ -154,219 +161,130 @@ void process_one_chunk_unconstrained_dio(shared_ptr<Chunk> chunk, const vector<u
 }
 
 /**
- * @brief A single argument wrapper for process_one_chunk() for use with std::async().
- * @param args A unique_ptr to an instance of one_chunk_args.
- * @return True unless an exception is throw in which case neither true or false apply.
+ * @brief Single argument wrappers for process_one_chunk(), process_one_chunk_unconstrained() and
+ * process_one_chunk_unconstrained_dio() for use with ThreadCount::start_future().
+ * @param args The arguments for the chunk to process.
+ * @return True unless an exception is thrown in which case neither true or false apply.
  */
-bool one_chunk_compute_thread(unique_ptr<one_chunk_args> args) {
+static bool one_chunk_compute_thread(const one_chunk_args &args) {
 #if DMRPP_ENABLE_THREAD_TIMERS
     stringstream timer_tag;
     timer_tag << prolog << "tid: 0x" << std::hex << std::this_thread::get_id() << " parent_tid: 0x" << std::hex
-              << args->parent_thread_id << " parent_sc: " << args->parent_super_chunk_id;
+              << args.parent_thread_id << " parent_sc: " << args.parent_super_chunk_id;
     BES_STOPWATCH_START(COMPUTE_THREADS, timer_tag.str());
 #endif
 
-    process_one_chunk(args->chunk, args->array, args->array_shape);
+    process_one_chunk(args.chunk, args.array, args.array_shape);
+    return true;
+}
+
+static bool one_chunk_unconstrained_compute_thread(const one_chunk_unconstrained_args &args) {
+#if DMRPP_ENABLE_THREAD_TIMERS
+    stringstream timer_tag;
+    timer_tag << prolog << "tid: 0x" << std::hex << std::this_thread::get_id() << " parent_tid: 0x" << std::hex
+              << args.parent_thread_id << " parent_sc: " << args.parent_super_chunk_id;
+    BES_STOPWATCH_START(COMPUTE_THREADS, timer_tag.str());
+#endif
+
+    process_one_chunk_unconstrained(args.chunk, args.chunk_shape, args.array, args.array_shape);
+    return true;
+}
+
+static bool one_chunk_unconstrained_compute_thread_dio(const one_chunk_unconstrained_args &args) {
+#if DMRPP_ENABLE_THREAD_TIMERS
+    stringstream timer_tag;
+    timer_tag << prolog << "tid: 0x" << std::hex << std::this_thread::get_id() << " parent_tid: 0x" << std::hex
+              << args.parent_thread_id << " parent_sc: " << args.parent_super_chunk_id;
+    BES_STOPWATCH_START(COMPUTE_THREADS, timer_tag.str());
+#endif
+
+    process_one_chunk_unconstrained_dio(args.chunk, args.chunk_shape, args.array, args.array_shape);
     return true;
 }
 
 /**
- * @brief A single argument wrapper for process_one_chunk_unconstrained() for use with std::async().
- * @param args A unique_ptr to an instance of one_chunk_args.
- * @return True unless an exception is throw in which case neither true or false apply.
- */
-bool one_chunk_unconstrained_compute_thread(unique_ptr<one_chunk_unconstrained_args> args) {
-#if DMRPP_ENABLE_THREAD_TIMERS
-    stringstream timer_tag;
-    timer_tag << prolog << "tid: 0x" << std::hex << std::this_thread::get_id() << " parent_tid: 0x" << std::hex
-              << args->parent_thread_id << " parent_sc: " << args->parent_super_chunk_id;
-    BES_STOPWATCH_START(COMPUTE_THREADS, timer_tag.str());
-#endif
-
-    process_one_chunk_unconstrained(args->chunk, args->chunk_shape, args->array, args->array_shape);
-    return true;
-}
-
-bool one_chunk_unconstrained_compute_thread_dio(unique_ptr<one_chunk_unconstrained_args> args) {
-#if DMRPP_ENABLE_THREAD_TIMERS
-    stringstream timer_tag;
-    timer_tag << prolog << "tid: 0x" << std::hex << std::this_thread::get_id() << " parent_tid: 0x" << std::hex
-              << args->parent_thread_id << " parent_sc: " << args->parent_super_chunk_id;
-    BES_STOPWATCH_START(COMPUTE_THREADS, timer_tag.str());
-#endif
-
-    process_one_chunk_unconstrained_dio(args->chunk, args->chunk_shape, args->array, args->array_shape);
-    return true;
-}
-/**
- * @brief Asynchronously starts the one_chunk_compute_thread using std::async() and places the returned std::future in
- * the queue futures.
+ * @brief The process-wide limit on chunk compute threads.
  *
- * NOTE: one_chunk_compute_thread is a wrapper() for process_one_chunk()
- *
- * @param futures The queue into which to place the future returned by async.
- * @param args The arguments for the one_chunk_compute_thread function
- * @return Returns true if the std::async() call was made and a future was returned, false if the
- * chunk_processing_thread_counter has reached the maximum allowable size.
+ * One instance is shared by every caller so the total number of compute threads in the besd
+ * process never exceeds DmrppRequestHandler::d_max_compute_threads. The limit is re-read on
+ * each call so a changed configuration value (e.g. in unit tests) takes effect.
  */
-bool start_one_chunk_compute_thread(list<std::future<bool>> &futures, unique_ptr<one_chunk_args> args) {
-    bool retval = false;
-    std::unique_lock<std::mutex> lck(chunk_processing_thread_pool_mtx);
-    BESDEBUG(SUPER_CHUNK_MODULE, prolog << "d_max_compute_threads: " << DmrppRequestHandler::d_max_compute_threads
-                                        << " chunk_processing_thread_counter: " << chunk_processing_thread_counter
-                                        << endl);
-    if (chunk_processing_thread_counter < DmrppRequestHandler::d_max_compute_threads) {
-        chunk_processing_thread_counter++;
-        futures.push_back(std::async(std::launch::async, one_chunk_compute_thread, std::move(args)));
-        retval = true;
-        BESDEBUG(SUPER_CHUNK_MODULE, prolog << "Got std::future '" << futures.size()
-                                            << "' from std::async, chunk_processing_thread_counter: "
-                                            << chunk_processing_thread_counter << endl);
-    }
-    return retval;
+static ThreadCount &compute_thread_count() {
+    static ThreadCount thread_count(DmrppRequestHandler::d_max_compute_threads);
+    thread_count.set_max_num_threads(DmrppRequestHandler::d_max_compute_threads);
+    return thread_count;
 }
 
 /**
- * @brief Asynchronously starts the one_chunk_unconstrained_compute_thread using std::async() and places the returned
- * std::future in the queue futures.
+ * @brief Run make_task(chunk)() for every Chunk in chunks, using up to d_max_compute_threads threads.
  *
- * NOTE: one_chunk_unconstrained_compute_thread() is a wrapper for process_one_chunk_unconstrained()
+ * Threads are started while slots are free; when none are, the oldest finished thread is
+ * collected and another is started. If no slot is free and this call has no threads of its
+ * own running (all slots are held by other callers), the next chunk is processed on the calling
+ * thread so the loop always makes progress instead of spinning.
  *
- * @param futures The queue into which to place the future returned by async.
- * @param args The arguments for the one_chunk_compute_thread function
- * @return Returns true if the std::async() call was made and a future was returned, false if the
- * chunk_processing_thread_counter has reached the maximum allowable size.
+ * On any exception all threads started here are waited for before it is rethrown, so no thread
+ * outlives the array, shape vectors or chunks it uses. Slots are released by the threads
+ * themselves (see ThreadCount), so no exception path can leak one.
+ *
+ * @param chunks The Chunks to process. Emptied on success.
+ * @param make_task Callable that takes a shared_ptr<Chunk> and returns a callable returning bool.
  */
-bool start_one_chunk_unconstrained_compute_thread(list<std::future<bool>> &futures,
-                                                  unique_ptr<one_chunk_unconstrained_args> args) {
-    bool retval = false;
-    std::unique_lock<std::mutex> lck(chunk_processing_thread_pool_mtx);
-    if (chunk_processing_thread_counter < DmrppRequestHandler::d_max_compute_threads) {
-        futures.push_back(std::async(std::launch::async, one_chunk_unconstrained_compute_thread, std::move(args)));
-        chunk_processing_thread_counter++;
-        retval = true;
-        BESDEBUG(SUPER_CHUNK_MODULE, prolog << "Got std::future '" << futures.size()
-                                            << "' from std::async, chunk_processing_thread_counter: "
-                                            << chunk_processing_thread_counter << endl);
-    }
-    return retval;
-}
+template <typename MakeTask>
+static void process_chunks_with_compute_threads(queue<shared_ptr<Chunk>> &chunks, MakeTask make_task) {
+    auto &thread_store = compute_thread_count();
 
-bool start_one_chunk_unconstrained_compute_thread_dio(list<std::future<bool>> &futures,
-                                                      unique_ptr<one_chunk_unconstrained_args> args) {
-    bool retval = false;
-    std::unique_lock<std::mutex> lck(chunk_processing_thread_pool_mtx);
-    if (chunk_processing_thread_counter < DmrppRequestHandler::d_max_compute_threads) {
-        futures.push_back(std::async(std::launch::async, one_chunk_unconstrained_compute_thread_dio, std::move(args)));
-        chunk_processing_thread_counter++;
-        retval = true;
-        BESDEBUG(SUPER_CHUNK_MODULE, prolog << "Got std::future '" << futures.size()
-                                            << "' from std::async, chunk_processing_thread_counter: "
-                                            << chunk_processing_thread_counter << endl);
-    }
-    return retval;
-}
-
-/**
- * @brief Uses std::async and std::future to concurrently retrieve/inflate/shuffle/insert/etc the Chunks in the queue
- * "chunks".
- *
- * For each Chunk in the queue, process the chunked data by using std::async() to generate a std::future which will
- * perform the data retrieval (if the Chunk has not been read previously) and subsequent computational steps
- * (inflate/shuffle/etc) and finally insertion into the DmrppArray's internal data buffer.
- *
- * NOTE: There are 4 variants of this function:
- *
- *  - process_chunks_concurrent()
- *  - process_chunks_unconstrained_concurrent()
- *  - read_super_chunks_concurrent()
- *  - read_super_chunks_unconstrained_concurrent
- *
- *  If structural/algorithmic changes need to be made to this function it is almost certain that similar changes will
- *  be required in the other 3 functions.
- *
- * @param chunks The queue of Chunk objects to process.
- * @param array The DmrppArray into which the chunk data will be placed.
- * @param array_shape The shape of the DmrppArray (passing is faster than recomputing this value)
- */
-void process_chunks_concurrent(const string &super_chunk_id, queue<shared_ptr<Chunk>> &chunks, DmrppArray *array,
-                               const vector<unsigned long long> &constrained_array_shape) {
-
-    // We maintain a list  of futures to track our parallel activities.
     list<future<bool>> futures;
     try {
-        bool done = false;
-        bool future_finished = true;
-        while (!done) {
+        while (!chunks.empty() || !futures.empty()) {
+            // Start as many threads as there are free slots.
+            while (!chunks.empty() && thread_store.start_future(futures, make_task(chunks.front())))
+                chunks.pop();
 
-            if (!futures.empty())
-                future_finished =
-                    get_next_future(futures, chunk_processing_thread_counter, DMRPP_WAIT_FOR_FUTURE_MS, prolog);
-
-            // If future_finished is true this means that the chunk_processing_thread_counter has been decremented,
-            // because future::get() was called or a call to future::valid() returned false.
-            BESDEBUG(SUPER_CHUNK_MODULE, prolog << "future_finished: " << (future_finished ? "true" : "false") << endl);
-
-            if (!chunks.empty()) {
-                // Next we try to add a new Chunk compute thread if we can - there might be room.
-                bool thread_started = true;
-                while (thread_started && !chunks.empty()) {
-                    auto chunk = chunks.front();
-                    // chunk->to_string causes segmentation fault when the chunk is a filled chunk. So comment out.
-                    // BESDEBUG(SUPER_CHUNK_MODULE, prolog << "Starting thread for " << chunk->to_string() << endl);
-
-                    auto args = unique_ptr<one_chunk_args>(
-                        new one_chunk_args(super_chunk_id, chunk, array, constrained_array_shape));
-                    thread_started = start_one_chunk_compute_thread(futures, std::move(args));
-
-                    if (thread_started) {
-                        chunks.pop();
-                        // BESDEBUG(SUPER_CHUNK_MODULE, prolog << "STARTED thread for " << chunk->to_string() << endl);
-                    } else {
-                        // Thread did not start, ownership of the arguments was not passed to the thread.
-                        BESDEBUG(SUPER_CHUNK_MODULE,
-                                 prolog << "Thread not started. args deleted, Chunk remains in queue.) "
-                                        << "chunk_processing_thread_counter: " << chunk_processing_thread_counter
-                                        << " futures.size(): " << futures.size() << endl);
-                    }
-                }
-            } else {
-                // No more Chunks and no futures means we're done here.
-                if (futures.empty())
-                    done = true;
+            if (!futures.empty()) {
+                thread_store.wait_for_one(futures, std::chrono::milliseconds(DMRPP_WAIT_FOR_FUTURE_MS));
             }
-            future_finished = false;
+            else if (!chunks.empty()) {
+                BESDEBUG(SUPER_CHUNK_MODULE, prolog << "No compute thread slot free (in use: "
+                                                    << thread_store.get_thread_count()
+                                                    << "); processing one chunk on the calling thread." << endl);
+                if (!make_task(chunks.front())())
+                    throw BESInternalError(prolog + "Chunk processing failed.", __FILE__, __LINE__);
+                chunks.pop();
+            }
         }
-    } catch (...) {
-        // Complete all of the futures, otherwise we'll have threads out there using up resources
-        while (!futures.empty()) {
-            if (futures.back().valid())
-                futures.back().get();
-            futures.pop_back();
-        }
-        // re-throw the exception
+    }
+    catch (...) {
+        // Wait for all the threads, otherwise they could keep using the array/shape after we return.
+        ThreadCount::release_all_threads(futures);
         throw;
     }
 }
 
 /**
- * @brief Uses std::async and std::future to concurrently retrieve/inflate/shuffle/insert/etc the Chunks in the queue
- * "chunks".
+ * @brief Concurrently retrieve/inflate/shuffle/insert/etc the Chunks in the queue "chunks".
  *
- * For each Chunk in the queue, process the chunked data by using std::async() to generate a std::future which will
+ * For each Chunk in the queue, start a compute thread (bounded by d_max_compute_threads) which will
  * perform the data retrieval (if the Chunk has not been read previously) and subsequent computational steps
  * (inflate/shuffle/etc) and finally insertion into the DmrppArray's internal data buffer.
  *
- * NOTE: There are 4 variants of this function:
+ * @param super_chunk_id Id of the parent SuperChunk (used for debugging/timing).
+ * @param chunks The queue of Chunk objects to process.
+ * @param array The DmrppArray into which the chunk data will be placed.
+ * @param constrained_array_shape The shape of the constrained DmrppArray.
+ */
+void process_chunks_concurrent(const string &super_chunk_id, queue<shared_ptr<Chunk>> &chunks, DmrppArray *array,
+                               const vector<unsigned long long> &constrained_array_shape) {
+    process_chunks_with_compute_threads(chunks, [&](const shared_ptr<Chunk> &chunk) {
+        auto args = std::make_shared<one_chunk_args>(super_chunk_id, chunk, array, constrained_array_shape);
+        return [args]() -> bool { return one_chunk_compute_thread(*args); };
+    });
+}
+
+/**
+ * @brief Same as process_chunks_concurrent(), for an unconstrained array.
  *
- *  - process_chunks_concurrent()
- *  - process_chunks_unconstrained_concurrent()
- *  - read_super_chunks_concurrent()
- *  - read_super_chunks_unconstrained_concurrent
- *
- *  If structural/algorithmic changes need to be made to this function it is almost certain that similar changes will
- *  be required in the other 3 functions.
- *
+ * @param super_chunk_id Id of the parent SuperChunk (used for debugging/timing).
  * @param chunks The queue of Chunk objects to process.
  * @param chunk_shape The shape of the chunk (passing is faster than recomputing this value)
  * @param array The DmrppArray into which the chunk data will be placed.
@@ -375,112 +293,22 @@ void process_chunks_concurrent(const string &super_chunk_id, queue<shared_ptr<Ch
 void process_chunks_unconstrained_concurrent(const string &super_chunk_id, queue<shared_ptr<Chunk>> &chunks,
                                              const vector<unsigned long long> &chunk_shape, DmrppArray *array,
                                              const vector<unsigned long long> &array_shape) {
-
-    // We maintain a list  of futures to track our parallel activities.
-    list<future<bool>> futures;
-    try {
-        bool done = false;
-        while (!done) {
-
-            if (!futures.empty())
-                get_next_future(futures, chunk_processing_thread_counter, DMRPP_WAIT_FOR_FUTURE_MS, prolog);
-
-            // If future_finished is true this means that the chunk_processing_thread_counter has been decremented,
-            // because future::get() was called or a call to future::valid() returned false.
-
-            if (!chunks.empty()) {
-                // Next we try to add a new Chunk compute thread if we can - there might be room.
-                bool thread_started = true;
-                while (thread_started && !chunks.empty()) {
-                    auto chunk = chunks.front();
-
-                    auto args = unique_ptr<one_chunk_unconstrained_args>(
-                        new one_chunk_unconstrained_args(super_chunk_id, chunk, array, array_shape, chunk_shape));
-                    thread_started = start_one_chunk_unconstrained_compute_thread(futures, std::move(args));
-
-                    if (thread_started) {
-                        chunks.pop();
-                    } else {
-                        // Thread did not start, ownership of the arguments was not passed to the thread.
-                        BESDEBUG(SUPER_CHUNK_MODULE,
-                                 prolog << "Thread not started. args deleted, Chunk remains in queue.)"
-                                        << " chunk_processing_thread_counter: " << chunk_processing_thread_counter
-                                        << " futures.size(): " << futures.size() << endl);
-                    }
-                }
-            } else {
-                // No more Chunks and no futures means we're done here.
-                if (futures.empty())
-                    done = true;
-            }
-        }
-    } catch (...) {
-        // Complete all the futures, otherwise we'll have threads out there using up resources
-        while (!futures.empty()) {
-            if (futures.back().valid())
-                futures.back().get();
-            futures.pop_back();
-        }
-        // re-throw the exception
-        throw;
-    }
+    process_chunks_with_compute_threads(chunks, [&](const shared_ptr<Chunk> &chunk) {
+        auto args =
+            std::make_shared<one_chunk_unconstrained_args>(super_chunk_id, chunk, array, array_shape, chunk_shape);
+        return [args]() -> bool { return one_chunk_unconstrained_compute_thread(*args); };
+    });
 }
 
 // Direct IO routine for processing chunks when the variable is not constrained.
 void process_chunks_unconstrained_concurrent_dio(const string &super_chunk_id, queue<shared_ptr<Chunk>> &chunks,
                                                  const vector<unsigned long long> &chunk_shape, DmrppArray *array,
                                                  const vector<unsigned long long> &array_shape) {
-
-    // We maintain a list  of futures to track our parallel activities.
-    list<future<bool>> futures;
-    try {
-        bool done = false;
-        while (!done) {
-
-            if (!futures.empty())
-                get_next_future(futures, chunk_processing_thread_counter, DMRPP_WAIT_FOR_FUTURE_MS, prolog);
-
-            // If future_finished is true this means that the chunk_processing_thread_counter has been decremented,
-            // because future::get() was called or a call to future::valid() returned false.
-
-            if (!chunks.empty()) {
-                // Next we try to add a new Chunk compute thread if we can - there might be room.
-                bool thread_started = true;
-                while (thread_started && !chunks.empty()) {
-                    auto chunk = chunks.front();
-
-                    auto args = unique_ptr<one_chunk_unconstrained_args>(
-                        new one_chunk_unconstrained_args(super_chunk_id, chunk, array, array_shape, chunk_shape));
-
-                    // Call direct IO routine
-                    thread_started = start_one_chunk_unconstrained_compute_thread_dio(futures, std::move(args));
-
-                    if (thread_started) {
-                        chunks.pop();
-                    } else {
-                        // Thread did not start, ownership of the arguments was not passed to the thread.
-                        BESDEBUG(SUPER_CHUNK_MODULE,
-                                 prolog << "Thread not started. args deleted, Chunk remains in queue.)"
-                                        << " chunk_processing_thread_counter: " << chunk_processing_thread_counter
-                                        << " futures.size(): " << futures.size() << endl);
-                    }
-                }
-            } else {
-                // No more Chunks and no futures means we're done here.
-                if (futures.empty())
-                    done = true;
-            }
-        }
-    } catch (...) {
-        // Complete all the futures, otherwise we'll have threads out there using up resources
-        while (!futures.empty()) {
-            if (futures.back().valid())
-                futures.back().get();
-            futures.pop_back();
-        }
-        // re-throw the exception
-        throw;
-    }
+    process_chunks_with_compute_threads(chunks, [&](const shared_ptr<Chunk> &chunk) {
+        auto args =
+            std::make_shared<one_chunk_unconstrained_args>(super_chunk_id, chunk, array, array_shape, chunk_shape);
+        return [args]() -> bool { return one_chunk_unconstrained_compute_thread_dio(*args); };
+    });
 }
 
 // #####################################################################################################################
