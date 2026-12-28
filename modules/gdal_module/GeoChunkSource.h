@@ -50,7 +50,8 @@ struct ChunkRecord {
 
 /// What GeoDmrToDmrpp needs to know about IFD 0 of a TIFF. Values are the raw
 /// TIFF tag values (with libtiff's defaults applied), so error messages can
-/// quote them.
+/// quote them. NB: A GeoTIFF’s IFD (Image File Directory) is the internal metadata header inherited from 
+/// the underlying TIFF 6.0 file format that acts as a table of contents for the image.
 struct TiffLayout {
     bool big_endian = false; ///< header is "MM"
     bool big_tiff = false;   ///< BigTIFF (64-bit offsets)
