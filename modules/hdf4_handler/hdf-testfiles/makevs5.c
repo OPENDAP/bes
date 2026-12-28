@@ -84,41 +84,6 @@ main() {
   GRendaccess(ri_id);
   GRend(gr_id);
 
-#if 0
-  /* Create a DFR8 Vgroup */
-  if((vgroup_id2 = Vattach(file_id, -1, "w"))==FAIL) return 1;
-  if(Vsetname(vgroup_id2, "DFR8_Vgroup")==FAIL) return 1;
-  if(Vsetclass(vgroup_id2, "DFR8_Class")==FAIL) return 1;
-  if(Vsetattr(vgroup_id2, "DFR8_Attr", DFNT_CHAR8, 5, "Hello")==FAIL) return 1;
-  if(Vinsert(vgroup_id1, vgroup_id2)==FAIL) return 1;
-
-  /* Create DFR8 and add to Vgroup */
-  for(i=0; i<5; i++) {
-    for(j=0; j<5; j++) {
-      rasbuffer[i][j][0] = i+j;
-      rasbuffer[i][j][1] = i+j+1;
-      rasbuffer[i][j][2] = i+j+2;
-    }
-  }
-  if(DFR8addimage(FILE_NAME, rasbuffer, 5, 5, 0)==FAIL) return 14;
-  if((gr_ref=DFR8lastref())==FAIL) return 14;
-  if(Vaddtagref(vgroup_id2, DFTAG_RI8, gr_ref)==FAIL) return 15;
-  if(Vdetach(vgroup_id2)==FAIL) return 1;
-
-  /* Create a DF24 Vgroup */
-  if((vgroup_id2 = Vattach(file_id, -1, "w"))==FAIL) return 1;
-  if(Vsetname(vgroup_id2, "DF24_Vgroup")==FAIL) return 1;
-  if(Vsetclass(vgroup_id2, "DF24_Class")==FAIL) return 1;
-  if(Vsetattr(vgroup_id2, "DF24_Attr", DFNT_CHAR8, 5, "Hello")==FAIL) return 1;
-  if(Vinsert(vgroup_id1, vgroup_id2)==FAIL) return 1;
-
-  /* Create DF24 and add to Vgroup */
-  if(DF24addimage(FILE_NAME, rasbuffer, 5, 5)==FAIL) return 14;
-  if((gr_ref=DF24lastref())==FAIL) return 14;
-  if(Vaddtagref(vgroup_id2, DFTAG_RI, gr_ref)==FAIL) return 15;
-  if(Vdetach(vgroup_id2)==FAIL) return 1;
-#endif
-
   /* Create a Vgroup for Vdata */
   if((vgroup_id2 = Vattach(file_id, -1, "w"))==FAIL) return 1;
   if(Vsetname(vgroup_id2, "Vdata_Vgroup")==FAIL) return 1;

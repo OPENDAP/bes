@@ -239,7 +239,7 @@ class hdf_palette {
     int32 num_entries;          // number of entries
 };
 
-// Raster container class based on the gernal raster image (GR API)
+// Raster container class based on the general raster image (GR API)
 class hdf_gri {
   public:
     int32 ref;                  // ref number of raster
@@ -260,9 +260,6 @@ class hdf_gri {
 
 // misc utility functions
 
-#if 0
-vector < string > split(const string & str, const string & delim);
-#endif
 string join(const vector < string > &sv, const string & delim);
 bool SDSExists(const char *filename, const char *sdsname);
 bool GRExists(const char *filename, const char *grname);

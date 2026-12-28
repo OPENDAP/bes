@@ -20,19 +20,6 @@
 intn write_field_2d(int gdid, char* field_name, long xdim, long ydim);
 intn write_grid(int gdfid, char* gname, long xdim, long ydim);
 
-#if 0
-/* Write a local attribute. See HDF-EOS5 testdrivers/grid/TestGrid.c.  */
-intn write_attr(int gdid, char* field_name, char* attr_name, char* value)
-{
-    int count[1];
-    count[0] = strlen(value);
-    return GDwriteattr(gdid, field_name, attr_name, DFNT_CHAR8,
-                              count, value);
-    
-    
-}
-#endif
-
 intn write_field_2d(int gdid, char* field_name, long xdim, long ydim)
 {
     int i = 0;

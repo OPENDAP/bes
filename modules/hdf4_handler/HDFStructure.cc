@@ -38,7 +38,6 @@
 /////////////////////////////////////////////////////////////////////////////
 
 #include "config_hdf.h"
-//#define DODS_DEBUG
 
 #include <vector>
 
@@ -84,31 +83,9 @@ void HDFStructure::set_read_p(bool state) {
 
 bool HDFStructure::read_from_value(vector<uint8_t> &values, size_t &values_offset) {
 
-#if 0
-    Constructor::Vars_iter vi = this->var_begin();
-    Constructor::Vars_iter ve = this->var_end();
-
-    for (; vi != ve; vi++) {
-#endif
-
     for (auto &bt:this->variables()) {	     
         Type t_bt = bt->type();
         if (libdap::is_simple_type(t_bt) && t_bt != dods_str_c && t_bt != dods_url_c && t_bt!= dods_enum_c && t_bt!=dods_opaque_c) {
-
-#if 0
-            if(t_bt == dods_int32_c) {
-                //Int32 *val_int = static_cast<Int32 *>(bt);
-                //val_int->set_value(*((dods_int32*)(values.data()+values_offset)));
-                BESDEBUG("dmrpp", "int value is: " << *((dods_int32*)(values.data()+values_offset)) << "'" << endl);
-            }
-            else if (t_bt == dods_float32_c) {
-                //Float32 *val_float = static_cast<Float32 *>(bt);
-                //val_float->set_value(*((dods_float32*)(values.data()+values_offset)));
-                BESDEBUG("dmrpp", "float value is: " << *((dods_float32*)(values.data()+values_offset)) << "'" << endl);
-            }
-            else 
-                bt->val2buf(values.data() + values_offset);
-#endif
 
             bt->val2buf(values.data() + values_offset);
             bt->set_read_p(true);

@@ -281,7 +281,7 @@ HDFCFUtil::print_attr(int32 type, int loc, void *vals)
             rep << showpoint;
             // setprecision seeme to cause the one-bit error when 
             // converting from float to string. Watch whether this
-            // is an isue.
+            // is an issue.
             rep << setprecision(10);
             rep << *(gp.fp+loc);
             string tmp_rep_str = rep.str();
@@ -682,7 +682,7 @@ bool HDFCFUtil::change_data_type(DAS & das, SOType scaletype, const string &new_
                 reflectance_offsets_value = *(at->get_attr_vector(it)->begin());
 
             // Ideally may just check if the attribute name is scale_factor.
-            // But don't know if some products use attribut name like "scale_factor  "
+            // But don't know if some products use attribute name like "scale_factor  "
             // So now just filter out the attribute scale_factor_err. KY 2012-09-20
             if(at->get_name(it).find("scale_factor")!=string::npos){
                 string temp_attr_name = at->get_name(it);
@@ -760,7 +760,7 @@ void HDFCFUtil::obtain_dimmap_info(const string& filename,HDFEOS2::Dataset*datas
         // We will check the first three characters to see if the dimension map geolocation file exists.
         // An example MODIS swath filename is MOD05_L2.A2008120.0000.005.2008121182723.hdf
         // An example MODIS geo-location file name is MOD03.A2008120.0000.005.2010003235220.hdf
-        // Notice that the "A2008120.0000" in the middle of the name is the "Acquistion Date" of the data
+        // Notice that the "A2008120.0000" in the middle of the name is the "Acquisition Date" of the data
         // So the geo-location file name should have exactly the same string. We will use this
         // string to identify if a MODIS geo-location file exists or not.
         // Note the string size is 14(.A2008120.0000).
@@ -1714,7 +1714,7 @@ void HDFCFUtil::add_cf_grid_cv_attrs(DAS & das, const HDFEOS2::GridDataset *gdse
 }
 
 // This function adds the 1-D horizontal coordinate variables as well as the dummy projection variable to the grid.
-//Note: Since we don't add these artifical CF variables to our main engineering at HDFEOS2.cc, the information
+//Note: Since we don't add these artificial CF variables to our main engineering at HDFEOS2.cc, the information
 // to handle DAS won't pass to DDS by the file pointer, we need to re-call the routines to check projection
 // and dimension. The time to retrieve these information is trivial compared with the whole translation.
 void HDFCFUtil::add_cf_grid_cvs(DDS & dds, const HDFEOS2::GridDataset *gdset) {
@@ -1842,9 +1842,6 @@ void HDFCFUtil::check_obpg_global_attrs(HDFSP::File *f, std::string & scaling,
                         throw BESInternalError("Unsupported data type.",__FILE__,__LINE__);
 #undef GET_SLOPE
                 } 
-#if 0
-                //slope = *(float*)&((*i)->getValue()[0]);
-#endif
             }
             if(attr->getName()=="Intercept" || attr->getName()=="intercept")
             {	
@@ -1866,9 +1863,6 @@ void HDFCFUtil::check_obpg_global_attrs(HDFSP::File *f, std::string & scaling,
                         throw BESInternalError("Unsupported data type.",__FILE__,__LINE__);
 #undef GET_INTERCEPT
                 } 
-#if 0
-                //intercept = *(float*)&((*i)->getValue()[0]);
-#endif
             }
         }
     }
@@ -1896,10 +1890,6 @@ void HDFCFUtil::add_obpg_special_attrs(const HDFSP::File*f,DAS &das,
     bool intercept_flag = false;
 
     if(f->getSPType()==OBPGL3 || f->getSPType() == OBPGL2) {// Begin OPBG CF attribute handling(Checking "slope" and "intercept") 
-#if 0
-        for(vector<HDFSP::Attribute *>::const_iterator i=onespsds->getAttributes().begin();
-                                                       i!=onespsds->getAttributes().end();i++) {
-#endif
         for (const auto &attr:onespsds->getAttributes()) {
 
             if(global_slope_flag != true && (attr->getName()=="Slope" || attr->getName()=="slope"))
@@ -1925,9 +1915,6 @@ void HDFCFUtil::add_obpg_special_attrs(const HDFSP::File*f,DAS &das,
 
 #undef GET_SLOPE
                 } 
-#if 0
-                    //slope = *(float*)&((*i)->getValue()[0]);
-#endif
             }
             if(global_intercept_flag != true && (attr->getName()=="Intercept" || attr->getName()=="intercept"))
             {	
@@ -1950,9 +1937,6 @@ void HDFCFUtil::add_obpg_special_attrs(const HDFSP::File*f,DAS &das,
 
 #undef GET_INTERCEPT
                 } 
-#if 0
-                    //intercept = *(float*)&((*i)->getValue()[0]);
-#endif
             }
         }
     } // End of checking "slope" and "intercept"
@@ -2107,7 +2091,7 @@ void HDFCFUtil::handle_otherhdf_special_attrs(const HDFSP::File*f,DAS &das) {
 
 }
 
-// Add  missing CF attributes for non-CV varibles
+// Add  missing CF attributes for non-CV variables
 void
 HDFCFUtil::add_missing_cf_attrs(const HDFSP::File*f,DAS &das) {
 
@@ -2177,7 +2161,7 @@ HDFCFUtil::add_missing_cf_attrs(const HDFSP::File*f,DAS &das) {
                         }
 
                         else if(fd->getNewName()=="ncat3") {
-                            comment="Index number to represent catgories for probability distribution functions.";
+                            comment="Index number to represent categories for probability distribution functions.";
                             comment=comment + "Check more information from the references.";
                         }
 
@@ -2671,13 +2655,6 @@ void HDFCFUtil::handle_merra_ceres_attrs_with_bes_keys(const HDFSP::File *f, DAS
 
     string base_filename = filename.substr(filename.find_last_of("/")+1);
 
-#if 0 
-    string check_ceres_merra_short_name_key="H4.EnableCERESMERRAShortName";
-    bool turn_on_ceres_merra_short_name_key= false;
-
-    turn_on_ceres_merra_short_name_key = HDFCFUtil::check_beskeys(check_ceres_merra_short_name_key);
-#endif
-
     bool merra_is_eos2 = false;
     if (0== (base_filename.compare(0,5,"MERRA"))) {
 
@@ -2715,15 +2692,8 @@ void HDFCFUtil::handle_merra_ceres_attrs_with_bes_keys(const HDFSP::File *f, DAS
 void HDFCFUtil::handle_vdata_attrs_with_desc_key(const HDFSP::File*f,libdap::DAS &das) {
 
     // Check the EnableVdataDescAttr key. If this key is turned on, the handler-added attribute VDdescname and
-    // the attributes of vdata and vdata fields will be outputed to DAS. Otherwise, these attributes will
-    // not outputed to DAS. The key will be turned off by default to shorten the DAP output. KY 2012-09-18
-
-#if 0
-    string check_vdata_desc_key="H4.EnableVdataDescAttr";
-    bool turn_on_vdata_desc_key= false;
-
-    turn_on_vdata_desc_key = HDFCFUtil::check_beskeys(check_vdata_desc_key);
-#endif
+    // the attributes of vdata and vdata fields will be output to DAS. Otherwise, these attributes will
+    // not output to DAS. The key will be turned off by default to shorten the DAP output. KY 2012-09-18
 
     string VDdescname = "hdf4_vd_desc";
     string VDdescvalue = "This is an HDF4 Vdata.";
@@ -2732,11 +2702,6 @@ void HDFCFUtil::handle_vdata_attrs_with_desc_key(const HDFSP::File*f,libdap::DAS
     string VDfieldattrprefix ="Vdata_field_attr_";
 
     // To speed up the performance for handling CERES data, we turn off some CERES vdata fields, this should be resumed in the future version with BESKeys.
-#if 0
-    string check_ceres_vdata_key="H4.EnableCERESVdata";
-    bool turn_on_ceres_vdata_key= false;
-    turn_on_ceres_vdata_key = HDFCFUtil::check_beskeys(check_ceres_vdata_key);
-#endif
                 
     bool output_vdata_flag = true;
     if (false == HDF4RequestHandler::get_enable_ceres_vdata() && 
@@ -3206,51 +3171,6 @@ void HDFCFUtil::map_eos2_one_object_attrs(libdap:: DAS &das,int32 file_id, int32
 
 // The function that escapes the special characters is no longer needed after we move that functionality to libdap4.
 // Will keep the following function as an #if 0/#endif block for a while and then the code should be removed. KY 2022-11-22
-#if 0
-// Part of a large fix for attributes. Escaping the values of the attributes
-// may have been a bad idea. It breaks using JSON, for example. If this is a
-// bad idea - to turn of escaping - then we'll have to figure out how to store
-// 'serialized JSON' in attributes because it's being used in netcdf/hdf files.
-// If we stick with this, there's clearly a more performant solution - eliminate
-// the calls to this code.
-// jhrg 6/25/21
-#define ESCAPE_STRING_ATTRIBUTES 0
-
-string HDFCFUtil::escattr(string s)
-{
-// We should not handle any special characters here. These will be handled by libdap4. Still leave the code here for the time being.
-// Eventually this function will be removed. KY 2022-08-25
-#if ESCAPE_STRING_ATTRIBUTES
-    const string printable = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789~`!@#$%^&*()_-+={[}]|\\:;<,>.?/'\"\n\t\r";
-    const string ESC = "\\";
-    const string DOUBLE_ESC = ESC + ESC;
-    const string QUOTE = "\"";
-    const string ESCQUOTE = ESC + QUOTE;
-
-    // escape \ with a second backslash
-    size_t ind = 0;
-    while ((ind = s.find(ESC, ind)) != string::npos) {
-        s.replace(ind, 1, DOUBLE_ESC);
-        ind += DOUBLE_ESC.size();
-    }
-
-    // escape " with backslash
-    ind = 0;
-    while ((ind = s.find(QUOTE, ind)) != string::npos) {
-        //comment out the following line since it wastes the CPU operation.
-        s.replace(ind, 1, ESCQUOTE);
-        ind += ESCQUOTE.size();
-    }
-
-    size_t ind = 0;
-    while ((ind = s.find_first_not_of(printable, ind)) != string::npos) {
-        s.replace(ind, 1, ESC + octstring(s[ind]));
-    }
-#endif
-
-    return s;
-}
-#endif
 
 // This function is necessary since char is represented as string. For fillvalue, this has to be resumed. 
 string HDFCFUtil::escattr_fvalue(string s)

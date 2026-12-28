@@ -325,8 +325,6 @@ HDFEOS2ArrayGridGeoField::read ()
                     latlon_1d.resize(count_1d);
                     
                     // Read lat/lon from the file. 
-                    //int fd;
-                    //fd = open(cache_fpath.c_str(),O_RDONLY,0666);
                     // TODO: Use BESLog to report that the cached file cannot be read.
                     off_t fpos = lseek(fd,sizeof(double)*offset_1d,SEEK_SET);
                     if (-1 == fpos) {
@@ -1908,7 +1906,7 @@ HDFEOS2ArrayGridGeoField::CalculateSpeLatLon (int32 gridid, int gf_fieldtype,
         string msg = "Cannot obtain grid information.";
         throw BESInternalError(msg,__FILE__,__LINE__);
     }
-    //Since this is a special calcuation out of using the GDij2ll function,
+    //Since this is a special calculation out of using the GDij2ll function,
     // the rank is always assumed to be 2 and we condense to 1. So the 
     // count for longitude should be count[1] instead of count[0]. See function GetCorSubset
 
@@ -2044,15 +2042,6 @@ HDFEOS2ArrayGridGeoField::CalculateSOMLatLon(int32 gridid, const int *start, con
             latlon.resize(nelms); 
           
             // Leave the following #if 0 #endif for possible future references. KY 2022-11-28
-#if 0
-            //double[180*xdim*ydim];
-            //int s1=start[0]+1, e1=s1+count[0]*step[0];
-            //int s2=start[1],   e2=s2+count[1]*step[1];
-            //int s3=start[2],   e3=s3+count[2]*step[2];
-            //int s1=start[0]+1; 
-            //int s2=start[1];  
-            //int s3=start[2]; 
-#endif
 
             npts =0;
             for(i=0; i<count[0]; i++) //i = 1; i<180+1; i++)

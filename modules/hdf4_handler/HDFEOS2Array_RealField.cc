@@ -333,7 +333,7 @@ HDFEOS2Array_RealField::write_dap_data_scale_comp(int32 gridid,
     // Initialize scale
     float scale = 1;
 
-    // Intialize field_offset
+    // Initialize field_offset
     float field_offset = 0;
 
     // Initialize fillvalue
@@ -420,166 +420,6 @@ HDFEOS2Array_RealField::write_dap_data_scale_comp(int32 gridid,
                 throw BESInternalError(msg,__FILE__,__LINE__);
             }
 	
-#if 0
-            char attrname[H4_MAX_NC_NAME + 1];
-            vector<char> attrbuf, attrbuf2;
-
-            // Here we cannot check if SDfindattr fails or not since even SDfindattr fails it doesn't mean
-            // errors happen. If no such attribute can be found, SDfindattr still returns FAIL.
-            // The correct way is to use SDgetinfo and SDattrinfo to check if attributes "radiance_scales" etc exist.
-            // For the time being, I won't do this, due to the performance reason and code simplity and also the
-            // very small chance of real FAIL for SDfindattr.
-            cf_general_attrindex = SDfindattr(sdsid, "radiance_scales");
-            cf_general_attrindex2 = SDfindattr(sdsid, "radiance_offsets");
-
-            // Obtain the values of radiance_scales and radiance_offsets if they are available.
-            if (cf_general_attrindex!=FAIL && cf_general_attrindex2!=FAIL)
-            {
-                intn ret = -1;
-                ret = SDattrinfo(sdsid, cf_general_attrindex, attrname, &attr_dtype, &temp_attrcount);
-                if (ret==FAIL)
-                {
-                    SDendaccess(sdsid);
-                    if (true == isgeofile)
-                        SDend(sdfileid);
-                    string msg = Attribute 'radiance_scales' in " + fieldname  + " cannot be obtained.";
-                    throw BESInternalError(msg,__FILE__,__LINE__);
-                }
-                attrbuf.clear();
-                attrbuf.resize(DFKNTsize(attr_dtype)*temp_attrcount);
-                ret = SDreadattr(sdsid, cf_general_attrindex, (VOIDP)attrbuf.data());
-                if (ret==FAIL)
-                {
-                    release_mod1b_res(reflectance_scales,reflectance_offsets,radiance_scales,radiance_offsets);
-                    SDendaccess(sdsid);
-                    if (true == isgeofile)
-                        SDend(sdfileid);
-                    string msg = "Attribute 'radiance_scales' in "+ fieldname +  " cannot be obtained.";
-                    throw BESInternalError(msg,__FILE__,__LINE__);
-                }
-                ret = SDattrinfo(sdsid, cf_general_attrindex2, attrname, &attr_dtype, &temp_attrcount);
-                if (ret==FAIL)
-                {
-                    release_mod1b_res(reflectance_scales,reflectance_offsets,radiance_scales,radiance_offsets);
-                    SDendaccess(sdsid);
-                    if (true == isgeofile)
-                        SDend(sdfileid);
-                    string msg = "Information of attribute 'radiance_offsets' in " + fieldname + " cannot be obtained.";
-                    throw BESInternalError(msg,__FILE__,__LINE__);
-                }
-                attrbuf2.clear();
-                attrbuf2.resize(DFKNTsize(attr_dtype)*temp_attrcount);
-                ret = SDreadattr(sdsid, cf_general_attrindex2, (VOIDP)attrbuf2.data());
-                if (ret==FAIL)
-                {
-                    release_mod1b_res(reflectance_scales,reflectance_offsets,radiance_scales,radiance_offsets);
-                    SDendaccess(sdsid);
-                    if (true == isgeofile)
-                        SDend(sdfileid);
-                    string msg = "Attribute 'radiance_offsets' in " + fieldname + " cannot be obtained.";
-                    throw BESInternalError(msg,__FILE__,__LINE__);
-                }
-
-                // The following macro will obtain radiance_scales and radiance_offsets.
-                // Although the code is compact, it may not be easy to follow. The similar macro can also be found later.
-		switch(attr_dtype)
-                {
-#define GET_RADIANCE_SCALES_OFFSETS_ATTR_VALUES(TYPE, CAST) \
-    case DFNT_##TYPE: \
-        { \
-            CAST *ptr = (CAST*)attrbuf.data(); \
-            CAST *ptr2 = (CAST*)attrbuf2.data(); \
-            radiance_scales = new float[temp_attrcount]; \
-            radiance_offsets = new float[temp_attrcount]; \
-            for(int l=0; l<temp_attrcount; l++) \
-            { \
-                radiance_scales[l] = ptr[l]; \
-                radiance_offsets[l] = ptr2[l]; \
-            } \
-        } \
-        break;
-                    GET_RADIANCE_SCALES_OFFSETS_ATTR_VALUES(FLOAT32, float);
-                    GET_RADIANCE_SCALES_OFFSETS_ATTR_VALUES(FLOAT64, double);
-                }
-#undef GET_RADIANCE_SCALES_OFFSETS_ATTR_VALUES
-                num_eles_of_an_attr = temp_attrcount; // Store the count of attributes.
-            }
-
-            // Obtain attribute values of reflectance_scales and reflectance_offsets if they are available.
-            cf_general_attrindex = SDfindattr(sdsid, "reflectance_scales");
-            cf_general_attrindex2 = SDfindattr(sdsid, "reflectance_offsets");
-            if (cf_general_attrindex!=FAIL && cf_general_attrindex2!=FAIL)
-            {
-                intn ret = -1;
-                ret = SDattrinfo(sdsid, cf_general_attrindex, attrname, &attr_dtype, &temp_attrcount);
-                if (ret==FAIL)
-                {
-                    release_mod1b_res(reflectance_scales,reflectance_offsets,radiance_scales,radiance_offsets);
-                    SDendaccess(sdsid);
-                    if (true == isgeofile)
-                       SDend(sdfileid);
-                    string msg = "Information of attribute 'reflectance_scales' in " + fieldname + " cannot be obtained.";
-                    throw BESInternalError(msg,__FILE__,__LINE__);
-                }
-                attrbuf.clear();
-                attrbuf.resize(DFKNTsize(attr_dtype)*temp_attrcount);
-                ret = SDreadattr(sdsid, cf_general_attrindex, (VOIDP)attrbuf.data());
-                if (ret==FAIL)
-                {
-                    release_mod1b_res(reflectance_scales,reflectance_offsets,radiance_scales,radiance_offsets);
-                    SDendaccess(sdsid);
-                    if (true == isgeofile)
-                        SDend(sdfileid);
-                    string msg = "Attribute 'reflectance_scales' in " + fieldname + " cannot be obtained.";
-                    throw BESInternalError(msg,__FILE__,__LINE__);
-                }
-		
-                ret = SDattrinfo(sdsid, cf_general_attrindex2, attrname, &attr_dtype, &temp_attrcount);
-                if (ret==FAIL)
-                {
-                    release_mod1b_res(reflectance_scales,reflectance_offsets,radiance_scales,radiance_offsets);
-                    SDendaccess(sdsid);
-                    if (true == isgeofile)
-                       SDend(sdfileid);
-                    string msg = "Information of attribute 'reflectance_offsets' in " + fieldname + " cannot be obtained.";
-                    throw BESInternalError(msg,__FILE__,__LINE__);
-                }
-                attrbuf2.clear();
-                attrbuf2.resize(DFKNTsize(attr_dtype)*temp_attrcount);
-                ret = SDreadattr(sdsid, cf_general_attrindex2, (VOIDP)attrbuf2.data());
-                if (ret==FAIL)
-                {
-                    release_mod1b_res(reflectance_scales,reflectance_offsets,radiance_scales,radiance_offsets);
-                    SDendaccess(sdsid);
-                    if (true == isgeofile)
-                        SDend(sdfileid);
-                    string msg = "Attribute 'reflectance_offsets' in " + fieldname + " cannot be obtained.";
-                    throw BESInternalError(msg,__FILE__,__LINE__);
-                }
-		switch(attr_dtype)
-                {
-#define GET_REFLECTANCE_SCALES_OFFSETS_ATTR_VALUES(TYPE, CAST) \
-    case DFNT_##TYPE: \
-        { \
-            CAST *ptr = (CAST*)attrbuf.data(); \
-            CAST *ptr2 = (CAST*)attrbuf2.data(); \
-            reflectance_scales = new float[temp_attrcount]; \
-            reflectance_offsets = new float[temp_attrcount]; \
-            for(int l=0; l<temp_attrcount; l++) \
-            { \
-                reflectance_scales[l] = ptr[l]; \
-                reflectance_offsets[l] = ptr2[l]; \
-            } \
-        } \
-        break;
-                    GET_REFLECTANCE_SCALES_OFFSETS_ATTR_VALUES(FLOAT32, float);
-                    GET_REFLECTANCE_SCALES_OFFSETS_ATTR_VALUES(FLOAT64, double);
-                }
-#undef GET_REFLECTANCE_SCALES_OFFSETS_ATTR_VALUES
-                num_eles_of_an_attr = temp_attrcount; // Store the count of attributes. 
-            }
-
-#endif
             // Obtain the value of attribute scale_factor.
             scale_factor_attr_index = SDfindattr(sdsid, "scale_factor");
             if (scale_factor_attr_index!=FAIL)
@@ -1232,7 +1072,7 @@ HDFEOS2Array_RealField::write_dap_data_scale_comp(int32 gridid,
         }
     }
     
-// We need to loop through all datatpes to allocate the memory buffer for the data.
+// We need to loop through all datatypes to allocate the memory buffer for the data.
 // It is hard to add comments to the macro. We may need to change them to general 
 // routines in the future.
 // Some MODIS products use both valid_range(valid_min, valid_max) and fillvalues for data fields. 
@@ -1244,7 +1084,7 @@ HDFEOS2Array_RealField::write_dap_data_scale_comp(int32 gridid,
 // This restriction is in theory not necessary, but for more MODIS data products,
 // this restriction may be valid since valid_range pairs with scale/offset to identify
 // the valid data values. KY 2014-02-19
-//
+// The following #if 0 #endif block just shows the core part of the macro.
 #if 0
 /*    if ((float)tmptr[l] != fillvalue ) \
 //                    { \
@@ -1258,8 +1098,9 @@ HDFEOS2Array_RealField::write_dap_data_scale_comp(int32 gridid,
 //                            else if (sotype==MODIS_DIV_SCALE) \
 //                                tmpval[l] = (tmptr[l]-field_offset)/scale; \
 //                        } \
-*/
-#endif 
+*/          
+#endif      
+
 #define RECALCULATE(CAST, DODS_CAST, VAL) \
 { \
     bool change_data_value = false; \

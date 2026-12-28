@@ -207,7 +207,7 @@ struct HDFCFUtil
     // The special handling of AVHRR data is also included.
     static void handle_otherhdf_special_attrs(const HDFSP::File *f, libdap::DAS &das);
 
-    // Add  missing CF attributes for non-CV varibles
+    // Add  missing CF attributes for non-CV variables
     static void add_missing_cf_attrs(const HDFSP::File*f,libdap::DAS &das);
 
     // Handle Merra and CERES attributes with the BES key EnableCERESMERRAShortName.
@@ -259,12 +259,6 @@ INDEX_nD_TO_1D (const std::vector < int32 > &dims,
                                 const std::vector < int32 > &pos)
 {
 // Leave this #if 0 #endif since this illustrates how this function works. KY 2023-10-12
-#if 0
-    /*
-     int a[10][20][30];  // & a[1][2][3] == a + (20*30+1 + 30*2 + 1 *3);
-     int b[10][2]; // &b[1][2] == b + (20*1 + 2);
-    */
-#endif
     assert (dims.size () == pos.size ());
     int32 sum = 0;
     int32 start = 1;

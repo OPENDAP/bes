@@ -597,7 +597,6 @@ GetFieldValue (int32 swathid, const string & geofieldname,
 
     // dims[] are expanded already.
     for (int i = 0; i < sw_rank; i++) { 
-        //cerr<<"i "<< i << " "<< dims[i] <<endl;
         if (dims[i] < 0)
             return -1;
         newdims[i] = dims[i];

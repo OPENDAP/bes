@@ -618,7 +618,7 @@ HDFSPArrayGeoField::readtrmml3_v7 (const int32 * offset32,
     
  
 // OBPG Level 2 lat/lon including CZCS, MODISA, MODIST, OCTS and SewWIFS.
-// We need to use information retrieved from the attribute to interpoloate
+// We need to use information retrieved from the attribute to interpolate
 // the latitude/longitude. This is similar to the Swath dimension map case.
 // "Pixels per Scan Line" and "Number of Pixel Control Points"
 // should be used to interpolate.
@@ -647,7 +647,7 @@ HDFSPArrayGeoField::readobpgl2 (int32 * offset32, int32 * count32,
     int32 sdsid = -1;
     intn  status = 0;
 
-    // Read File attributes to otain the segment
+    // Read File attributes to obtain the segment
     int32 attr_index = 0;
     int32 attr_dtype = 0;
     int32 n_values = 0;
@@ -839,7 +839,7 @@ HDFSPArrayGeoField::readobpgl2 (int32 * offset32, int32 * count32,
 
                 for (int i = 0; i <num_scan_data; i++) {
 
-                    // All the segements except the last one
+                    // All the segments except the last one
                     for( int j =0; j <num_point_data -2; j ++) {
                         tempdiff = orival[i*num_point_data+j+1] - orival[i*num_point_data+j];
                         for (int k = 0; k <tempseg; k++) {
@@ -869,43 +869,44 @@ HDFSPArrayGeoField::readobpgl2 (int32 * offset32, int32 * count32,
             }
             // Leave the following comments 
 #if 0
-	// WE SHOULD INTERPOLATE ACCORDING TO THE FAST CHANGING DIMENSION
+        // WE SHOULD INTERPOLATE ACCORDING TO THE FAST CHANGING DIMENSION
                                 // THis method will save some memory, but it will cause greater error
-                                // if the step is very large. However, we should still take advantage 
+                                // if the step is very large. However, we should still take advantage
                                 // of the small memory approach in the future implementation. KY 2012-09-04
-				float tempdiff;
-				int i, j, k, k2;
-				int32 realcount2 = oricount32[1] - 1;
+                                float tempdiff;
+                                int i, j, k, k2;
+                                int32 realcount2 = oricount32[1] - 1;
 
-				for (i = 0; i < (int) count32[0]; i++) {
-					for (j = 0; j < (int) realcount2 - 1; j++) {
-						tempdiff =
-							orival[i * (int) oricount32[1] + j + 1] -
-							orival[i * (int) oricount32[1] + j];
-						for (k = 0; k < tempnewseg; k++) {
-							val[i * (int) count32[1] + j * tempnewseg + k] =
-								orival[i * (int) oricount32[1] + j] +
-								tempdiff / tempnewseg * k;
-						}
-					}
-					tempdiff =
-						orival[i * (int) oricount32[1] + j + 1] -
-						orival[i * (int) oricount32[1] + j];
-					// There are three cases:
-					// 1. when the oricount is 1
-					//              int lastseg = num_pixel_data - tempnewseg*((int)oricount32[1]-1)-1;
-					int lastseg =
-						(int) (count32[1] -
-							   tempnewseg * (int) (realcount2 - 1));
-					for (k2 = 0; k2 <= lastseg; k2++)
-						val[i * (int) count32[1] + j * tempnewseg + k2] =
-							orival[i * (int) oricount32[1] + j] +
-							tempdiff / lastseg * k2;
-				}
+                                for (i = 0; i < (int) count32[0]; i++) {
+                                        for (j = 0; j < (int) realcount2 - 1; j++) {
+                                                tempdiff =
+                                                        orival[i * (int) oricount32[1] + j + 1] -
+                                                        orival[i * (int) oricount32[1] + j];
+                                                for (k = 0; k < tempnewseg; k++) {
+                                                        val[i * (int) count32[1] + j * tempnewseg + k] =
+                                                                orival[i * (int) oricount32[1] + j] +
+                                                                tempdiff / tempnewseg * k;
+                                                }
+                                        }
+                                        tempdiff =
+                                                orival[i * (int) oricount32[1] + j + 1] -
+                                                orival[i * (int) oricount32[1] + j];
+                                        // There are three cases:
+                                        // 1. when the oricount is 1
+                                        //              int lastseg = num_pixel_data - tempnewseg*((int)oricount32[1]-1)-1;
+                                        int lastseg =
+                                                (int) (count32[1] -
+                                                           tempnewseg * (int) (realcount2 - 1));
+                                        for (k2 = 0; k2 <= lastseg; k2++)
+                                                val[i * (int) count32[1] + j * tempnewseg + k2] =
+                                                        orival[i * (int) oricount32[1] + j] +
+                                                        tempdiff / lastseg * k2;
+                                }
 
-				delete[](float32 *) orival;
-			}
+                                delete[](float32 *) orival;
+                        }
 #endif
+
 
                 set_value ((dods_float32 *) val.data(), nelms);
             }
@@ -948,7 +949,7 @@ HDFSPArrayGeoField::readobpgl3 (const int *offset,  const int *step, const int n
 
     intn status = 0;
 
-    // Read File attributes to otain the segment
+    // Read File attributes to obtain the segment
     int32 attr_index = 0;
     int32 attr_dtype = 0;
     int32 n_values = 0;

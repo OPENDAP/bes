@@ -221,7 +221,7 @@ bool HDF4RequestHandler::hdf4_build_das(BESDataHandlerInterface & dhi) {
         // way will save the use of other library open calls. Other library open 
         // calls  may be expensive
         // for an HDF4 file that only has variables created by SD interfaces.
-        // This optimization may be very useful for the aggreagation case that
+        // This optimization may be very useful for the aggregation case that
         // has many variables.
         // Currently we only handle AIRS version 6 products. AIRS products
         // are identified by their file names.
@@ -394,7 +394,7 @@ bool HDF4RequestHandler::hdf4_build_dds(BESDataHandlerInterface & dhi) {
         // way will save the use of other library open calls. Other library open 
         // calls  may be expensive
         // for an HDF4 file that only has variables created by SD interfaces.
-        // This optimization may be very useful for the aggreagation case that
+        // This optimization may be very useful for the aggregation case that
         // has many variables.
         // Currently we only handle AIRS version 6 products. AIRS products
         // are identified by their file names.
@@ -412,10 +412,6 @@ bool HDF4RequestHandler::hdf4_build_dds(BESDataHandlerInterface & dhi) {
     }
 
 // This is for the performance check. Leave it now for future use. KY 2014-10-23
-#if 0
-struct timeval start_time,end_time;
-gettimeofday(&start_time,nullptr);
-#endif
 
     BESResponseObject *response = dhi.response_handler->get_response_object();
     auto bdds = dynamic_cast<BESDDSResponse *> (response);
@@ -532,11 +528,6 @@ gettimeofday(&start_time,nullptr);
         }
 
 // Leave it for future performance tests. KY 2014-10-23
-#if 0
-gettimeofday(&end_time,nullptr);
-int total_time_spent = (end_time.tv_sec - start_time.tv_sec)*1000000 +end_time.tv_usec-start_time.tv_usec;
-cerr<<"total time spent for DDS buld is "<<total_time_spent<< "micro seconds "<<endl;
-#endif
 
 	Ancillary::read_ancillary_dds(*dds, accessed);
 
@@ -608,7 +599,7 @@ bool HDF4RequestHandler::hdf4_build_data(BESDataHandlerInterface & dhi) {
         // way will save the use of other library open calls. Other library open 
         // calls  may be expensive
         // for an HDF4 file that only has variables created by SD interfaces.
-        // This optimization may be very useful for the aggreagation case that
+        // This optimization may be very useful for the aggregation case that
         // has many variables.
         // Currently we only handle AIRS version 6 products. AIRS products
         // are identified by their file names.
@@ -1525,18 +1516,11 @@ bool HDF4RequestHandler::hdf4_build_data_cf_sds_with_IDs(BESDataHandlerInterface
         // if either H4.DisableECSMetaDataMin or H4.DisableECSMetaDataAll is set,
         // the HDF-EOS2 coremetadata or archivemetadata will not be passed to DAP.
         bool ecs_metadata = true;
-#if 0
-        if((true == TheBESKeys::read_bool_key("H4.DisableECSMetaDataMin"), false)
-            || (true == TheBESKeys::read_bool_key("H4.DisableECSMetaDataAll"), false))
-#endif
         if((true == _disable_ecsmetadata_min) 
             || (true == _disable_ecsmetadata_all)) 
             ecs_metadata = false;
                
         read_das_sds(*das, accessed,sdfd,ecs_metadata,&h4file);
-#if 0
-        //read_das_use_eos2lib(*das, accessed,sdfd,fileid,gridfd,swathfd,true);
-#endif
 
         Ancillary::read_ancillary_das(*das, accessed);
 
@@ -1706,10 +1690,6 @@ bool HDF4RequestHandler::hdf4_build_dmr(BESDataHandlerInterface &dhi)
             // people can use BES key to turn on the ECS metadata, so this is okay.
             // KY 2014-10-23
             bool ecs_metadata = true;
-#if 0
-            if((true == TheBESKeys::read_bool_key("H4.DisableECSMetaDataMin"), false)
-                || (true == TheBESKeys::read_bool_key("H4.DisableECSMetaDataAll"), false))
-#endif
             if((true == _disable_ecsmetadata_min) 
                 || (true == _disable_ecsmetadata_all)) 
                ecs_metadata = false;
@@ -1717,9 +1697,6 @@ bool HDF4RequestHandler::hdf4_build_dmr(BESDataHandlerInterface &dhi)
             try {
 
                 read_das_use_eos2lib(das, data_path,sdfd,fileid,gridfd,swathfd,ecs_metadata,&h4file,&eosfile);
-#if 0
-                //read_das_use_eos2lib(*das, data_path,sdfd,fileid,gridfd,swathfd,true);
-#endif
                 Ancillary::read_ancillary_das(das, data_path);
 
                 // Pass file pointer(h4file, eosfile) from DAS to DDS
@@ -1805,10 +1782,6 @@ bool HDF4RequestHandler::hdf4_build_dmr(BESDataHandlerInterface &dhi)
         throw BESInternalFatalError(s, __FILE__, __LINE__);
     }
 
-#if 0
-    //dds.print(cout);
-    //dds.print_das(cout);
-#endif
     //
     // Extract the DMR Response object - this holds the DMR used by the
     // other parts of the framework.
@@ -2026,10 +1999,6 @@ bool HDF4RequestHandler::hdf4_build_dmr_with_IDs(BESDataHandlerInterface & dhi) 
     // people can use BES key to turn on the ECS metadata, so this is okay.
     // KY 2014-10-23
     bool ecs_metadata = true;
-#if 0
-    if((true == TheBESKeys::read_bool_key("H4.DisableECSMetaDataMin"), false)
-        || (true == TheBESKeys::read_bool_key("H4.DisableECSMetaDataAll"), false))
-#endif
     if((true == _disable_ecsmetadata_min) 
         || (true == _disable_ecsmetadata_all)) 
         ecs_metadata = false;
@@ -2037,9 +2006,6 @@ bool HDF4RequestHandler::hdf4_build_dmr_with_IDs(BESDataHandlerInterface & dhi) 
     try {
 
         read_das_use_eos2lib(das, data_path,sdfd,fileid,gridfd,swathfd,ecs_metadata,&h4file,&eosfile);
-#if 0
-        //read_das_use_eos2lib(*das, data_path,sdfd,fileid,gridfd,swathfd,true);
-#endif
         Ancillary::read_ancillary_das(das, data_path);
 
         // Pass file pointer(h4file, eosfile) from DAS to DDS.
@@ -2076,17 +2042,6 @@ bool HDF4RequestHandler::hdf4_build_dmr_with_IDs(BESDataHandlerInterface & dhi) 
     
     
         // Note: HDF4 file IDs are closed by the HDF4_DDS derived class.
-#if 0
-            if(true == usecf) {     
-#ifdef USE_HDFEOS2_LIB
-                GDclose(gridfd);
-                SWclose(swathfd);
-    
-#endif
-                SDend(sdfd);  
-                Hclose(fileid);
-            }
-#endif
     
         // Extract the DMR Response object - this holds the DMR used by the
         // other parts of the framework.
@@ -2389,9 +2344,3 @@ bool get_beskeys(const string & key,string &key_value) {
     return found;
 
 }
-
-#if 0
-void test_func(HDFSP::File**h4file) {
-cerr<<"OK to pass pointer of a nullptr pointer "<<endl;
-}
-#endif

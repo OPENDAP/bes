@@ -1,11 +1,11 @@
 Currently, there are a few tests that the normal "make check" doesn't cover. 
 Depending on one's need, they can be easily tested manually. 
 Eventually, if it is necessary, a kind of automatic tests should be implemented.
+The download scripts of NASA testing files are under nasa-hdf/opendap/HDF4 the opendap testing server.
+These files are not open to the public.
 
 1. HDF-EOS2 configuration option with NASA data
-1) Obtain the NASA HDF4 data
-cd ../data.nasa
-./download.sh
+1) Obtain the NASA HDF4 data from the opendap testing server.
 cd ../data
 ln -s ../data.nasa . 
 cd ..

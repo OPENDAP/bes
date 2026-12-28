@@ -38,7 +38,6 @@
 /////////////////////////////////////////////////////////////////////////////
 
 #include "config_hdf.h"
-//#define DODS_DEBUG 1
 
 #include <vector>
 
@@ -197,13 +196,13 @@ bool HDFArray::GetSlabConstraint(vector<int>&start_array,
  * flat.
  *
  * This version of the method first calls the libdap implementation which,
- * in turn, looks for attribtues that match the name of the variable exactly.
+ * in turn, looks for attributes that match the name of the variable exactly.
  * Then it looks for 'dimension' attributes that should be bound to this
- * array by searching for attribtue containers whose names fit the pattern
+ * array by searching for attribute containers whose names fit the pattern
  * <var>_dim_<digit>, where <var> is the name of this variable and <digit> is
- * some interger, usually small.
+ * some integer, usually small.
  *
- * @param at An AttrTable for the entire DAS. Search this for attribtues
+ * @param at An AttrTable for the entire DAS. Search this for attributes
  * by name.
  * @see HDFSequence::transfer_attributes
  * @see HDFGrid::transfer_attributes

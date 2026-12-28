@@ -302,7 +302,7 @@ hdfistream_gri & hdfistream_gri::operator>>(hdf_gri & hr)
 {
     if (_filename.size() == 0)        // no file open
         THROW(hcerr_invstream); // is this the right thing to throw?
-    // delete any prevous data in hr
+    // delete any previous data in hr
     hr.palettes = vector < hdf_palette > ();
     hr.attrs = vector < hdf_attr > ();
     hr.image = hdf_genvec();
@@ -347,15 +347,6 @@ hdfistream_gri & hdfistream_gri::operator>>(hdf_gri & hr)
                 THROW(hcerr_nomemory);
             // read the image and store it in a hdf_genvec
             GRreqimageil(_ri_id, _interlace_mode);
-#if 0
-            cerr << "ncomp: " << ncomp << " imagesize: " << imagesize <<
-                endl;
-            cerr << "_slab.start = " << _slab.start[0] << "," << _slab.
-                start[1] << " _slab.edge = " << _slab.
-                edge[0] << "," << _slab.
-                edge[1] << " _slab.stride = " << _slab.
-                stride[0] << "," << _slab.stride[1] << endl;
-#endif
             if (GRreadimage
                 (_ri_id, _slab.start, _slab.stride, _slab.edge,
                  image) < 0) {
@@ -373,10 +364,6 @@ hdfistream_gri & hdfistream_gri::operator>>(hdf_gri & hr)
                 THROW(hcerr_nomemory);
             // read the image and store it in a hdf_genvec
             GRreqimageil(_ri_id, _interlace_mode);
-#if 0
-            cerr << "dim_sizes[0] = " << dim_sizes[0] << " dim_sizes[1] = "
-                << dim_sizes[1] << endl;
-#endif
             if (GRreadimage(_ri_id, zero, nullptr, dim_sizes, image) < 0) {
                 delete[]image;  // problem: clean up and throw an exception
                 THROW(hcerr_griread);
@@ -514,7 +501,7 @@ hdfistream_gri & hdfistream_gri::operator>>(vector < hdf_palette > &hpv)
 bool hdf_gri::_ok() const
 {
     // The image should have the same number of components as indicated
-    // by the number of dimensions and number of componets
+    // by the number of dimensions and number of components
     bool ok = (dims[0] * dims[1] * num_comp == image.size());
     if (!ok)
         return ok;
@@ -588,7 +575,7 @@ bool hdf_gri::_ok() const
 // Changed meta behavior for rasters. Palletes are now read when meta is true.
 //
 // Revision 1.9  1996/09/20  18:28:40  ike
-// Fixed GR reading to read images in there native interace by default.
+// Fixed GR reading to read images in there native interface by default.
 //
 // Revision 1.8  1996/09/20  17:49:55  ike
 // Added setinterlace() to set the interlace type for reading images.

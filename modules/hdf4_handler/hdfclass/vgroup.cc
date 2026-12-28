@@ -286,9 +286,6 @@ hdfistream_vgroup & hdfistream_vgroup::operator>>(hdf_vgroup & hv)
 
     // retrieve entry tags and refs
     int32 npairs = Vntagrefs(_vgroup_id);
-#if 0
-    hdfistream_vdata vdin(_filename);
-#endif 
 
     for (int i = 0; i < npairs; ++i) {
         int32 tag;
@@ -300,9 +297,6 @@ hdfistream_vgroup & hdfistream_vgroup::operator>>(hdf_vgroup & hv)
         case DFTAG_VH:
             // Somehow isInternalVdata causes memory leaking with the 
             // check in the vdata class. Need to check them in this group.
-#if 0
-            if (!vdin.isInternalVdata(ref)) {
-#endif
             if (!IsInternalVdata(_file_id,ref)) {
                 hv.tags.push_back(tag);
                 hv.refs.push_back(ref);
@@ -315,9 +309,6 @@ hdfistream_vgroup & hdfistream_vgroup::operator>>(hdf_vgroup & hv)
             hv.vnames.push_back(memberName(ref));
         }
     }
-#if 0
-    vdin.close();
-#endif
     _seek_next();
     return *this;
 }

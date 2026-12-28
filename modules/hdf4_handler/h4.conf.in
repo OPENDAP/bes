@@ -39,8 +39,9 @@ BES.Catalog.catalog.TypeMatch+=h4:.*\.(hdf|HDF|eos|HDFEOS)(\.bz2|\.gz|\.Z)?$;
 #-----------------------------------------------------------------------#
 # HDF4 handler specific parameters
 #-----------------------------------------------------------------------#
-# CacheDir: Cache directory used by the HDF4 data handler.
-# Suggestion: Consider making this '/tmp/bes'
+# CacheDir: Note that the current HDF4 handler does not read this key.
+# The caches the handler uses are set by the HDF4.Cache.latlon.* and
+# H4.Cache.metadata.path keys below.
 HDF4.CacheDir=/tmp
 
 #-----------------------------------------------------------------------#
@@ -48,7 +49,7 @@ HDF4.CacheDir=/tmp
 #-----------------------------------------------------------------------#
 #EnableDirectDMR: generating the dmr by following the direct HDF4 to DAP4 mapping.
 # Note: Make the following key be true is for accessing HDF4 data for the dmrpp module.
-#       By using this key, the CF option for DAP4 access is automatically turned off regarless the EnableCF key value. 
+#       By using this key, the CF option for DAP4 access is automatically turned off regardless the EnableCF key value. 
 #       By default, the key is set to false,uncomment the following line if you want to use this feature.
 #H4.EnableDirectDMR=true
 
@@ -205,22 +206,22 @@ HDF4.Cache.latlon.size=20000
 #
 # When this key is set to true, DDS and DAS of special products
 # (currently AIRS version 6 only) will be written to local files of
-# the server under the H4.Cache.metadata.path directory. DDS and DAS
-# will be read directly from the server since the second fetch.
+# the server under the H4.Cache.metadata.path directory. Starting with
+# the second fetch, DDS and DAS will be read from these cached files.
 #
-# The following BES key must be true if H4.EnableMetaDataCacheFile is
+# The following BES key must be set if H4.EnableMetaDataCacheFile is
 # set to true.
 #
 # H4.Cache.metadata.path - An existing directory with read and write
 # permissions for the BES process.
 #
 # Note also that turning this on will result in the benefits of 
-# using EnableFilePassID being negated, so only use this if you
+# using H4.EnablePassFileID being negated, so only use this if you
 # actually are serving AIRS 6 data. jhrg 2/5/16
 
 #Example:
 #H4.EnableMetaDataCacheFile=true
-#H4.Cache.metada.path=/tmp/md
+#H4.Cache.metadata.path=/tmp/md
 #
 
 H4.EnableMetaDataCacheFile=false

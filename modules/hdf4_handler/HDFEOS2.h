@@ -49,7 +49,7 @@
 /// of projections supported by EOS2. For Swath, latitude and longitude will
 /// also be retrieved when dimension map is involved.
 /// The translation of Grid and Swath to DAP DDS and DAS is not a pure syntax
-/// translation. It addes sematic meaning by following the CF conventions.
+/// translation. It adds semantic meaning by following the CF conventions.
 /// The core part of the translation is to create coordinate variable list and dimension 
 /// list for each field(variable). The variable/attribute/dimension names are 
 /// also made to follow CF.
@@ -378,7 +378,7 @@ namespace HDFEOS2
                 return this->filler;
             }
 
-            /// Obtain swath the dimension map offset of the first dimenion.
+            /// Obtain swath the dimension map offset of the first dimension.
             /// Only apply to Latitude/Longitude(fieldtype=1,or 2) when
             /// the file contains multiple swath dimension maps(multi_dimmap =true).
             int getLLDim0Offset () const
@@ -624,7 +624,7 @@ namespace HDFEOS2
                 int32 (*inq) (int32, char *, int32 *),
                 std::vector < Dimension * >&dims) ;
 
-            /// Obtain field data information from Swath or Gird by calling EOS2
+            /// Obtain field data information from Swath or Grid by calling EOS2
             /// APIs such as GDnentries, GDinqfields, GDfieldinfo, GDreadfield and
             /// GDgetfillvalue.
             void ReadFields (int32 (*entries) (int32, int32, int32 *),
@@ -771,7 +771,7 @@ namespace HDFEOS2
                         return this->zone;
                     }
 
-                    /// Obtain GCTP spheriod code
+                    /// Obtain GCTP spheroid code
                     int32 getSphere () const
                     {
                         return this->sphere;
@@ -917,7 +917,7 @@ namespace HDFEOS2
                 Field *latfield = nullptr;
                 Field *lonfield = nullptr;
 
-                /// Each grid has its own dimension names for latitude and longtiude. Also separate them from the rest fields.
+                /// Each grid has its own dimension names for latitude and longitude. Also separate them from the rest fields.
                 std::string dimxname;
                 std::string dimyname;
 
@@ -1196,7 +1196,7 @@ namespace HDFEOS2
                 /// The bool to indicate that the dimension maps are not supported.
                 /// We currently only support a pair of dimension maps.
                 /// That is: dimension maps should be applied to 2-D latitude and longitude and the 
-                /// dimension maps should appy to both latitude and longitude. This is what we know
+                /// dimension maps should apply to both latitude and longitude. This is what we know
                 ///  the current NASA MODIS uses. 
                 /// When this bool is set to true, the swath will be mapped to DAP2 as there are no dimension maps.
                 bool handle_swath_dimmap = false;
@@ -1373,9 +1373,6 @@ namespace HDFEOS2
                 /// this will not happen at the field level since it will be too messy to 
                 /// check.  KY 2012-11-21
 
-#if 0
-                /// SOType scaletype;
-#endif
         };
 
 

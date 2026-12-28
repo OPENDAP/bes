@@ -227,7 +227,7 @@ namespace HDFSP
     };
 
     /// This class only applies to the OTHERHDF products when there are dimensions but not dimension scales.
-    /// To remember the dimension names, we follow the mapping of the default HDF4 OPeNDAP hander. 
+    /// To remember the dimension names, we follow the mapping of the default HDF4 OPeNDAP handler. 
     /// In DAP DAS, AttrContainers are used to create attribute containers for each dimension.
     /// For each dimension, the attribute container is variable_name_dim_0 (string name "longitude")
     class AttrContainer {

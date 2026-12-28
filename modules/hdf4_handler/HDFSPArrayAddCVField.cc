@@ -118,7 +118,7 @@ void HDFSPArrayAddCVField:: Obtain_trmm_v7_layer(int nelms, vector<int>&offset,v
             total_val[i] = total_val[19]+(i-19);
 
 
-    // Since we always assign the the missing Z dimension as 32-bit
+    // Since we always assign the missing Z dimension as 32-bit
     // integer, so no need to check the type. The missing Z-dim is always
     // 1-D with natural number 1,2,3,....
     if (nelms == tnumelm) 
@@ -173,7 +173,7 @@ void HDFSPArrayAddCVField:: Obtain_trmml3s_v7_nthrash(int nelms, vector<int>&off
     else 
         throw BESInternalError("Unsupported coordinate variable names.",__FILE__, __LINE__);
 
-    // Since we always assign the the missing Z dimension as 32-bit
+    // Since we always assign the missing Z dimension as 32-bit
     // integer, so no need to check the type. The missing Z-dim is always
     // 1-D with natural number 1,2,3,....
     if (nelms == tnumelm) {

@@ -135,7 +135,7 @@ class HDFEOS2ArrayGridGeoField:public libdap::Array
         // Lat. is from 90 to -90 and Lon is from -180 to 180.
         void CalculateSpeLatLon (int32 gridid, int fieldtype, float64 * outlatlon, const int32 * offset, const int32 * count, const int32 * step) const;
 
-        // Calculate Latitude and Longtiude for the Geo-projection for very large number of elements per dimension.
+        // Calculate Latitude and Longitude for the Geo-projection for very large number of elements per dimension.
         void CalculateLargeGeoLatLon(int32 gridid,  int fieldtype, float64* latlon, float64* latlon_all, const int *start, const int *count, const int *step, int nelms,bool write_latlon_cache) const;
         // test for undefined values returned by longitude-latitude calculation
         bool isundef_lat(double value) const

@@ -152,16 +152,6 @@ bool BESH4Cache::is_valid(const string & cache_file_name, const int expected_fil
 // This call will try to obtain the read lock.
 bool BESH4Cache::get_data_from_cache(const string & cache_file_name, const int expected_file_size, int &fd)
 {
-#if 0
-    cerr<<"coming to get_data_from_cache "<<endl;
-    BESDEBUG("cache", "In BESH4Cache::get_data_from_cache()" << endl);
-    cerr<<"cache_file_name is "<<cache_file_name <<endl;
-    int fd1;
-    string cache_file_name1 = cache_file_name;
-    get_read_lock(cache_file_name1,fd1);
-
-    cerr<<"After get_read_lock "<<endl;
-#endif
     if (false == get_read_lock(cache_file_name, fd))
         return false;
     else if (false == is_valid(cache_file_name, expected_file_size)) {
@@ -247,16 +237,4 @@ bool BESH4Cache::write_cached_data2(const string & cache_file_name, const int ex
     return ret_value;
 
 }
-#if 0
-void BESH4Cache::dummy_test_func() {
-
-    cerr<<"BESH4Cache function is fine "<<endl;
-
-}
-
-string BESH4Cache::get_cache_file_name_h4(const string & src, bool mangle) {
-
-    return src;
-}
-#endif
 

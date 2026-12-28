@@ -48,14 +48,6 @@ main() {
     return 1;
   if(DFR8addimage(FILE_NAME, raster_data8, WIDTH, HEIGHT, COMP_JPEG)==FAIL)
     return 1;
-#if 0
-  // with hdf4 4.2r1 this seems to produce values that vary given the default
-  // palette in ways that I don't really understand (but other programs like
-  // hdfview also show the variation. I'm skipping this so that the data test
-  // won't have to use 'match.' jhrg 10/10/05
-  if(DFR8addimage(FILE_NAME, raster_data8, WIDTH, HEIGHT, COMP_IMCOMP)==FAIL)
-    return 1;
-#endif
   printf("%d 8-bit images and %d 24-bit images\n",
 	 DFR8nimages(FILE_NAME), DF24nimages(FILE_NAME));
 

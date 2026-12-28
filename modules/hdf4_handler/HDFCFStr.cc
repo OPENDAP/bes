@@ -21,7 +21,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 /// \file HDFCFStr.cc
-/// \brief The implementation of mapping  HDF4 one dimensional character arry to DAP String for the CF option
+/// \brief The implementation of mapping  HDF4 one dimensional character array to DAP String for the CF option
 ///
 /// In the future, this may be merged with the default option.
 /// \author Kent Yang <myang6@hdfgroup.org>

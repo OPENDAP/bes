@@ -73,7 +73,7 @@ Improve the performance of special NASA products:
 Version 3.11.7 (15 September 2015)
 
   Added DDS/DAS cache support for AIRS version 6 products.
-  Added data cache support for variables read by HDF SD interaces.
+  Added data cache support for variables read by HDF SD interfaces.
   Added 1-D coordinate variables and grid_mapping CF attributes for HDF-EOS2 Sinusoidal projection products.
 
 Version 3.11.6 (15 November 2014)
@@ -109,7 +109,7 @@ Version 3.11.0 (30 May 2013)
 MEaSUREs VIP products. It also improved the CF attributes handling such as 
 valid_range and scale/offset and the archive metadata handling. It provides a 
 new testsuite that users can download and test sample NASA files. The codes
- are cleaned up as well to improve readibility.
+ are cleaned up as well to improve readability.
 
 Version 3.10.1 (27 Nov 2012)
 
@@ -125,7 +125,7 @@ Version 3.10.0 (30 Sep 2012)
 
   Fixed many bugs in handling NASA products under CF option.
 
-  Using HDF-EOS2 library is now optional for pure HDF4 products to genereate
+  Using HDF-EOS2 library is now optional for pure HDF4 products to generate
 outputs that meet CF-conventions. Configuring with HDF-EOS2 library is
 strongly recommended for all HDF-EOS2 products and HDF4+HDF-EOS2 hybrid 
 products.
@@ -136,7 +136,7 @@ Version 3.9.4 (19 Jan, 2011)
 
   Fixed the bug in uint16/uint32 type attribute handling.
 
-  Correced the handling the scale/offset for MODIS products because the 
+  Corrected the handling the scale/offset for MODIS products because the 
 MODIS scale/offset equation is quite different from the CF standard.
 
   Added the support for LAMAZ projection data.
@@ -207,7 +207,7 @@ Version 3.7.13 (12 May 2009)
   Build fix.
 
   String attributes now cache correctly - before quotes were being added to the
-values. Also, it's now possible to turn off caching by setting hte value of
+values. Also, it's now possible to turn off caching by setting the value of
 HDF4.CacheDir to an empty value (HDF4.CacheDir="").
 
 Version 3.7.12 (8 April 2009)
@@ -232,14 +232,14 @@ name. This bug is encountered when a Vgroup contains a Vgroup and that inner
 Vgroup contains an SDS, if that SDS's name matches the name of another SDS
 nested in a *second set of objects with the same structure*, the 'first' SDS
 will always be returned. This is ticket #905. Since this version of the
-handler fixes a number of other problems, and this bug affects only a smal
+handler fixes a number of other problems, and this bug affects only a small
 number of data sets, we're releasing this version now and will release an
 update in a few weeks. It's likely that this bug has been present for some
 time if not since the handler was first written.
 
   OS/X Build improved.
 
-  Many fixes, Escpecially in the error/exception processing software.
+  Many fixes, Especially in the error/exception processing software.
 
   Works with BES 3.6.0 (and thus as part of Hyrax 1.4).
 
@@ -263,7 +263,7 @@ handler is automatically configured in the bes.conf file in the default
 location. Test data are also installed, so after installing this handler
 Hyrax will have data to serve providing an easy way to test your new install
 and to see how the a working bes.conf should look. To use this, make sure
-that you first install the bes, and that dap-server gets intalled too.
+that you first install the bes, and that dap-server gets installed too.
 Finally, every time you install or reinstall handlers, make sure to restart
 the BES and OLFS.
 
@@ -276,7 +276,7 @@ Version 3.7.4
 Version 3.7.3
 
   Updates for the 1.4 release of Server 4. Also included are bug fixes, memory
-leak fixes, and performance enhencements.
+leak fixes, and performance enhancements.
 
 Version 3.7.2
 
@@ -284,7 +284,7 @@ Version 3.7.2
 
   Now works with the netcdf handler.
 
-  Now the handler name is set inthe BES, not hardcoded here.
+  Now the handler name is set in the BES, not hardcoded here.
 
   Now builds as a (libtool) module
 
@@ -315,7 +315,7 @@ Version 3.6.1
 directory is bad or missing. That is, if the handler was not told where to
 write files it caches, it was writing them in same directory that holds the
 data. The problem with this is/was that the server often does not have write
-access to that directory. Furtermore, the server always cached parts of some
+access to that directory. Furthermore, the server always cached parts of some
 responses, even if built with the NO_CACHE compile-time option. Bummer. This,
 combined with the first problem meant that a misconfigured server would often
 crash (and return a particularly inscrutable error message as well). This has
@@ -347,7 +347,7 @@ values in the files are correct, so I've removed those from the files.
   Known problems:
 
   An issue with HDF 4.2r1 and earlier versions of HDF4 has been discovered. In
-some cases a file written using an older vesion of HDF4 that contains CHAR8
+some cases a file written using an older version of HDF4 that contains CHAR8
 or UCHAR8 SDSs may not be correctly represented as a DAP2 Grid. Instead it
 show up as an Array.
 
@@ -358,9 +358,9 @@ the first four elements, not the first five. That problem has been fixed, but
 the larger issue of representing vlens as sequences has not. 
 
   Bug #71: The dot (.) character is 'overloaded' in that it can be both a 
-separater and a regular character in an identifier. If a Structure name 
+separator and a regular character in an identifier. If a Structure name 
 contains a dot, trying to access a field using 'name.field' breaks since
-'name' contians a dot itself and the parser thinks it's a separator. The 
+'name' contains a dot itself and the parser thinks it's a separator. The 
 fix for this will be introduced in DAP3. Until then, use the shorthand 
 variable referencing notation where a field is requested using the
 unqualified field name.

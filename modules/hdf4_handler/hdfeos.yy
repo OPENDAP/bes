@@ -96,12 +96,6 @@ static vector<AttrTable *> *attr_tab_stack;
 
 #define TYPE_NAME_VALUE(x) type << " " << name << " " << (x)
 
-#if 0
-static const char *NO_DAS_MSG =
-"The attribute object returned from the dataset was null\n\
-Check that the URL is correct.";
-#endif
-
 void mem_list_report();
 int hdfeoslex(void);
 void hdfeoserror(parser_arg *arg, const char *s);
@@ -403,19 +397,6 @@ strs:		STR
 			parse_error((parser_arg *)arg, msg.str().c_str());
 			YYABORT;
 		    }
-#if 0
-		    if (name=="GridName" || name=="SwathName" || name=="PointName") {
-		      // Strip off quotes in new ID
-		      string newname = $1+1;
-		      newname.erase(newname.end()-1);
-		      // and convert embedded spaces to _
-		      string::size_type space = 0;
-		      while((space = newname.find_first_of(' ', space)) != newname.npos) {
-			     newname[space] = '_';
-		      }
- 		      SECOND_IN_STACK->attr_alias(newname, last_grid_swath);
-		    }
-#endif		    
 		}
                 | strs ',' STR
 		{
