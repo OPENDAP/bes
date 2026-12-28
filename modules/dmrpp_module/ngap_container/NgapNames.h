@@ -78,6 +78,7 @@ constexpr static auto DMRPP_FILE_CACHE_DIR = "NGAP.DMRppFileCacheDir";
 
 constexpr static auto DATA_SOURCE_LOCATION = "NGAP.DataSourceLocation";
 constexpr static auto USE_OPENDAP_BUCKET = "NGAP.UseOPeNDAPBucket";
+constexpr static auto USE_S3_ACCESS = "NGAP.UseS3AccessByObjectName";
 
 constexpr static auto NGAP_ENABLE_DMRPP_LOCAL_FILES_FOR_TESTING = "NGAP.EnableDMRppLocalFilesForTesting";
 

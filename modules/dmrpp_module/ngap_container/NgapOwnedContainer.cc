@@ -88,6 +88,8 @@ bool NgapOwnedContainer::d_enable_dmrpp_local_files_for_testing = false;
 std::string NgapOwnedContainer::d_data_source_location = "";
 bool NgapOwnedContainer::d_support_source_prefix = true;
 
+bool NgapOwnedContainer::d_support_s3_prefix = true;
+
 bool NgapOwnedContainer::d_inject_data_url = true;
 
 // CMR caching
@@ -125,6 +127,8 @@ NgapOwnedContainer::NgapOwnedContainer(const string &sym_name, const string &rea
     : BESContainer(sym_name, real_name, "owned-ngap"), d_ngap_path(real_name) {
     NgapOwnedContainer::d_support_source_prefix =
         TheBESKeys::read_bool_key(USE_OPENDAP_BUCKET, NgapOwnedContainer::d_support_source_prefix);
+    NgapOwnedContainer::d_support_s3_prefix =
+        TheBESKeys::read_bool_key(USE_S3_ACCESS, NgapOwnedContainer::d_support_s3_prefix);
     NgapOwnedContainer::d_inject_data_url =
         TheBESKeys::read_bool_key(NGAP_INJECT_DATA_URL_KEY, NgapOwnedContainer::d_inject_data_url);
     NgapOwnedContainer::d_enable_dmrpp_local_files_for_testing = TheBESKeys::read_bool_key(
@@ -662,7 +666,7 @@ bool NgapOwnedContainer::get_dmrpp_from_cache_or_remote_source(string &dmrpp_str
         dmrpp_read_from_daac_bucket(dmrpp_string);
     }
     // ..or try a direct S3 object, if indicated by the path prefix...
-    else if (get_real_name().compare(0,std::strlen(NGAP_S3_KEY),NGAP_S3_KEY) == 0) {
+    else if (NgapOwnedContainer::d_support_s3_prefix && get_real_name().compare(0,std::strlen(NGAP_S3_KEY),NGAP_S3_KEY) == 0) {
         dmrpp_read_from_s3_bucket(dmrpp_string);
     }
     // ...or try to read from the local file system, if supported.
