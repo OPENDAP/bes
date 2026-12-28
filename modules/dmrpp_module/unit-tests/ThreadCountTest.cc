@@ -66,6 +66,12 @@ const std::chrono::milliseconds POLL(1);
 const std::chrono::seconds SAFETY_TIMEOUT(30);
 
 // Lets the test hold tasks running until it calls open().
+//
+// Declare a Gate AFTER the list of futures whose tasks wait on it. If an assertion
+// fails, CppUnit throws and locals are destroyed in reverse order: the Gate's
+// destructor then opens it before the futures' destructors wait for their threads.
+// Declared the other way round, each blocked thread would hold up the failing test
+// for SAFETY_TIMEOUT.
 class Gate {
     std::promise<void> d_promise;
     std::shared_future<void> d_future;
@@ -89,8 +95,10 @@ struct GatedTask {
     }
 };
 
-// Wait (bounded) until tc reports count threads in use. Slots are released by the
-// thread itself, a moment after its future becomes ready.
+// Wait (bounded) until tc reports count threads in use. A thread releases its slot
+// (SlotGuard) before its result is stored, so once a future has been collected the
+// count is already down; this loop is a defensive check that also covers threads
+// whose futures have not been collected yet.
 bool wait_for_thread_count(const ThreadCount &tc, unsigned long count) {
     auto deadline = std::chrono::steady_clock::now() + SAFETY_TIMEOUT;
     while (tc.get_thread_count() != count) {
@@ -130,8 +138,8 @@ public:
     // start_future() takes a slot per thread and refuses once max threads are running.
     void test_start_future_respects_limit() {
         ThreadCount tc(2);
-        Gate gate;
         list<future<bool>> futures;
+        Gate gate;   // declared after futures: see the note on Gate
 
         CPPUNIT_ASSERT(tc.start_future(futures, GatedTask{gate.future(), true}));
         CPPUNIT_ASSERT(tc.start_future(futures, GatedTask{gate.future(), true}));
@@ -169,8 +177,8 @@ public:
     // wait_for_one() collects whichever thread finished, not only the oldest one.
     void test_wait_for_one_collects_any_ready_future() {
         ThreadCount tc(2);
-        Gate slow_gate;
         list<future<bool>> futures;
+        Gate slow_gate;
 
         CPPUNIT_ASSERT(tc.start_future(futures, GatedTask{slow_gate.future(), true}));   // oldest, stays blocked
         CPPUNIT_ASSERT(tc.start_future(futures, [] { return true; }));                   // finishes at once
@@ -211,9 +219,9 @@ public:
     // and leaves no slot in use.
     void test_release_all_threads_joins_and_discards_errors() {
         ThreadCount tc(4);
-        Gate gate;
+        std::atomic<int> finished(0);   // used by the threads: must outlive futures
         list<future<bool>> futures;
-        std::atomic<int> finished(0);
+        Gate gate;
         std::shared_future<void> g = gate.future();
 
         CPPUNIT_ASSERT(tc.start_future(futures, [g, &finished]() -> bool {
@@ -252,8 +260,8 @@ public:
     // set_max_num_threads() changes the limit for new threads.
     void test_set_max_num_threads() {
         ThreadCount tc(1);
-        Gate gate;
         list<future<bool>> futures;
+        Gate gate;
 
         CPPUNIT_ASSERT_EQUAL(1UL, tc.get_max_num_threads());
         CPPUNIT_ASSERT(tc.start_future(futures, GatedTask{gate.future(), true}));
@@ -281,6 +289,12 @@ public:
 
     // Several callers sharing one ThreadCount (the SuperChunk.cc pattern) never run more
     // than max threads at once, every task runs once, and no slot is left in use.
+    //
+    // A ThreadCount that leaked slots would leave every caller unable to start a thread,
+    // so all callers share one deadline (SAFETY_TIMEOUT from the start of the test) and
+    // give up when it passes; the test then fails instead of hanging. Callers never let
+    // an exception escape: that would call std::terminate. Both cases are recorded in
+    // flags and checked on the main thread.
     void test_shared_limit_with_concurrent_callers() {
         const unsigned long max_threads = 3;
         const int callers = 4;
@@ -288,6 +302,8 @@ public:
 
         ThreadCount tc(max_threads);
         std::atomic<int> running(0), peak(0), done(0);
+        std::atomic<bool> timed_out(false), caller_failed(false);
+        const auto deadline = std::chrono::steady_clock::now() + SAFETY_TIMEOUT;
 
         auto task = [&running, &peak, &done]() -> bool {
             int now = ++running;
@@ -300,11 +316,15 @@ public:
             return true;
         };
 
-        auto caller = [&tc, &task]() {
+        auto caller = [&tc, &task, &timed_out, &caller_failed, deadline]() {
             list<future<bool>> futures;
             int remaining = tasks_per_caller;
             try {
                 while (remaining > 0 || !futures.empty()) {
+                    if (std::chrono::steady_clock::now() > deadline) {
+                        timed_out = true;
+                        break;
+                    }
                     while (remaining > 0 && tc.start_future(futures, task))
                         --remaining;
                     if (!futures.empty())
@@ -314,9 +334,11 @@ public:
                 }
             }
             catch (...) {
-                ThreadCount::release_all_threads(futures);
-                throw;
+                caller_failed = true;
             }
+            // After a timeout or an exception, wait for this caller's remaining threads so
+            // none outlives the counters it uses. Does nothing when futures is empty.
+            ThreadCount::release_all_threads(futures);
         };
 
         vector<std::thread> threads;
@@ -325,6 +347,8 @@ public:
         for (auto &t : threads)
             t.join();
 
+        CPPUNIT_ASSERT_MESSAGE("A caller could not finish before the deadline (slot leak?)", !timed_out.load());
+        CPPUNIT_ASSERT_MESSAGE("A caller got an exception from ThreadCount", !caller_failed.load());
         CPPUNIT_ASSERT_EQUAL(callers * tasks_per_caller, done.load());
         CPPUNIT_ASSERT(peak.load() >= 1);
         CPPUNIT_ASSERT(static_cast<unsigned long>(peak.load()) <= max_threads);
