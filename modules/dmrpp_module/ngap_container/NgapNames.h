@@ -57,6 +57,7 @@ constexpr static auto NGAP_PROVIDERS_KEY = "/providers/";
 constexpr static auto NGAP_COLLECTIONS_KEY = "/collections/";
 constexpr static auto NGAP_CONCEPTS_KEY = "/concepts/";
 constexpr static auto NGAP_GRANULES_KEY = "/granules/";
+constexpr static auto NGAP_S3_KEY = "/s3/";
 
 constexpr static auto DEFAULT_CMR_ENDPOINT_URL = "https://cmr.earthdata.nasa.gov";
 constexpr static auto DEFAULT_CMR_SEARCH_ENDPOINT_PATH = "/search/granules.umm_json_v1_4";

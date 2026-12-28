@@ -102,10 +102,12 @@ class NgapOwnedContainer : public BESContainer {
 
     static std::string build_dmrpp_url_to_owned_bucket(const std::string &rest_path);
     static NgapApi::DataAccessUrls build_data_urls_to_daac_bucket(const std::string &rest_path);
+    static std::string build_dmrpp_url_to_s3_bucket(const std::string &rest_path);
     static std::string build_dmrpp_url_to_local_path(const std::string &rest_path);
 
     void dmrpp_read_from_opendap_bucket(std::string &dmrpp_string) const;
     void dmrpp_read_from_daac_bucket(std::string &dmrpp_string) const;
+    void dmrpp_read_from_s3_bucket(std::string &dmrpp_string) const;
     void dmrpp_read_from_local_path(std::string &dmrpp_string) const;
 
     bool get_item_from_dmrpp_cache(std::string &dmrpp_string) const;
