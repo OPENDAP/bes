@@ -8,9 +8,9 @@
 # Now uses hyrax-dependencies and libdap binaries stored in an AWS S3 bucket
 # that were built using other builds. jhrg 2.24.18
 #
-# Try using Ubuntu Focal
+# Try using Ubuntu numpat
 
-dist: focal       # focal is the default, jammy and noble are supported now. jhrg 10/16/25
+dist: numpat       # focal is the default, jammy and noble are supported now. jhrg 10/16/25
 
 # Added vm size upgrade. This costs extra $s
 vm:
