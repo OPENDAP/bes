@@ -336,14 +336,14 @@ string NgapOwnedContainer::build_dmrpp_url_to_local_path(const string &rest_path
  */
 string NgapOwnedContainer::build_dmrpp_url_to_s3_bucket(const std::string &rest_path) {
     BES_MODULE_TIMING(prolog + rest_path);
-    constexpr auto s3_key_l = std::strlen(NGAP_S3_KEY);
+    const auto s3_key_l = std::strlen(NGAP_S3_KEY);
     if (rest_path.compare(0, s3_key_l, NGAP_S3_KEY) != 0 ||
         rest_path.find('/', s3_key_l) == std::string::npos) {
         throw BESSyntaxUserError("Invalid OpeNDAP 'source' path: " + rest_path, __FILE__, __LINE__);
     }
     string dmrpp_url_str = "https://" + rest_path.substr(s3_key_l);
     constexpr static auto dmrpp_ext = ".dmrpp";
-    constexpr auto dmrpp_ext_l = std::strlen(dmrpp_ext);
+    const auto dmrpp_ext_l = std::strlen(dmrpp_ext);
     if (dmrpp_url_str.size() > dmrpp_ext_l &&
         dmrpp_url_str.compare(dmrpp_url_str.size() - dmrpp_ext_l, dmrpp_ext_l, dmrpp_ext) != 0)
         dmrpp_url_str.append(dmrpp_ext);
