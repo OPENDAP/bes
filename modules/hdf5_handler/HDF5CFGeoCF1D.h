@@ -17,10 +17,6 @@ class HDF5CFGeoCF1D:public HDF5BaseArray
             }
         ~ HDF5CFGeoCF1D () override = default;
 
-#if 0
-        // Standard way to pass the coordinates of the subsetted region from the client to the handlers
-        //int format_constraint (int *cor, int *step, int *edg);
-#endif
         void read_data_NOT_from_mem_cache(bool add_cache,void*buf) override;
 
         libdap::BaseType *ptr_duplicate () override

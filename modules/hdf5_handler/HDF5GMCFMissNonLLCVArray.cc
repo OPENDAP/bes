@@ -50,20 +50,9 @@ bool HDF5GMCFMissNonLLCVArray::read()
 {
     BESDEBUG("h5","Coming to HDF5GMCFMissNonLLCVArray read "<<endl);
 
-    // No need to cache this since the calculation is trival
+    // No need to cache this since the calculation is trivial
     read_data_NOT_from_mem_cache(false,nullptr);
 
-#if 0
-    if(nullptr == HDF5RequestHandler::get_srdata_mem_cache())                                          
-        read_data_NOT_from_mem_cache(false,nullptr);                                                   
-    else {                                                                                          
-        // Notice for this special fake variable case, we just use the info. from DAP.
-        // dataset() is the file name and name() is the HDF5 unique var name.
-        string cache_key = dataset() + name();
-        handle_data_with_mem_cache(H5INT32,tnumelm,1,cache_key);             
-    }
- 
-#endif
     return true;
 }
 

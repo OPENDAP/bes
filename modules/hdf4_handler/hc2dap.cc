@@ -61,7 +61,7 @@
 #include <libdap/debug.h>
 
 // HDF and HDFClass includes
-// Include this on linux to suppres an annoying warning about multiple
+// Include this on linux to suppress an annoying warning about multiple
 // definitions of MIN and MAX.
 #ifdef HAVE_SYS_PARAM_H
 #include <sys/param.h>
@@ -168,50 +168,6 @@ HDFSequence *NewSequenceFromVdata(const hdf_vdata &vd, const string &dataset)
             throw;
         }
     }
-
-#if 0
-    for (int i = 0; i < (int) vd.fields.size(); ++i) {
-        if (!vd.fields[i] || vd.fields[i].vals.size() < 1 ||
-            vd.fields[i].name.empty()) {
-            delete seq;         // problem with the field
-            return nullptr;
-        }
-        HDFStructure *st = 0;
-        try {
-            st = new HDFStructure(vd.fields[i].name, dataset);
-
-            // for each subfield add the subfield to st
-            if (vd.fields[i].vals[0].number_type() == DFNT_CHAR8
-                || vd.fields[i].vals[0].number_type() == DFNT_UCHAR8) {
-
-                // collapse char subfields into one string
-                string subname = vd.fields[i].name + "__0";
-                BaseType *bt = new HDFStr(subname, dataset);
-                st->add_var(bt); // *st now manages *bt
-                delete bt;
-            }
-            else {
-                // create a DODS variable for each subfield
-                for (int j = 0; j < (int) vd.fields[i].vals.size(); ++j) {
-                    ostringstream strm;
-                    strm << vd.fields[i].name << "__" << j;
-                    BaseType *bt =
-                        NewDAPVar(strm.str(), dataset,
-                                  vd.fields[i].vals[j].number_type());
-                    st->add_var(bt); // *st now manages *bt
-                    delete bt;
-                }
-            }
-            seq->add_var(st); // *seq now manages *st
-            delete st;
-        }
-        catch (...) {
-            delete seq;
-            delete st;
-            throw;
-        }
-    }
-#endif
 
     return seq;
 }
@@ -494,18 +450,6 @@ void LoadArrayFromSDS(HDFArray * ar, const hdf_sds & sds)
     }
     else
         ar->val2buf(const_cast < char *>(sds.data.data()));
-#if 0
-    switch (sds.data.number_type()) {
-    case DFNT_INT8:{
-        char *data = static_cast < char *>(ExportDataForDODS(sds.data));
-        ar->val2buf(data);
-        delete[]data;
-        break;
-    }
-    default:
-        ar->val2buf(const_cast < char *>(sds.data.data()));
-    }
-#endif
 #else
     ar->val2buf(const_cast < char *>(sds.data.data()));
 #endif
@@ -523,18 +467,6 @@ void LoadArrayFromGR(HDFArray * ar, const hdf_gri & gr)
     }
     else
         ar->val2buf(const_cast < char *>(gr.image.data()));
-#if 0
-    switch (gr.image.number_type()) {
-    case DFNT_INT8:{
-        char *data = static_cast < char *>(ExportDataForDODS(gr.image));
-        ar->val2buf(data);
-        delete[]data;
-        break;
-    }
-    default:
-        ar->val2buf(const_cast < char *>(gr.image.data()));
-    }
-#endif
 #else
     ar->val2buf(const_cast < char *>(gr.image.data()));
 #endif
@@ -562,19 +494,6 @@ void LoadGridFromSDS(HDFGrid * gr, const hdf_sds & sds)
          i < sds.dims.size() && p != gr->map_end(); ++i, ++p) {
         if ((*p)->send_p()) {
 #ifdef SIGNED_BYTE_TO_INT32
-#if 0
-            switch (sds.dims[i].scale.number_type()) {
-            case DFNT_INT8:{
-                char *data = static_cast < char *>(ExportDataForDODS(sds.dims[i].scale));
-                (*p)->val2buf(data);
-                delete[]data;
-                break;
-            }
-            default:
-                (*p)->val2buf(const_cast < char *>
-                              (sds.dims[i].scale.data()));
-            }
-#endif
             if (sds.dims[i].scale.number_type() == DFNT_INT8) {
                 char *data = static_cast < char *>(ExportDataForDODS(sds.dims[i].scale));
                 (*p)->val2buf(data);
@@ -627,11 +546,6 @@ void LoadStructureFromField(HDFStructure * stru, hdf_field & f, int row)
         // contain.  In that case, concatenate the different char8
         // components of the field and load the DODS String with the value.
         string str = "";
-#if 0
-        for (unsigned int i = 0; i < f.vals.size(); ++i) {
-            str += f.vals[i].elt_char8(row);
-        }
-#endif
         for (const auto & fval:f.vals) 
             str += fval.elt_char8(row);
 
@@ -644,9 +558,6 @@ void LoadStructureFromField(HDFStructure * stru, hdf_field & f, int row)
         for (Constructor::Vars_iter q = stru->var_begin(); q != stru->var_end(); ++q, ++i) {
             char *val = static_cast <char *>(ExportDataForDODS(f.vals[i], row));
             (*q)->val2buf(val);
-#if 0
-            delete[] val;
-#endif
             delete val;
             (*q)->set_read_p(true);
         }

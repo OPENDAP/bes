@@ -35,7 +35,7 @@
 
 
 ///////////////////////////////////////////////////////////////////////////////
-/// \file HDFVlenAtomic5Array.h
+/// \file HDF5VlenAtomicArray.h
 /// \brief A class for handling variable-length int and float array in HDF5 for the default option.
 /// 
 /// \author Kent Yang       (myang6@hdfgroup.org)

@@ -76,7 +76,7 @@ static void _throw5(const char *fname, int line, int numarg,
     throw Exception(BESLog::sanitize_log_field(ss.str()));
 }
 
-/// The followings are convenient functions to throw exceptions with different
+/// The following are convenient functions to throw exceptions with different
 // number of arguments.
 /// We assume that the maximum number of arguments is 5.
 #define throw1(a1)  _throw5(__FILE__, __LINE__, 1, a1, 0, 0, 0, 0)
@@ -1066,9 +1066,6 @@ void File::handle_grid_coards() {
     string LONFIELDNAME = this->get_lonfield_name();       
 
     // Now only there is only one geo grid name "location", so don't call it know.
-#if 0
-    // string GEOGRIDNAME = this->get_geogrid_name();
-#endif
     string GEOGRIDNAME = "location";
 
 
@@ -1326,7 +1323,7 @@ void File::handle_grid_coards() {
                 else 
                     throw3("cannot find the corrected field of ", (*j).second,grid->getName());
 
-                // Make the new field name to the correponding dimension name 
+                // Make the new field name to the corresponding dimension name 
                 tempmapit =grid->ndimnamelist.find((*j).first);
                 if (tempmapit != grid->ndimnamelist.end()) 
                     HDFCFUtil::insert_map(grid->ndimnamelist, (*j).first, tempnewdimname);
@@ -1610,7 +1607,7 @@ void File::check_swath_dimmap(int numswath) {
         handle_swath_dimmap = true;
        
     // MODATML2 and MYDATML2 in year 2010 include dimension maps. But the dimension map
-    // is not used. Furthermore, they provide additional latitude/longtiude 
+    // is not used. Furthermore, they provide additional latitude/longitude 
     // for 10 KM under the data field. So we have to handle this differently.
     // MODATML2 in year 2000 version doesn't include dimension map, so we 
     // have to consider both with dimension map and without dimension map cases.
@@ -1641,7 +1638,7 @@ void File::check_swath_dimmap(int numswath) {
 
             for (const auto &dfield:this->swaths[0]->getDataFields()) {
 
-                // We meet a very speical MODIS case.
+                // We meet a very special MODIS case.
                 // The latitude and longitude types are int16.
                 // The number are in thousand. The scale factor
                 // attribute is 0.01. This attribute cannot be
@@ -1869,7 +1866,7 @@ void File::create_swath_latlon_dim_cvar_map(){
                         for (const auto &dmap:swath->getDimensionMaps()) {
 
                             // This dimension name will be replaced by the mapped dimension name,
-                            // This name can be obtained by getDataDimension() fuction of 
+                            // This name can be obtained by getDataDimension() function of 
                             // dimension map class. 
                             if ((gfield->getDimensions()[1])->getName() == 
                                 dmap->getGeoDimension()) {
@@ -1966,7 +1963,7 @@ void File::create_swath_latlon_dim_cvar_map(){
                             // We have to loop through the dimension map
                             for (const auto &dmap:swath->getDimensionMaps()) {
                                 // This dimension name will be replaced by the mapped dimension name,
-                                // This name can be obtained by getDataDimension() fuction of dimension map class. 
+                                // This name can be obtained by getDataDimension() function of dimension map class. 
                                 if ((dfield->getDimensions()[1])->getName() == dmap->getGeoDimension()) {
                                     HDFCFUtil::insert_map(swath->dimcvarlist, 
                                                           dmap->getDataDimension(), "Longitude");
@@ -2174,7 +2171,7 @@ void File::handle_swath_dim_cvar_maps() {
         for (const auto &dfield:swath->getDataFields()) {
             if (dfield->fieldtype == 0 && (this->swaths.size() !=1) &&
                 true == multi_dimmap){
-                // If we can handle multi dim. maps fro multi swaths, we 
+                // If we can handle multi dim. maps for multi swaths, we 
                 // create the field name with the swath name as suffix to 
                 // avoid name clashing.
                 string new_field_name = dfield->name+"_"+swath->name;
@@ -2420,7 +2417,7 @@ void File::handle_swath_cf_attrs() {
     // list for every field. 
     // Since we find some swath files don't specify fillvalue when -9999.0 is found in the real data,
     // we specify fillvalue for those fields. This is entirely 
-    // artifical and we will evaluate this approach. KY 2010-3-3
+    // artificial and we will evaluate this approach. KY 2010-3-3
            
     for (const auto &swath:this->swaths) {
 
@@ -2834,13 +2831,6 @@ void File::create_geo_vars(SwathDataset* sd,Field *orig_lat,Field*orig_lon,
         orig_lon->ll_dim1_offset = dmap_offset;
         orig_lat->ll_dim1_inc = dmap_inc;
         orig_lat->ll_dim1_offset = dmap_offset;
-#if 0
-cerr<<"orig_lon "<<orig_lon->name <<endl;
-cerr<<"orig_lon dim1 inc "<<orig_lon->ll_dim1_inc<<endl;
-cerr<<"orig_lon dim1 offset  "<<orig_lon->ll_dim1_offset<<endl;
-cerr<<"orig_lon dim0 inc "<<orig_lon->ll_dim0_inc<<endl;
-cerr<<"orig_lon dim0 offset  "<<orig_lon->ll_dim0_offset<<endl;
-#endif
 
        
     }
@@ -2911,28 +2901,9 @@ cerr<<"orig_lon dim0 offset  "<<orig_lon->ll_dim0_offset<<endl;
         newlon->ll_dim1_offset = dmap_offset;
         newlat->ll_dim1_inc = dmap_inc;
         newlat->ll_dim1_offset = dmap_offset;
-#if 0
-cerr<<"newlon "<<newlon->name <<endl;
-cerr<<"newlon dim1 inc "<<newlon->ll_dim1_inc<<endl;
-cerr<<"newlon dim1 offset  "<<newlon->ll_dim1_offset<<endl;
-cerr<<"newlon dim0 inc "<<newlon->ll_dim0_inc<<endl;
-cerr<<"newlon dim0 offset  "<<newlon->ll_dim0_offset<<endl;
-#endif
         sd->geofields.push_back(newlat);
         sd->geofields.push_back(newlon);
     }
-#if 0
-//cerr<<"Latlon under swath: "<<sd->name<<endl;
-for (vector<Field *>::const_iterator j =
-     sd->getGeoFields().begin();
-     j != sd->getGeoFields().end(); ++j) {
-cerr<<"Field name: "<<(*j)->name <<endl;
-cerr<<"Dimension name and size: "<<endl;
-   for(vector<Dimension *>::const_iterator k=
-      (*j)->getDimensions().begin();k!=(*j)->getDimensions().end();++k)
-cerr<<(*k)->getName() <<": "<<(*k)->getSize() <<endl;
-}
-#endif
 
 }
 
@@ -2986,11 +2957,6 @@ void File::create_swath_latlon_dim_cvar_map_for_dimmap(SwathDataset* sd, Field* 
     bool one_swath = ((this->swaths).size() == 1);
 
     int num_extra_lat_lon_pairs = 0;
-
-#if 0    
-if (sd->GeoDim_in_vars == true) 
- cerr<<" swath name is "<<sd->name <<endl;
-#endif
 
     // Since the original lat/lon will be kept for lat/lon with the first  dimension map..
     if (sd->GeoDim_in_vars == false) 
@@ -3431,10 +3397,10 @@ void Dataset::ReadFields(int32 (*entries)(int32, int32, int32 *),
                          vector<Field *> &fields) 
 {
 
-    // Initalize the number of fields
+    // Initialize the number of fields
     int32 numfields = 0;
 
-    // Initalize the buffer size
+    // Initialize the buffer size
     int32 bufsize = 0;
 
     // Obtain the number of fields and buffer size for the current Swath or
@@ -3527,10 +3493,10 @@ void Dataset::ReadAttributes(int32 (*inq)(int32, char *, int32 *),
                              intn (*readattr)(int32, char *, VOIDP),
                              vector<Attribute *> &obj_attrs) 
 {
-    // Initalize the number of attributes to be 0
+    // Initialize the number of attributes to be 0
     int32 numattrs = 0;
 
-    // Initalize the buffer size to be 0
+    // Initialize the buffer size to be 0
     int32 bufsize = 0;
 
     // Obtain the number of attributes in a Grid or Swath
@@ -3713,10 +3679,6 @@ int GridDataset::Calculated::DetectFieldMajorDimension() const
         // The dimension order for all data fields in a grid should be
         // consistent.
         // Kent adds this if 0 block 2012-09-19
-#if 0
-        else if (ym != major)
-            throw2("inconsistent XDim, YDim order", this->grid->getName());
-#endif
 
     }
     // At least one data field should refer to XDim or YDim
@@ -3751,7 +3713,7 @@ void GridDataset::Calculated::DetectMajorDimension()
         if (xdimindex == -1 || ydimindex == -1) 
             continue;
 
-        // Change the way of deciding the major dimesion (LD -2012/01/10).
+        // Change the way of deciding the major dimension (LD -2012/01/10).
         int major;
         if (this->grid->getProjection().getCode() == GCTP_LAMAZ)
             major = 1;
@@ -3766,10 +3728,6 @@ void GridDataset::Calculated::DetectMajorDimension()
         // The dimension order for all data fields in a grid should be
         // consistent.
         // Kent adds this if 0 block
-#if 0 
-        else if (ym != major)
-            throw2("inconsistent XDim, YDim order", this->grid->getName());
-#endif
     }
     // At least one data field should refer to XDim or YDim
     if (ym == -1)
@@ -3782,53 +3740,6 @@ void GridDataset::Calculated::DetectMajorDimension()
 // The internal utility method to check if two vectors have overlapped.
 // If not, return true.
 // Not used. Temporarily comment out to avoid the compiler warnings.
-#if 0
-static bool IsDisjoint(const vector<Field *> &l,
-                       const vector<Field *> &r)
-{
-    for (vector<Field *>::const_iterator i = l.begin(); i != l.end(); ++i)
-    {
-        if (find(r.begin(), r.end(), *i) != r.end())
-            return false;
-    }
-    return true;
-}
-
-// The internal utility method to check if two vectors have overlapped.
-// If not, return true.
-static bool IsDisjoint(vector<pair<Field *, string> > &l, const vector<Field *> &r)
-{
-    for (vector<pair<Field *, string> >::const_iterator i =
-        l.begin(); i != l.end(); ++i) {
-        if (find(r.begin(), r.end(), i->first) != r.end())
-            return false;
-    }
-    return true;
-}
-
-// The internal utility method to check if vector s is a subset of vector b.
-static bool IsSubset(const vector<Field *> &s, const vector<Field *> &b)
-{
-    for (vector<Field *>::const_iterator i = s.begin(); i != s.end(); ++i)
-    {
-        if (find(b.begin(), b.end(), *i) == b.end())
-            return false;
-    }
-    return true;
-}
-
-// The internal utility method to check if vector s is a subset of vector b.
-static bool IsSubset(vector<pair<Field *, string> > &s, const vector<Field *> &b)
-{
-    for (vector<pair<Field *, string> >::const_iterator i
-         = s.begin(); i != s.end(); ++i) {
-        if (find(b.begin(), b.end(), i->first) == b.end())
-            return false;
-    }
-    return true;
-}
-
-#endif
 // Destructor, release resources
 SwathDataset::~SwathDataset()
 {
@@ -4005,10 +3916,6 @@ PointDataset * PointDataset::Read(int32 /*fd*/, const string &pointname)
     return nullptr;
     // We support the point data via HDF4 APIs. So the following code
     // is not necessary. Comment out to avoid the memory leaking. KY 2024-04-22
-#if 0
-    auto point = new PointDataset(pointname);
-    return point;
-#endif
 }
 
 

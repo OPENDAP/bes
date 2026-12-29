@@ -83,7 +83,7 @@ _throw5 (const char *fname, int line, int numarg,
     throw Exception (BESLog::sanitize_log_field(ss.str ()));
 }
 
-/// The followings are convenient functions to throw exceptions with different
+/// The following are convenient functions to throw exceptions with different
 // number of arguments.
 /// We assume that the maximum number of arguments is 5.
 #define throw1(a1)  _throw5(__FILE__, __LINE__, 1, a1, 0, 0, 0, 0)
@@ -197,9 +197,9 @@ File::Read (const char *path, int32 mysdid, int32 myfileid)
     auto file = new File (path);
  
     // Old comments just for reminders(KY 2014-02-18)
-    // A strange compiling bug was found if we don't pass the file id to this fuction.
+    // A strange compiling bug was found if we don't pass the file id to this function.
     // It will always give  number zero(0) as the ID and the HDF4 library doesn't complain!! 
-    // Will try dumplicating the problem and submit a bug report. KY 2010-7-14
+    // Will try duplicating the problem and submit a bug report. KY 2010-7-14
 
     file->sdfd = mysdid;
     file->fileid = myfileid;
@@ -241,9 +241,9 @@ File::Read_Hybrid (const char *path, int32 mysdid, int32 myfileid)
         throw1("Memory allocation for file class failed. ");
 
     // Old comments just for reminders. The HDF4 issue may still exist. KY 2014-02-18
-    // A strange compiling bug was found if we don't pass the file id to this fuction.
+    // A strange compiling bug was found if we don't pass the file id to this function.
     // It will always give 0 number as the ID and the HDF4 library doesn't complain!! 
-    // Will try dumplicating the problem and submit a bug report. KY 2010-7-14
+    // Will try duplicating the problem and submit a bug report. KY 2010-7-14
     file->sdfd = mysdid;
     file->fileid = myfileid;
 
@@ -650,7 +650,7 @@ File::ReadHybridNonLoneVdatas(const File *file) {
                     goto cleanFail;
                 }
 
-                // If the object is a vgroup,always pass the original full path to its decendant vgroup
+                // If the object is a vgroup,always pass the original full path to its descendant vgroup
                 // The reason to use a copy is because the full_path will be changed when it goes down to its descendant.
                 if (Visvg (vgroup_id, obj_ref) == TRUE) {
                     strncpy(full_path,cfull_path,strlen(cfull_path)+1);
@@ -2031,7 +2031,7 @@ SD::Read_Hybrid (int32 sdfd, int32 fileid)
                          || obj_tag == DFTAG_SD) {
 
                     // Here we need to check if the SDS is an EOS object by checking
-                    // if the the path includes "Data Fields" or "Geolocation Fields".
+                    // if the path includes "Data Fields" or "Geolocation Fields".
                     // If the object is an EOS object, we will remove the sds 
                     // reference number from the list.
                     auto temp_str = string(full_path);
@@ -2848,7 +2848,7 @@ File::InsertOrigFieldPath_ReadVgVdata ()
 
 }
 
-// This fuction is called recursively to obtain the full path of an HDF4 object.
+// This function is called recursively to obtain the full path of an HDF4 object.
 // obtain_path, obtain_noneos2_sds_path,obtain_vdata_path are very similar.
 // We may combine them in the future. Documented at HFRHANDLER-166.
 void
@@ -3076,7 +3076,7 @@ cleanFail:
     
 }
 
-// This fuction is called recursively to obtain the full path of an HDF4 SDS path for extra SDS objects
+// This function is called recursively to obtain the full path of an HDF4 SDS path for extra SDS objects
 // in a hybrid HDF-EOS2 file.
 // obtain_path, obtain_noneos2_sds_path,obtain_vdata_path are very similar.
 // We may combine them in the future. Documented at HFRHANDLER-166.
@@ -3154,7 +3154,7 @@ SD::obtain_noneos2_sds_path (int32 file_id, char *full_path, int32 pobj_ref)
                  || obj_tag == DFTAG_SD) {
 
             // Here we need to check if the SDS is an EOS object by checking
-            // if the the path includes "Data Fields" or "Geolocation Fields".
+            // if the path includes "Data Fields" or "Geolocation Fields".
             // If the object is an EOS object, we will remove it from the list.
 
             string temp_str = string(cfull_path);
@@ -3179,7 +3179,7 @@ cleanFail:
 }
 
 
-// This fuction is called recursively to obtain the full path of the HDF4 vgroup.
+// This function is called recursively to obtain the full path of the HDF4 vgroup.
 // This function is especially used when obtaining non-lone vdata objects for a hybrid file.
 // obtain_path, obtain_noneos2_sds_path,obtain_vdata_path are very similar.
 // We may combine them in the future. Documented at HFRHANDLER-166.
@@ -4044,7 +4044,7 @@ void File::PrepareTRMML2_V7() {
     File *file = this;
 
     // 1. Obtain the geolocation field: type,dimension size and dimension name
-    // 2. Create latitude and longtiude fields according to the geolocation field.
+    // 2. Create latitude and longitude fields according to the geolocation field.
     std::string tempdimname1;
     std::string tempdimname2;
     std::string tempnewdimname1;
@@ -4613,7 +4613,7 @@ File::PrepareTRMML2_V6 ()
     File *file = this;
 
     // 1. Obtain the geolocation field: type,dimension size and dimension name
-    // 2. Create latitude and longtiude fields according to the geolocation field.
+    // 2. Create latitude and longitude fields according to the geolocation field.
     std::string tempdimname1;
     std::string tempdimname2;
     std::string tempnewdimname1;
@@ -4647,7 +4647,7 @@ File::PrepareTRMML2_V6 ()
         if (sdf->getName () == "geolocation") {
 
             // Obtain the size and the name of the first two dimensions of the geolocation field;
-            // make these two dimensions the dimensions of latitude and longtiude.
+            // make these two dimensions the dimensions of latitude and longitude.
             tempdimname1 = (sdf->getDimensions ())[0]->getName ();
             tempdimsize1 = (sdf->getDimensions ())[0]->getSize ();
             tempdimname2 = (sdf->getDimensions ())[1]->getName ();
@@ -4814,13 +4814,8 @@ File::PrepareTRMML3B_V6 ()
                         latitude->dims.push_back (dim);
                         tempnewdimname1 = sdim->getName ();
 
-                        // We donot need to generate the  unique dimension name based on the full path for all the current  cases we support.
+                        // We do not need to generate the  unique dimension name based on the full path for all the current  cases we support.
                         // Leave here just as a reference.
-#if 0
-                        // std::string uniquedimname = sdim->getName() +temppath;
-                        //  tempnewdimname1 = uniquedimname;
-                        //   dim = new Dimension(uniquedimname,sdim->getSize(),sdf->getType());
-#endif
 
                         auto cdim = new Dimension (sdim->getName (), sdim->getSize (), 0);
                         latitude->correcteddims.push_back (cdim);
@@ -5376,8 +5371,8 @@ File::PrepareCERAVGSYN ()
                 int dimsize0 = (*i)->getDimensions ()[0]->getSize ();
                 int dimsize1 = (*i)->getDimensions ()[1]->getSize ();
 
-                // The following comparision may not be necessary. 
-                // For most cases, the C-order first dimension is cooresponding to lat(in 1-D),
+                // The following comparison may not be necessary. 
+                // For most cases, the C-order first dimension is corresponding to lat(in 1-D),
                 // which is mostly smaller than the dimension of lon(in 2-D). E.g. 90 for lat vs 180 for lon.
                 if (dimsize0 < dimsize1) {
                     tempnewdimname1 = (*i)->getDimensions ()[0]->getName ();
@@ -5898,7 +5893,7 @@ File::PrepareOTHERHDF ()
             }
         }
 
-        // For OTHERHDF cases, currently if we find that there are "no dimension scale" dimensions, we will NOT generate any "cooridnates" attributes.
+        // For OTHERHDF cases, currently if we find that there are "no dimension scale" dimensions, we will NOT generate any "coordinates" attributes.
         // That means "nonmisscvdimnamelist" should be cleared if OTHERHDF_Has_Dim_NoScale_Field is true.
 
         if (true == this->OTHERHDF_Has_Dim_NoScale_Field)

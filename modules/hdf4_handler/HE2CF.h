@@ -153,10 +153,10 @@ class HE2CF
         string get_metadata(const std::string& metadataname,bool&suffix_is_num,std::vector<std::string>&non_num_names, std::vector<std::string>&non_num_data);
         bool set_non_ecsmetadata_attrs();
 
-        /// openes \afilename  HDF4 file.
+        /// opens \afilename  HDF4 file.
         bool   open(const std::string& filename,const int sd_id, const int file_id);
 
-        /// sets DAS pointer so that we can bulid attribute tables.
+        /// sets DAS pointer so that we can build attribute tables.
         void   set_DAS(libdap::DAS* das);
 
         /// writes attribute table into DAS given grid/swath name and

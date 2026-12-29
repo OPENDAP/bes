@@ -34,14 +34,6 @@ main() {
   /* remove old HDF file, if it exists */
   unlink(FILE_NAME);
   
-#if 0
-  // I think NCSA maybe changed the JPEG code (or the JPEG Folks did) since
-  // this now includes some very odd values when run through JPEG. Also, I
-  // don't think we should be testing the values of a lossy compression
-  // algorithm! jhrg 10/10/05
-  if(DF24setcompress(COMP_JPEG, &compress_info)==FAIL)
-    return 1;
-#endif
   if(DF24addimage(FILE_NAME, raster_data24, WIDTH, HEIGHT)==FAIL)
     return 1;
   if(DF24addimage(FILE_NAME, raster_data24, WIDTH, HEIGHT)==FAIL)

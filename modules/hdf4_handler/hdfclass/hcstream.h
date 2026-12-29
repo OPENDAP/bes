@@ -126,7 +126,7 @@ class hdfistream_sds:public hdfistream_obj {
         return _map_ce_set;
     }
     hdfistream_sds & operator>>(hdf_attr & ha); // read an attribute
-    hdfistream_sds & operator>>(vector < hdf_attr > &hav);      // read all atributes
+    hdfistream_sds & operator>>(vector < hdf_attr > &hav);      // read all attributes
     hdfistream_sds & operator>>(hdf_sds & hs);  // read an SDS
     hdfistream_sds & operator>>(vector < hdf_sds > &hsv);       // read all SDS's
     hdfistream_sds & operator>>(hdf_dim & hd);  // read a dimension
@@ -290,9 +290,6 @@ class hdfistream_vdata:public hdfistream_obj {
     hdfistream_vdata & operator>>(vector < hdf_attr > &hav);    // read all attributes
     
     // This function causes memory leakings. Use other ways to carry out its role.
-#if 0
-    virtual bool isInternalVdata(int ref) const;        // check reference against internal type
-#endif 
   protected:
     void _init(void);
     void _del(void) {
@@ -387,9 +384,6 @@ class hdfistream_vgroup:public hdfistream_obj {
 
 private:
     int32 _vgroup_id;           // handle of open object in annotation interface
-#if 0
-    int32 _member_id;           // handle of child object in this Vgroup
-#endif
     int32 _attr_index;          // index of current attribute
     int32 _nattrs;              // number of attributes for this Vgroup
     bool _meta;

@@ -289,7 +289,7 @@ void HDF5GMCFMissLLArray::obtain_gpm_l3_ll(const int64_t* offset, const int64_t*
         }
     
         // varname is supposed to include the full path. However, it takes too much effort to obtain the full path 
-        // for a created coordiate variable based on the dimension name only. Since GPM has a fixed group G1 
+        // for a created coordinate variable based on the dimension name only. Since GPM has a fixed group G1 
         // for lnL and ltL and another fixed group G2 for lnH and ltH. We just use these names. These information
         // is from GPM file specification.
        
@@ -470,12 +470,6 @@ void HDF5GMCFMissLLArray::obtain_gpm_l3_new_grid_info(hid_t file,
         BESDEBUG("h5","Found the GPM level 3 Grid_info attribute."<<endl);
         grid_info_value1.resize(strlen(attr_na.value));
         memcpy(grid_info_value1.data(),attr_na.value,strlen(attr_na.value));
-#if 0
-        string tv(grid_info_value1.begin(),grid_info_value1.end());
-        cerr<<"grid_info_value1 is "<<tv <<endl;
-        printf("attr_name 1st is %s\n",attr_na.name);
-        printf("attr_value 1st is %s\n",attr_na.value);
-#endif
         // Find the grid_info_value of the second grid.
         // Note: the memory allocated for the first grid info is released 
         // by the attribute callback function.
@@ -488,22 +482,11 @@ void HDF5GMCFMissLLArray::obtain_gpm_l3_new_grid_info(hid_t file,
         }
         else if(ret_o2>0) {
             if(attr_na.name) {
-#if 0
-                //printf("attr_name second is %s\n",attr_na.name);
-#endif
                 free(attr_na.name);
             }
             if(attr_na.value) {
-#if 0
-                //printf("attr_value second is %s\n",attr_na.value);
-                //grid_info_value2(attr_na.value,attr_na.value+strlen(attr_na.value));
-#endif
                 grid_info_value2.resize(strlen(attr_na.value));
                 memcpy(grid_info_value2.data(),attr_na.value,strlen(attr_na.value));
-#if 0
-            string tv(grid_info_value2.begin(),grid_info_value2.end());
-            //cerr<<"grid_info_value2 is "<<tv <<endl;
-#endif 
                 free(attr_na.value);
             }
         }
@@ -606,12 +589,6 @@ attr_info(hid_t loc_id, const char *name, const H5A_info_t *ainfo, void *_op_dat
                         return -1;
                     }
                     hsize_t num_elms = H5Tget_size(atype)*H5Sget_simple_extent_npoints(aspace);
-#if 0
-                char *attr_value = op_data->value;
-                attr_value = malloc(num_elms+1);
-                H5Aread(attr,atype,attr_value);
-                printf("attr_value is %s\n",attr_value);
-#endif
                     char *cur_attr_value = (char*)malloc(num_elms+1);
                     if(H5Aread(attr,atype,(void*)cur_attr_value)<0) {
                         H5Aclose(attr);
@@ -650,12 +627,6 @@ attr_info(hid_t loc_id, const char *name, const H5A_info_t *ainfo, void *_op_dat
                 op_data->name = (char*)malloc(strlen(name)+1);
                 strncpy(op_data->name,name,strlen(name));
                
-#if 0
-                char *attr_value = op_data->value;
-                attr_value = malloc(num_elms+1);
-                H5Aread(attr,atype,attr_value);
-                printf("attr_value is %s\n",attr_value);
-#endif
                 op_data->value = (char*)malloc(num_elms+1);
                 if(H5Aread(attr,atype,(void*)op_data->value)<0) {
                         H5Aclose(attr);
@@ -689,10 +660,6 @@ visit_obj_cb(hid_t  group_id, const char *name, const H5O_info_t *oinfo,
    } attr_info_t;
 
 
-#if 0
-    //lvisit_ud_t *op_data = (lvisit_ud_t *)_op_data;
-#endif
-
     attr_info_t *op_data = (attr_info_t *)_op_data;
     herr_t ret = 0;
 
@@ -703,12 +670,6 @@ visit_obj_cb(hid_t  group_id, const char *name, const H5O_info_t *oinfo,
         if(grp < 0) 
             return -1;
         ret = H5Aiterate2(grp, H5_INDEX_NAME, H5_ITER_INC, nullptr, attr_info, op_data);
-#if 0
-    if(ret > 0) {
-    printf("object: attr name is %s\n",op_data->name);
-    printf("object: attr value is %s\n",op_data->value);
-    }
-#endif
         if(ret <0){ 
             H5Gclose(grp);
             return -1;

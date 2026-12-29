@@ -21,7 +21,7 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 /// \file HDF5CFInt8.h
-/// \brief This class provides a way to map HDF5 int8 to DAP int16 for the CF option
+/// \brief This class provides a way to map HDF5 int8 to DAP4 Int8 for the CF option
 //  \brief This is only used to directly generate DAP4 DMR 
 ///
 /// In the future, this may be merged with the default option.

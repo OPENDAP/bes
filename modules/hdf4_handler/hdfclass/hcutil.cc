@@ -53,33 +53,6 @@ using std::string;
 
 using std::endl;    // Added when I removed 'using' from BESDebug.h
 
-#if 0
-
-// This function is not used and is broken. The loop depends on i being less
-// than zero for termination, but i is an unsigned type.
-vector < string > split(const string & str, const string & delim)
-{
-    vector < string > rv;
-
-    string::size_type len = str.size();
-    string::size_type dlen = delim.size();
-    for (string::size_type i = 0, previ = -dlen;; previ = i) {
-        i = str.find(delim, previ + dlen);
-        if (i == 0)
-            continue;
-        if (i < 0) {
-            if (previ + dlen < len)
-                rv.push_back(str.
-                             substr(previ + dlen, (len - previ - dlen)));
-            break;
-        }
-        rv.push_back(str.substr(previ + dlen, (i - previ - dlen)));
-    }
-
-    return rv;
-}
-#endif
-
 string join(const vector < string > &sv, const string & delim)
 {
     string str;

@@ -268,61 +268,6 @@ y -= false_northing;
 	   }
 	 *lat = phi;
        }
-#if 0     
-     /* Approximate calculation of lat using series
-
-     if (fabs(lat_center - HALF_PI) <= EPSLN)  // if Norther Polar Aspect
-       {
-	 *lat = beta +((((es / 3.0) + ((31.0/180.0) * e_p4)+
-			 ((517.0/5040.0) * e_p6)) * sin(2.0*beta))+
-		       ((((23.0/360.0) * e_p4)+
-			 ((251.0/3780.0) * e_p6)) * sin(4.0*beta))+
-		       (((761.0/45360.0) * e_p6) * sin(6.0*beta)));
-	 *lon = adjust_lon(lon_center + atan2(x, -y));
-       }
-       else if (fabs(lat_center + HALF_PI) <= EPSLN)  // if Souther Polar Aspect
-       {
-	 *lat = beta +((((es / 3.0) + ((31.0/180.0) * e_p4)+
-			 ((517.0/5040.0) * e_p6)) * sin(2.0*beta))+
-		       ((((23.0/360.0) * e_p4)+
-			 ((251.0/3780.0) * e_p6)) * sin(4.0*beta))+
-		       (((761.0/45360.0) * e_p6) * sin(6.0*beta)));
-	 *lon = adjust_lon(lon_center + atan2(x, y));
-       }
-       else // with any other latitude of origin
-       {
-	 rho = sqrt(((x*x)/(D*D))+(D*D*y*y));
-	 if(fabs(rho) <= EPSLN)
-	   {
-	     ce = 0.0;
-	     q = qp * sin_beta1;
-	     beta = beta1;
-	     *lon = adjust_lon(lon_center);
-	     *lat = beta +((((es / 3.0) + ((31.0/180.0) * e_p4)+
-			     ((517.0/5040.0) * e_p6)) * sin(2.0*beta))+
-			   ((((23.0/360.0) * e_p4)+
-			     ((251.0/3780.0) * e_p6)) * sin(4.0*beta))+
-			   (((761.0/45360.0) * e_p6) * sin(6.0*beta)));
-	   }
-	 else
-	   {
-	     ce = 2.0 * asinz(rho / (2.0 *Rq));
-	     tsincos(ce, &sin_ce, &cos_ce);
-	     q = qp *((cos_ce * sin_beta1) + ( D * y * sin_ce * cos_beta1 / rho));
-	     beta = asinz(q/qp);
-	     
-	     *lon = adjust_lon(lon_center + 
-			       atan2( x * sin_ce, (D * rho * cos_beta1 * cos_ce - 
-						  D * D * y * sin_beta1 * sin_ce)));
-	     *lat = beta +((((es / 3.0) + ((31.0/180.0) * e_p4)+
-			     ((517.0/5040.0) * e_p6)) * sin(2.0*beta))+
-			   ((((23.0/360.0) * e_p4)+
-			     ((251.0/3780.0) * e_p6)) * sin(4.0*beta))+
-			   (((761.0/45360.0) * e_p6) * sin(6.0*beta)));
-	   }
-       }
-     */
-#endif
    }
 
 return(OK);

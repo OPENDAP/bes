@@ -1,5 +1,5 @@
 /////////////////////////////////////////////////////////////////////////////
-//  This file is part of the hdf4 data handler for the OPeNDAP data server.
+//  This file is part of the hdf5 data handler for the OPeNDAP data server.
 //
 // Author:   Kent Yang <myang6@hdfgroup.org>
 // Copyright (c) 2010-2012 The HDF Group
@@ -21,18 +21,11 @@
 
 /**
  * This specialization of DDS is used to manage the 'resource' of the open
- * HDF5 dataset handle so that the BES will close that handle once the
- * framework is done working with the file. This provides a way for the
- * code in gdal_dds.cc to read binary objects from the file using the gdal
- * library and embed those in instances of Grid. Those Grid variables are
- * used later on (but during the same service request, so the binary data
- * are still valid). When the DDS is deleted by the BES, the HDF5DDS()
- * destructor closes the file.
- *
- * @todo Change DataDDS to DDS if we can... Doing that will enable the
- * handler to use this to close the library using this class. That is not
- * strictly needed, but it would make both the DDS and DataDDS responses
- * work the same way.
+ * HDF5 file handle so that the BES will close that handle once the
+ * framework is done working with the file. The HDF5 file ID opened to
+ * build the DDS is kept so that the handler can read variable values
+ * later in the same request without reopening the file. When the DDS is
+ * deleted by the BES, the HDF5DDS() destructor closes the file.
  */
 class HDF5DDS : public libdap::DDS {
 private:

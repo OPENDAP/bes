@@ -25,7 +25,7 @@
 // Suite 200, Champaign, IL 61820  
 
 /// \file HDF5UInt64.cc
-/// \brief Implementation of mapping HDF5 byte to DAP UInt64 for the default option.
+/// \brief Implementation of mapping HDF5 unsigned 64-bit integer to DAP4 UInt64 for the default option.
 /// 
 ///
 /// \author Hyo-Kyung Lee   (hyoklee@hdfgroup.org)
@@ -72,13 +72,6 @@ bool HDF5UInt64::read()
    
     // No need to distinguish dap4 from dap2. 
     hid_t dset_id = H5Dopen2(file_id,var_path.c_str(),H5P_DEFAULT);
-#if 0
-    hid_t dset_id = -1;
-    if(true == is_dap4())
-        dset_id = H5Dopen2(file_id,var_path.c_str(),H5P_DEFAULT);
-    else
-        dset_id = H5Dopen2(file_id,name().c_str(),H5P_DEFAULT);
-#endif
 
     if(dset_id < 0) {
         H5Fclose(file_id);

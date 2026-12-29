@@ -60,7 +60,7 @@ public:
 class dhdferr_hcerr:public dhdferr {
   public:
     dhdferr_hcerr(const string & msg, const string & file, int line);
-};                              // An hdfclass error occured
+};                              // An hdfclass error occurred
 
 class dhdferr_addattr:public dhdferr {
   public:

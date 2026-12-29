@@ -27,7 +27,7 @@ What's new for Hyrax 1.16.6-1.16.8
    The HDF5 handler user's guide was completely re-written.
    It is under section 11.C.4 of https://opendap.github.io/hyrax_guide/Master_Hyrax_Guide.html#_hyrax_handlers .
    It can also be found at https://github.com/OPENDAP/hyrax_guide/blob/master/handlers/BES_Modules_The_HDF5_Handler.adoc .
-   In consquence, BES key description in the configuration file h5.conf.in is also updated.
+   In consequence, BES key description in the configuration file h5.conf.in is also updated.
 2. CF option
    1) The DAP4 coverage(https://docs.opendap.org/index.php?title=DAP4:_Specification_Volume_1#Variables) support was added.
    2) Improved the dimension name handling so that NSIDC SMAP polar grid level 3 products can be successfully handled.   
@@ -47,7 +47,7 @@ What's new for Hyrax 1.16.5
 
 What's new for Hyrax 1.16.4
 CF option:
-1. The DMR response can be directly generated from the hdf5 file rather from DDS and DAS.
+1. The DMR response can be directly generated from the hdf5 file rather than from DDS and DAS.
    To take advantage of this feature, the H5.EnableCFDMR key needs to be set to true in the configuration 
    file(h5.conf etc.)
    The biggest advantage of this implementation is that the signed 8-bit integer mapping is kept. 
@@ -77,7 +77,7 @@ CF option:
    1) Add BES keys to turn off the mapping of 64-bit integer to DMR and 
       not to generate the fullnamepath attribute when the storage size is zero.
    2) Ensure that the fullnamepath and origname attributes are not generated
-      when the corresonding BES keys are turned off. 
+      when the corresponding BES keys are turned off. 
 2. Enhance the support to make general two dimensional latitude/longitude
    HDF5 files follow CF so that NASA OMPS-NPP products can be supported.
 3. Enhance the support of netCDF-4 like files. 
@@ -153,7 +153,7 @@ CF option:
        BES key H5.EnableDiskMetaDataCache to true. The appropriate path that stores the DAS cache file
        should also be set with the BES key H5.DiskMetaDataCachePath.
 
-2. Add the HDF-EOS5 sinussoidal projection support. 
+2. Add the HDF-EOS5 sinusoidal projection support. 
    For the HDF-EOS5 sinusoidal projection, the latitude and longitude are calculated and CF grid projection 
    information is added.
 
@@ -161,7 +161,7 @@ CF option:
 ********Special note about the version number********
 *****************************************************
 Since Hyrax 1.13.2, Hyrax just treats each handler as a module. 
-So We stop assigning an individual version number for the HDF5 handler.
+So we stop assigning an individual version number for the HDF5 handler.
 
 What's new for version 2.3.3(Released with Hyrax 1.13.2)
 ----------------------------
@@ -259,7 +259,7 @@ CF option:
     the ASF SeaSat product.
  -  Add the support of generic HDF5 files that have 1-D or 2-D lat/lon. This also generally supports the 
     LP DAAC ASTER GED product.
- -  Fix a few bugs related to _FillValue and duplicate coordiate variables discovered when testing with 
+ -  Fix a few bugs related to _FillValue and duplicate coordinate variables discovered when testing with 
     OMI,GPM and Aquarius products.
 
 [Known Issues]
@@ -285,7 +285,7 @@ For the CF option:
     GES DISC GPM level 1, level 2, level 3 DPR, level 3 GPROF, and level 3 IMERGE products
     GES DISC some netCDF-4 like MEaSUREs products
     OBPG level 3m HDF5 and MOPITT level 3 proudcts
- -  Performanc tuning: Add a BES option not to generate StructMetadata for HDF-EOS5-like files. 
+ -  Performance tuning: Add a BES option not to generate StructMetadata for HDF-EOS5-like files. 
  -  Correct the values for the predefined attribute orig_dimname_list.
  -  Read the description of BES keys in the file h5.conf.in to see if the default values need
     to be changed for your service. 
@@ -425,7 +425,7 @@ CF option:
 Default option:
 
         Group path: An HDF5 dataset's full path information can be found in
-        in "HDF5_OBJ_FULLPATH" attribute.
+        the "HDF5_OBJ_FULLPATH" attribute.
 
        	Group structure: Group structure, the relation among groups, is 
         mapped into a special attribute called "HDF5_ROOT_GROUP".

@@ -44,7 +44,7 @@ bool HDFEOS2ArrayMissGeoField::read()
     vector<int> val;
     val.resize(nelms);
 
-    // Since we always assign the the missing Z dimension as 32-bit
+    // Since we always assign the missing Z dimension as 32-bit
     // integer, so no need to check the type. The missing Z-dim is always
     // 1-D with natural number 1,2,3,....
     if (nelms == tnumelm) {

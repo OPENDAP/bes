@@ -54,16 +54,6 @@ void read_cfdds(DDS & dds, const string &filename,hid_t myfile_id) {
     hid_t fileid = myfile_id;
     H5CFModule moduletype;
 
-#if 0
-    fileid = H5Fopen(filename.c_str(),H5F_ACC_RDONLY,H5P_DEFAULT);
-    if (fileid < 0) {
-        string msg =
-            "h5_cf_dds handler: Cannot open the HDF5 file ";
-        msg += filename;
-        throw BESInternalError(msg,__FILE__, __LINE__);
-    }
-#endif
-
     moduletype = check_module(fileid);
     if (moduletype == HDF_EOS5) {
         map_eos5_cfdds(dds,fileid, filename);
@@ -80,16 +70,6 @@ void read_cfdas(DAS & das, const string &filename,hid_t myfile_id) {
     BESDEBUG("h5","Coming to CF DAS read function read_cfdas "<<endl);
     hid_t fileid = myfile_id;
     H5CFModule moduletype;
-
-#if 0
-    fileid = H5Fopen(filename.c_str(),H5F_ACC_RDONLY,H5P_DEFAULT);
-    if (fileid < 0) {
-        string msg =
-            "h5_cf_das handler: Cannot open the HDF5 file ";
-        msg += filename;
-        throw BESInternalError(msg,__FILE__, __LINE__);
-    }
-#endif
 
     moduletype = check_module(fileid);
     if (moduletype == HDF_EOS5) {

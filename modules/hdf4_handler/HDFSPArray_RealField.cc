@@ -257,20 +257,6 @@ HDFSPArray_RealField::read ()
 
         // Will keep the following comments until we formally decide not to support these old products.
         // Leave the following #if 0 #endif as stated above. KY 2022-11-28
-#if 0
-        // --------------------------------------------------------
-        // HANDLE this later if necessary. KY 2010-8-17
-        //if (sptype == TRMML2_V6) 
-        // Find scale_factor, add_offset attributes
-        // create a new val to float32, remember to change int16 at HDFSP.cc to float32
-        // if (sptype == OBPGL3) 16-bit unsigned integer 
-        // Find slope and intercept, 
-        // CZCS: also find base. data = base**((slope*l3m_data)+intercept)
-        // Others : slope*data+intercept
-        // OBPGL2: 16-bit signed integer, (8-bit signed integer or 32-bit signed integer)
-        // If slope = 1 and intercept = 0 no need to do conversion
-        // ---------------------------------------------------------
-#endif
 
         case DFNT_UINT8:
         case DFNT_UCHAR8:

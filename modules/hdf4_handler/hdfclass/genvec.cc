@@ -376,10 +376,6 @@ uchar8 *hdf_genvec::export_uchar8(void) const
     else if (_nt == DFNT_UCHAR8)
         ConvertArrayByCast((uchar8 *) _data, _nelts, &rv);
     // Added the following case. jhrg 1/13/98.
-#if 0
-    else if (_nt == DFNT_INT8)
-        ConvertArrayByCast((int8 *) _data, _nelts, &rv);
-#endif
     else
         THROW(hcerr_dataexport);
     return rv;
@@ -396,10 +392,6 @@ uchar8 hdf_genvec::elt_uchar8(int i) const
     else if (_nt == DFNT_UCHAR8)
         rv = *((uchar8 *) _data + i);
     // Added the following case. 1/13/98 jhrg.
-#if 0
-    else if (_nt == DFNT_INT8)
-        rv = *((int8 *) _data + i);
-#endif
     else
         THROW(hcerr_dataexport);
     return rv;
@@ -415,10 +407,6 @@ vector < uchar8 > hdf_genvec::exportv_uchar8(void) const
     else if (_nt == DFNT_UCHAR8)
         dtmp = (uchar8 *) _data;
     // Added the following case. 1/13/98 jhrg.
-#if 0
-    else if (_nt == DFNT_INT8)
-        ConvertArrayByCast((int8 *) _data, _nelts, &dtmp);
-#endif
     else
         THROW(hcerr_dataexport);
     rv = vector < uchar8 > (dtmp, dtmp + _nelts);
@@ -931,20 +919,8 @@ void hdf_genvec::print(vector < string > &sv, int begin, int end,
         }
         sv.push_back(sub);
     } else {
-#if 0
-        char buf[hdfclass::MAXSTR];
-#endif
         int i;
         switch (_nt) {
-#if 0
-        case DFNT_UCHAR8:
-            for (i = begin; i <= end; i += stride) {
-                ostrstream(buf, hdfclass::MAXSTR) <<
-                    (int) *((uchar8 *) _data + i) << ends;
-                sv.push_back(string(buf));
-            }
-            break;
-#endif
         case DFNT_UINT8:
             for (i = begin; i <= end; i += stride) {
                 ostringstream buf;

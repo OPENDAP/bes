@@ -403,10 +403,6 @@ HDFDMRArray_VD::read_multi_fields_vdata(int32 vdata_id,const vector<int>&offset,
     HDFCFUtil::Split(field_name_list,sep,field_names);
     for (auto &fn:field_names)
         fn = HDFCFUtil::get_CF_string(fn);
-#if 0
-for (const auto &fn:field_names)
-	cerr<<fn<<endl;
-#endif
 
     unsigned num_fields = field_names.size();
     size_t values_offset = 0;
@@ -434,9 +430,6 @@ for (const auto &fn:field_names)
 	       field->set_read_p(true);
 
 	    }
-#if 0
-            vdata_s->read_from_value(subset_buf,values_offset);
-#endif
 
             
         }

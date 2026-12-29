@@ -66,21 +66,6 @@ class HDF5Url:public libdap::Url {
     /// Reads HDF5 reference data into local buffer as a string
     bool read() override;
 
-#if 0
-    /// returns HDF5 dataset id.  
-    hid_t get_did();
-
-    /// returns HDF5 datatype id.    
-    hid_t get_tid();
-
-    /// remembers HDF5 dataset id.        
-    void set_did(hid_t dset);
-
-    /// remembers HDF5 datatype id.    
-    void set_tid(hid_t type);
-#endif
-
-
 };
 
 

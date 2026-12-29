@@ -111,7 +111,7 @@ SERVER_SRC = HDF4RequestHandler.cc HDF4Module.cc
 
 SERVER_HDR = HDF4RequestHandler.h HDF4Module.h HDF4_DDS.h HDF4_DMR.h
 
-EXTRA_DIST = data data.nasa hdf-testfiles \
+EXTRA_DIST = data  hdf-testfiles \
 		hdfeos.yy hdfeos.lex \
 		COPYRIGHT_URI  \
 		OSX_Resources h4.conf.in test.nasa.with_hdfeos2.sh USAGE

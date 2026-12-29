@@ -209,9 +209,6 @@ bool depth_first(hid_t pid,const  char *gname, DDS & dds, const char *fname)
                 // Obtain the hdf5 dataset handle stored in the structure dt_inst. 
                 // All the metadata information in the handler is stored in dt_inst.
                 // Don't consider the dim. scale support for DAP2 now.
-#if 0
-                //get_dataset(pid, full_path_name, &dt_inst,false);
-#endif
                 get_dataset(pid, full_path_name, &dt_inst);
 
                 // Put the hdf5 dataset structure into DODS dds.
@@ -266,7 +263,7 @@ read_objects_base_type(DDS & dds_table, const string & varname,
     
     if (!bt) {
         // NB: We're throwing InternalErr even though it's possible that
-        // someone might ask for an HDF5 varaible which this server cannot
+        // someone might ask for an HDF5 variable which this server cannot
         // handle.
         string msg = "Unable to convert hdf5 datatype to dods basetype ";
         msg += "for variable "+varname + ".";

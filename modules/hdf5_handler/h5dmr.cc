@@ -203,10 +203,6 @@ bool breadth_first(hid_t file_id, hid_t pid, const char *gname,
 
     // The fullnamepath of the group is not necessary since dmrpp only needs the dataset path to retrieve info.
     // It only increases the dmr file size. So comment out for now.  KY 2022-10-13
-#if 0
-    if (is_eos5)
-        map_h5_varpath_to_dap4_attr(par_grp,nullptr,nullptr,gname,0);
-#endif
 
     // Then HDF5 child groups
     for (hsize_t i = 0; i < nelems; i++) {
@@ -643,7 +639,7 @@ void add_unlimited_dimension_info(libdap::D4Group *d4_grp) {
                     
                     }
                     // Previously we use libdap's get_ancestor() and it causes infinite loops for the cases 
-                    // when a variable has mulitple unlimited dimensions and some dimensions are defined under
+                    // when a variable has multiple unlimited dimensions and some dimensions are defined under
                     // ancestor groups. See https://github.com/OPENDAP/bes/issues/1338 for the detailed info.
                     // However, even applied James' fix, the code still doesn't behave as expected. So we 
                     // use another way to traverse each ancestor group. KY 2026-05-01
@@ -1062,7 +1058,7 @@ void write_dap4_attr(hid_t attr_id, libdap::D4Attribute *d4_attr, hid_t ty_id, c
             H5Tclose(ty_id);
             H5Aclose(attr_id);
             delete d4_attr;
-            string msg = "Unable to get attibute size.";
+            string msg = "Unable to get attribute size.";
             throw BESInternalError(msg,__FILE__,__LINE__);
         }
 
@@ -1644,13 +1640,10 @@ void obtain_eos5_dims(hid_t fileid, eos5_dim_info_t &eos5_dim_info) {
     p.add_projparams(st_str);
 
     c.update_unlimited_dim_sizes(&p,fileid);
-#if 0
-    p.print();
-#endif
 
     // Check if the HDF-EOS5 grid has the valid parameters, projection codes.
     if (c.check_grids_unknown_parameters(&p)) {
-        string msg = "Unknown HDF-EOS5 grid paramters found in the file.";
+        string msg = "Unknown HDF-EOS5 grid parameters found in the file.";
         throw BESInternalError(msg,__FILE__,__LINE__);
     }
 
@@ -1693,28 +1686,6 @@ void obtain_eos5_dims(hid_t fileid, eos5_dim_info_t &eos5_dim_info) {
       build_var_dim_path(za.name,za.data_var_list,varpath_to_dims,HE5_TYPE::ZA,false);
 
 
-#if 0
-for (const auto& it:varpath_to_dims) {
-    cout<<"var path is "<<it.first <<endl; 
-    for (const auto &sit:it.second)
-        cout<<"var dimension name is "<<sit <<endl; 
-}
-       
-for (const auto& it:grppath_to_dims) {
-    cout<<"grp path is "<<it.first <<endl; 
-    for (const auto &sit:it.second) {
-        cout<<"grp dimension name is "<<sit.name<<endl; 
-        cout<<"grp dimension size is "<<sit.size<<endl; 
-    }
-}
-
-for (const auto &it:gridname_to_info) {
-    cout<<"grid name is "<<it.first <<endl; 
-    cout<<"grid x dimension name is "<<it.second.xdim_fqn << " and the size is: "<< it.second.xdim_size << endl; 
-    cout<<"grid y dimension name is "<<it.second.ydim_fqn << " and the size is: "<< it.second.ydim_size << endl; 
-}
-#endif 
-
     eos5_dim_info.varpath_to_dims = varpath_to_dims;
     eos5_dim_info.grppath_to_dims = grppath_to_dims;
     eos5_dim_info.gridname_to_info = gridname_to_info;
@@ -1739,13 +1710,6 @@ void build_grp_dim_path(const string & eos5_obj_name, const vector<HE5Dim>& dim_
        default:
             break;
     }
-
-#if 0
-    for (const auto & eos5dim:dim_list) {
-        cout << "EOS5 Dim Name=" << eos5dim.name << endl;
-        cout << "EOS5 Dim Size=" << eos5dim.size << endl;
-    }
-#endif
 
     vector <HE5Dim> grp_dims;
     for (const auto &eos5dim:dim_list) {  
@@ -1825,12 +1789,6 @@ void build_var_dim_path(const string & eos5_obj_name, const vector<HE5Var>& var_
                 break;
         }
 
-#if 0
-cout <<"var_path is "<<var_path <<endl;
-        for (const auto &eos5dim:eos5var.dim_list)  {
-            cout << "EOS Var Dim Name=" << eos5dim.name << endl;
-        }
-#endif
         for (const auto &eos5dim:eos5var.dim_list) {  
             string new_eos5dim_name = eos5dim.name;
             string dim_fpath = eos5_dim_name_prefix + handle_string_special_characters(new_eos5dim_name);
@@ -2055,13 +2013,6 @@ hsize_t obtain_unlim_pure_dim_size_internal_value(hid_t dset_id, hid_t attr_id, 
         }
         if (num_unlimited_dims >1) 
              HDF5RequestHandler::set_default_add_unlimited_dimension_dap4(false);
-#if 0
-        if (num_unlimited_dims >1) {
-            string msg = "This variable has more than 1 unlimited pure dimension. This is not supported.";
-            msg += "The variable name is: " + dname + ".";
-            throw InternalErr(__FILE__,__LINE__, msg);
-        }
-#endif
         
         ret_value = cur_unlimited_dim_size;
 
@@ -2458,7 +2409,7 @@ void remove_empty_coord_names(vector<string> & coord_names) {
 }
 
 // Obtain global dimension scale to array maps for this group for the coverage support.
-// Note: the handled_all_cv_names are the coordinte variables based on dimension scales  detected before adding DAP4 maps.
+// Note: the handled_all_cv_names are the coordinate variables based on dimension scales  detected before adding DAP4 maps.
 // This vector is const and should not be changed.
 void obtain_ds_name_array_maps(D4Group *d4_grp,unordered_map<string,Array*>&dsn_array_maps, 
                                const vector<string>& handled_all_cv_names) {
@@ -2540,7 +2491,7 @@ void add_coord_maps(D4Group *d4_grp, Array *var, vector<string> &coord_names,
     
             // DAP4 requires the maps to be Arrays. So we only consider the cv that is an array.
             // Note the DSG(Discrete Sample Geometry) data may contain scalar coordinates. DAP4
-            // cannot handle such a case now. So no maps will be generated for scalar coordiates.
+            // cannot handle such a case now. So no maps will be generated for scalar coordinates.
             if (libdap::dods_array_c == v->type()) {
     
                 auto t_a = dynamic_cast<Array *>(*vi);
@@ -2666,13 +2617,6 @@ void reorder_vars(D4Group *d4_grp, const map<string,Array*> &coname_array_maps,
     }
 
 // Leave the following #if 0 block for debugging.
-#if 0
-for (const auto &cv_p:cv_pos) 
-cerr<< ": "<<cv_p <<endl;
-
-for (const auto &cv_obj_p:cv_obj_ptr) 
-cerr<< "name: "<<cv_obj_p->FQN() <<endl;
-#endif
 
     // Obtain the front variables. The number of front variables is set to be the same as the coordinate variables
     // and dimension scales.
@@ -2782,12 +2726,6 @@ void reorder_vars_internal_final_phase(D4Group* d4_grp, const vector<int> &mov_c
     }
 
 // Leave the following #if 0 for the time being. This is for debugging purpose. KY 2023-04-13
-#if 0
-        for (int i = 0; i <mov_cv_pos.size();i++) {
-        cerr<<"mov_front_pos: "<<mov_front_pos[i] <<endl;
-        cerr<<"mov_cv_pos: "<<mov_cv_pos[i] <<endl;
-        }
-#endif
 
     // Move the map variables to the front, move the front non-coordinate variables to the original map variable location.
     for (unsigned int i = 0; i < mov_front_pos.size(); i++) {
@@ -2797,53 +2735,11 @@ void reorder_vars_internal_final_phase(D4Group* d4_grp, const vector<int> &mov_c
 
 }
 
-#if 0
-bool is_cvar(const BaseType *v, const unordered_map<string,Array*> &coname_array_maps, const unordered_map<string,Array*> & dc_array_maps) {
-
-    bool ret_value = false;
-    unordered_map<string, Array*>::const_iterator it_ma = coname_array_maps.find(v->FQN());
-    if (it_ma != coname_array_maps.end()) 
-        ret_value = true;
-    else {
-        it_ma = dc_array_maps.find(v->FQN());
-        if (it_ma != dc_array_maps.end()) 
-            ret_value = true;
-    }
-    return ret_value;
-}
-#endif
-
 void add_possible_eos5_grid_vars(D4Group* d4_grp, eos5_dim_info_t &eos5_dim_info) {
 
     BESDEBUG("h5","coming to add_possible_eos5_grid_vars"<<endl);
 
     eos5_grid_info_t eg_info;
-
-#if 0
-for (const auto & ed_info:eos5_dim_info.gridname_to_info) {
-    cerr<<"grid name: "<<ed_info.first <<endl;
-    cerr<<" projection: "<<ed_info.second.projection <<endl;
-    cerr<<"           "<<"xdim fqn:" << ed_info.second.xdim_fqn <<endl;
-    cerr<<"           "<<"ydim fqn:" << ed_info.second.ydim_fqn <<endl;
-    cerr<<"           "<<"xdim size:" << ed_info.second.xdim_size <<endl;
-    cerr<<"           "<<"ydim size:" << ed_info.second.ydim_size <<endl;
-    cerr<<"           "<<"xdim point_lower:" << ed_info.second.point_lower <<endl;
-    cerr<<"           "<<"xdim point_upper:" << ed_info.second.point_upper <<endl;
-    cerr<<"           "<<"xdim point_left:" << ed_info.second.point_lower <<endl;
-    cerr<<"           "<<"xdim point_right:" << ed_info.second.point_right <<endl;
-
-}
-
-for (const auto & d_v_info:eos5_dim_info.dimpath_to_cvpath) {
-    cerr<<" dimension name 1" <<d_v_info.first.dpath0 <<endl;
-    cerr<<" dimension name 2" <<d_v_info.first.dpath1 <<endl;
-    cerr<<" cv name 1" <<d_v_info.second.vpath0 <<endl;
-    cerr<<" cv name 2" <<d_v_info.second.vpath1 <<endl;
-    cerr<<" cv name 3" <<d_v_info.second.cf_gmap_path <<endl;
-
-
-}
-#endif
 
     bool add_grid_var = is_eos5_grid_grp(d4_grp,eos5_dim_info,eg_info);
 
@@ -3060,16 +2956,6 @@ void add_eos5_grid_vars_non_geo(D4Group* d4_grp, eos5_dim_info_t &eos5_dim_info,
         pair<eos5_dname_info_t, eos5_cname_info_t> t_pair;
         t_pair = make_pair(edname_info, ecname_info);
         eos5_dim_info.dimpath_to_cvpath.push_back(t_pair);
-
-#if 0
-        for (const auto & d_v_info:eos5_dim_info.dimpath_to_cvpath) {
-            cerr<<" dimension name 1: " <<d_v_info.first.dpath0 <<endl;
-            cerr<<" dimension name 2: " <<d_v_info.first.dpath1 <<endl;
-            cerr<<" cv name 1: " <<d_v_info.second.vpath0 <<endl;
-            cerr<<" cv name 2: " <<d_v_info.second.vpath1 <<endl;
-            cerr<<" dummy cf projection var name: " <<d_v_info.second.cf_gmap_path <<endl;
-        }
-#endif
 
     }
     catch (...) {
@@ -3408,7 +3294,7 @@ void handle_vlen_int_float(D4Group *d4_grp, hid_t pid, const string &vname, cons
     hid_t vlen_type = H5Dget_type(dset_id);
     hid_t vlen_basetype = H5Tget_super(vlen_type);
     if (H5Tget_class(vlen_basetype) != H5T_INTEGER && H5Tget_class(vlen_basetype) != H5T_FLOAT)  {
-        string msg = "Only support float or intger variable-length datatype. ";
+        string msg = "Only support float or integer variable-length datatype. ";
         msg = msg + "The variable path is " + var_path +".";
         throw BESInternalError(msg,__FILE__,__LINE__);
     }
@@ -3419,7 +3305,7 @@ void handle_vlen_int_float(D4Group *d4_grp, hid_t pid, const string &vname, cons
     // Will not support the scalar type. 
     hid_t vlen_space = H5Dget_space(dset_id);
     if (H5Sget_simple_extent_type(vlen_space) != H5S_SIMPLE) {
-        string msg = "Only support array of float or intger variable-length datatype.";
+        string msg = "Only support array of float or integer variable-length datatype.";
         msg = msg + "The variable path is " + var_path +".";
         throw BESInternalError(msg,__FILE__,__LINE__);
     }
@@ -3564,7 +3450,7 @@ void get_dataset_dmr(D4Group *d4_grp, hid_t file_id, hid_t pid, const string &dn
     hid_t dtype = -1;
     if ((dtype = H5Dget_type(dset)) < 0) {
         H5Dclose(dset);
-        string msg = "Cannot get the the datatype of HDF5 dataset  ";
+        string msg = "Cannot get the datatype of HDF5 dataset  ";
         msg += dname;
         msg += ".";
         throw BESInternalError(msg,__FILE__, __LINE__);
@@ -3597,7 +3483,7 @@ void get_dataset_dmr(D4Group *d4_grp, hid_t file_id, hid_t pid, const string &dn
     if ((dspace = H5Dget_space(dset)) < 0) {
         H5Tclose(dtype);
         H5Dclose(dset);
-        string msg = "cannot get the the dataspace of HDF5 dataset  ";
+        string msg = "cannot get the dataspace of HDF5 dataset  ";
         msg += dname;
         msg += ".";
         throw BESInternalError(msg,__FILE__, __LINE__);
@@ -3783,7 +3669,7 @@ bool handle_dimscale_dmr(D4Group *d4_grp, hid_t file_id, hid_t pid, hid_t dset, 
             herr_t ret = H5Aiterate2(dset, H5_INDEX_NAME, H5_ITER_INC, nullptr,
                                      attr_info_dimscale, dim_attr_mark);
             if (ret < 0) {
-                string msg = "cannot interate the attributes of the dataset ";
+                string msg = "cannot iterate the attributes of the dataset ";
                 msg += dname;
                 msg += ".";
                 H5Sclose(dspace);
@@ -3795,7 +3681,7 @@ bool handle_dimscale_dmr(D4Group *d4_grp, hid_t file_id, hid_t pid, hid_t dset, 
             // If we don't have RERERENCE_LIST in a dataset that has CLASS=DIMENSION_SCALE attribute,
             // we should ignore this orphanage dimension scale since it is not associated with other datasets.
             // However, since it is an orphanage dimension scale created by the netCDF-4 APIs, we think
-            // the data creater may have a purpose to do this way. So we still keep this as a dimension scale.
+            // the data creator may have a purpose to do this way. So we still keep this as a dimension scale.
             if ((dim_attr_mark[0] && !dim_attr_mark[1]) || dim_attr_mark[2])
                 is_dimscale =true;
             else if(dim_attr_mark[1])
@@ -4011,7 +3897,7 @@ string obtain_dimname_deref(hid_t ref_dset, const DS_t *dt_inst_ptr) {
 
     auto objname_str = string(objname.begin(),objname.end());
 
-    // Must trim the string delimter.
+    // Must trim the string delimiter.
     string trim_objname = objname_str.substr(0,objnamelen);
     BESDEBUG("h5",  "trim_objname: " << trim_objname<< endl);
     
@@ -4290,7 +4176,7 @@ attr_info_dimscale(hid_t loc_id, const char *name, const H5A_info_t *ainfo, void
 
                 auto objname_str = string(objname.begin(),objname.end());
 
-                // Must trim the string delimter.
+                // Must trim the string delimiter.
                 objname_str = objname_str.substr(0,objnamelen);
 
                 // Remove the path

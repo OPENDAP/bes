@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# This script downloads NASA test data from The HDF Group's FTP server.
+# This script downloads NASA test data from OPeNDAP's test server (test.opendap.org).
 #
 # Check whether "wget" or "curl" is available first.
 GET=""

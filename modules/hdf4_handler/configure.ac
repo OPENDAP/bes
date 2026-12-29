@@ -57,7 +57,7 @@ AM_PROG_LEX
 AC_LIBTOOL_DLOPEN
 AC_PROG_LIBTOOL
 # We really need bison and not yacc. If you use AC_PROG_YACC, the resulting 
-# Makfile will call bison -y which doesn't know how to make the parsers 
+# Makefile will call bison -y which doesn't know how to make the parsers 
 # we require. jhrg 6/15/05
 AC_CHECK_PROG(YACC,[bison],[bison])
 
@@ -131,7 +131,7 @@ AC_CHECK_HDF4(
 
 AC_CHECK_BES([3.13.0], [], [ AC_MSG_ERROR([Cannot find bes]) ])
 
-dnl check for an explict server cache pathname. If so, use that. Otherwise
+dnl check for an explicit server cache pathname. If so, use that. Otherwise
 dnl use /usr/tmp.
 
 dnl ----------------------------------------------------------------------                                

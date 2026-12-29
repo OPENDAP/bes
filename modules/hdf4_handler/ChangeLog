@@ -217,7 +217,7 @@
 
 2019-02-15  Kent Yang  <myang6@hdfgroup.org>
 
-	ESDIS-559, tackle isues reported by sonarcloud.
+	ESDIS-559, tackle issues reported by sonarcloud.
 
 2019-02-14  Kent Yang  <myang6@hdfgroup.org>
 
@@ -291,7 +291,7 @@
 
 2017-05-16  ndp-opendap  <ndp@opendap.org>
 
-	Disabling failing test associated with a dataset that contains and unamed array
+	Disabling failing test associated with a dataset that contains and unnamed array
 
 2017-05-16  Kent Yang  <myang6@hdfgroup.org>
 
@@ -573,7 +573,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 2015-10-05  Nathan Potter  <ndp@opendap.org>
 
 	Repaird bugs in BESH4MCache w.r.t. it's use of
-	BESFileLockingCacahe and it's singleton lifcycle.
+	BESFileLockingCacahe and it's singleton lifecycle.
 
 2015-10-01  James Gallagher  <jgallagher@opendap.org>
 
@@ -584,9 +584,9 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 	Committing changes (mostly to bes.conf.in files) in support of
 	changing ubiquitos use of BES.CacheDir, BES.CachePrefix, and
 	BES.CacheSize to specifically reference the decompression
-	cache (which is waht it actually is) so as to avoid cache
+	cache (which is what it actually is) so as to avoid cache
 	configuration collisions with various handlers that also were
-	utilizing teh same cache with different expectations. Now, by
+	utilizing the same cache with different expectations. Now, by
 	calling these BES keys BES.UncompressCache.dir,
 	BES.UncompressCache.prefix, and BES.UncompressCache.size we
 	specifically isolate the decompression cache configuration from
@@ -825,7 +825,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 
 2014-02-07  Hyo-Kyung Lee  <hyoklee@hdfgroup.org>
 
-	* bes-testsuite:NASA data w/ hdf-eos2 optoin testing uses the new key combination.
+	* bes-testsuite:NASA data w/ hdf-eos2 option testing uses the new key combination.
 
 2014-01-28  Hyo-Kyung Lee  <hyoklee@hdfgroup.org>
 
@@ -859,7 +859,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 	* HDFSPArrayMissField.cc
 	* HDFStructure.cc:
 	Edits to match the new, sane, semantics for BaseType::read(). True
-	now means done/eof and flase means more data to read (more
+	now means done/eof and false means more data to read (more
 	instances for a sequence). All the tests pass.
 
 2013-10-01  James Gallagher <jgallagher@opendap.org>
@@ -954,7 +954,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
         Also changing the conventions for renaming scale and offset attributes
 	if the file doesn't follow the CF conventions. The attribute name
 	scale_factor will be renamed to "orig_scale_factor" instead of
-	"scale_factor_modis". The simliar conventions applies to add_offset.
+	"scale_factor_modis". The similar conventions applies to add_offset.
 
 2012-11-27  Hyo-Kyung Lee  <hyoklee@hdfgroup.org>
 
@@ -1416,7 +1416,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 
 2009-08-07  hyoklee
 
-	Removed clearning CF map from reset() function to generate the CF compilant output for HDF-EOS2 Grids. This change is necessary because James moved the CF map variable declaration into HDFEOS constructor.
+	Removed clearning CF map from reset() function to generate the CF compliant output for HDF-EOS2 Grids. This change is necessary because James moved the CF map variable declaration into HDFEOS constructor.
 
 2009-08-07  James Gallagher <jgallagher@opendap.org>
 
@@ -1655,7 +1655,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 	Makefile.am: Added BES include dir to CXXFLAGS
 	hdfclass/hcstream.h: Removed _member_id from vgroup, spelling and
 	comments hcutil.cc: bes debugging
-	sds.ccvdata.cc, vgroup.cc: bes debuging and symmetric calls to
+	sds.ccvdata.cc, vgroup.cc: bes debugging and symmetric calls to
 	open and close functions
 
 2009-03-26  Patrick West <pwest@ucar.edu>
@@ -2155,7 +2155,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 
 2007-12-06  Patrick West <pwest@ucar.edu>
 
-	Added HDF4.CacheDir vairable in this script instead of being in
+	Added HDF4.CacheDir variable in this script instead of being in
 	the provided bes.conf file.
 	
 	M    bes-hdf4-data.sh.in
@@ -2502,7 +2502,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 2006-08-19  Patrick West <pwest@ucar.edu>
 
 	changed access to file to use access method on Container and added
-	compression parameters to the BES configuraiton file
+	compression parameters to the BES configuration file
 
 2006-08-02  Patrick West <pwest@ucar.edu>
 
@@ -2538,7 +2538,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 2006-06-30  Patrick West <pwest@ucar.edu>
 
 	In the help response added begin and end tags called handler to
-	separate the different hander help responses and added a tag
+	separate the different handler help responses and added a tag
 	called name within the handler tag to say which handler this help
 	is for, changed the name of the handler to hdf4 so there isn't a
 	conflict with the hdf5 handler, deleted the extra file
@@ -2740,7 +2740,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 
 2005-10-12  James Gallagher <jgallagher@opendap.org>
 
-	finished moving files from the brnach/release-3-4 to here.
+	finished moving files from the branch/release-3-4 to here.
 
 2005-10-12  James Gallagher <jgallagher@opendap.org>
 
@@ -3146,7 +3146,7 @@ EED-187, fix one issue discovered by the coverity scan. A redundant if-block is 
 
 1998-09-17  James Gallagher  <jimg@dcz.cvo.oneworld.com>
 
-	* Many changes includig support for vdata.
+	* Many changes including support for vdata.
 
 Tue Dec 30 15:59:46 1997  James Gallagher  <jimg@localhost>
 

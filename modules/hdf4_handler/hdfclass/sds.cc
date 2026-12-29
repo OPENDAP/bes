@@ -551,23 +551,9 @@ hdfistream_sds & hdfistream_sds::operator>>(hdf_dim & hd)
     if (is_map_ce_set()) {      // Only go here if the map_ce_vec has been
         // set. The is_map_ce_set() predicate is
         // false by default.
-#if 0
-        cerr << "dim name: " << name << endl;
-        cerr << "slab set: " << _slab.set << endl;
-        cerr << "dim index: " << _dim_index << endl;
-        cerr << "slab start: " << _slab.start[_dim_index] << endl;
-        cerr << "slab edge: " << _slab.edge[_dim_index] << endl;
-#endif
 
         vector < array_ce > ce = get_map_ce();
         auto ce_iter = find_if(ce.begin(), ce.end(), ce_name_match(string(name)));
-#if 0
-        cerr << "ce name: " << ce_iter->name << endl;
-        cerr << "ce set: " << (ce_iter->start != 0 || ce_iter->edge != 0
-                               || ce_iter->stride != 0) << endl;
-        cerr << "ce start: " << ce_iter->start << endl;
-        cerr << "ce edge: " << ce_iter->edge << endl << endl;
-#endif
 
         // KY: coverity: may dereference ce.end(), which is not in the iterator
         if(ce_iter!=ce.end()) {
@@ -703,10 +689,6 @@ hdfistream_sds & hdfistream_sds::operator>>(hdf_attr & ha)
     // they cause GNU's String class problems
     // NOTE: removed because count=0 if initial char is '\0' and we're not
     //   using GNU String anymore
-#if 0
-    if (number_type == DFNT_CHAR)
-        count = (int32) min((int) count, (int) strlen((char *) data));
-#endif
 
     if (count > 0) {
         ha.values = hdf_genvec(number_type, data, count);

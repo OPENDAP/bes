@@ -121,7 +121,7 @@ template<typename T, typename U, typename V, typename W, typename X> static void
     throw Exception(BESLog::sanitize_log_field(ss.str()));
 }
 
-/// The followings are convenient functions to throw exceptions with different
+/// The following are convenient functions to throw exceptions with different
 // number of arguments.
 /// We assume that the maximum number of arguments is 5.
 #define throw1(a1)  _throw5(__FILE__, __LINE__, 1, a1, 0, 0, 0, 0)
@@ -738,10 +738,10 @@ protected:
 
     // Check if a variable with a var name is under a specific group with groupname
     // note: the variable's size at each dimension is also returned. The user must allocate the
-    // memory for the dimension sizes(an array(vector is perferred).
+    // memory for the dimension sizes(an array(vector is preferred).
     bool is_var_under_group(const std::string &varname, const std::string &grpname, const int var_rank, std::vector<size_t> &var_size) const;
 
-    // Remove netCDF internal attributes. Right now, only CLASS=DIMENSION_SCALE and NAME=Var_name and NAME=pure netCDF dimesnion are handled.
+    // Remove netCDF internal attributes. Right now, only CLASS=DIMENSION_SCALE and NAME=Var_name and NAME=pure netCDF dimension are handled.
     void remove_netCDF_internal_attributes(bool include_attr);
 
     virtual void Gen_Unsupported_Dtype_Info(bool) = 0;
@@ -749,10 +749,6 @@ protected:
     void Gen_DimScale_VarAttr_Unsupported_Dtype_Info() ;
     void add_ignored_info_page_header();
     void add_ignored_info_obj_header();
-#if 0
-    // void add_ignored_info_obj_dtype_header();
-    //void add_ignored_info_obj_dspace_header();
-#endif
     void add_ignored_info_links_header();
     void add_ignored_info_links(const std::string& link_name);
     void add_ignored_info_namedtypes(const std::string&, const std::string&);
@@ -778,7 +774,7 @@ protected:
     {
     }
 
-    // TODO: Will see if having time to make the following memembers private. See ESDIS-560
+    // TODO: Will see if having time to make the following members private. See ESDIS-560
     std::string path;
     hid_t fileid;
     hid_t rootid = -1;
@@ -1022,9 +1018,6 @@ protected:
     // The following routines are for generating coordinates attributes for netCDF-4 like 2D-latlon cases.
     bool Check_Var_2D_CVars(Var*) const;
     bool Flatten_VarPath_In_Coordinates_Attr(Var*) ;
-#if 0
-    //bool Flatten_VarPath_In_Coordinates_Attr_EOS5(Var*) ;
-#endif
     void Handle_LatLon_With_CoordinateAttr_Coor_Attr() ;
     bool Coord_Match_LatLon_NameSize(const std::string & coord_values) ;
     bool Coord_Match_LatLon_NameSize_Same_Group(const std::string & coord_values, const std::string &var_path) ;
@@ -1063,9 +1056,6 @@ private:
     std::set<std::string> nc4_sdimv_dv_path;
     std::vector<struct Name_Size_2Pairs> latloncv_candidate_pairs;
     //"map<string,string>dimcvars_2dlatlon"
-#if 0
-    bool ll2d_no_cv;
-#endif
     bool have_nc4_non_coord = false;
     bool special_gpm_l3 = false;
 
@@ -1332,9 +1322,6 @@ protected:
 
     bool Check_Augmentation_Status() const;
     // Don't remove the following commented if 0 line!
-#if 0
-    //bool Check_Augmented_Var_Attrs(Var *var) throw(Exception);
-#endif
     template<class T> bool Check_Augmented_Var_Candidate(T*, const Var*, EOS5Type) const;
 
     template<class T> void Adjust_Per_Var_Dim_NewName_Before_Flattening(T*, bool, int, int, int) const;

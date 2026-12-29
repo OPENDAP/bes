@@ -81,9 +81,6 @@ class HDF5GMCFMissLLArray:public HDF5BaseArray {
     void obtain_lat_lon_info(const vector<char>& grid_info_value1,
                              const vector<char>& grid_info_value2,int& latsize,int& lonsize,
                              float& lat_start,float& lon_start,float& lat_res,float& lon_res) const;
-#if 0
-    //void send_gpm_l3_ll_to_dap(const vector<char>& grid_info_value,int* offset,int* step,int nelms,bool add_cache, void*buf);
-#endif
     void send_gpm_l3_ll_to_dap(const int latsize,const int lonsize,float lat_start,float lon_start,float lat_res, float lon_res, 
                                const int64_t* offset, const int64_t* step, const int64_t nelms, const bool add_cache, void*buf);
 };

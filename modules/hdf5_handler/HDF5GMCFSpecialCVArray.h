@@ -67,9 +67,6 @@ private:
     void obtain_gpm_l3_layer2(int64_t, const std::vector<int64_t>&, const std::vector<int64_t>&, const std::vector<int64_t>&);
 
     void obtain_gpm_l3_nalt_hgt(int64_t, const std::vector<int64_t>&, const std::vector<int64_t>&, const std::vector<int64_t>&);
-#if 0
-    void obtain_gpm_l3_nalt(int64_t, const std::vector<int64_t>&, const std::vector<int64_t>&, const std::vector<int64_t>&);
-#endif
     void read_data_NOT_from_mem_cache(bool add_cache, void*buf) override;
 
 };

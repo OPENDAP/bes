@@ -73,8 +73,6 @@ public:
     HE5Parser();
     virtual ~ HE5Parser();
 
-    /// Print the information about the members of the Vector list.
-    void print() const;
     void add_projparams(const std::string&);
 
 };

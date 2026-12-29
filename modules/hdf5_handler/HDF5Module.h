@@ -35,7 +35,7 @@
 #include "BESAbstractModule.h"
 
 /// \file HDF5Module.h
-/// \brief The starting and ending fuctions for the HDF5 OPeNDAP handler via BES
+/// \brief The starting and ending functions for the HDF5 OPeNDAP handler via BES
 ///
 /// \author  Patrick West <pwest@ucar.edu>
 

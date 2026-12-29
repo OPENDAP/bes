@@ -70,12 +70,6 @@ void HDF5GMCFFillIndexArray::read_data_NOT_from_mem_cache(bool /*add_cache*/,voi
 
     int64_t nelms = 0;
 
-#if 0
-cerr<<"coming to read function"<<endl;
-cerr<<"file name " <<filename <<endl;
-"h5","var name "<<varname <<endl;
-#endif
-
     if (rank != 1) { 
         string msg = "Currently the rank of the dimension scale must be 1.";
         throw BESInternalError(msg,__FILE__,__LINE__);

@@ -220,10 +220,10 @@
 
 2020-09-21  James Gallagher  <jgallagher@opendap.org>
 
-	Minor change to the Makefile for implicit fuction decls
+	Minor change to the Makefile for implicit function decls
 	This code is pretty old and looks lljike it was translated
 	for fortran. It clearly predates standards like C99, so
-	without a rewrite, calling implicit fucntion declarations
+	without a rewrite, calling implicit function declarations
 	an error is not reasonable. See the note in the Makefile.am.
 
 2020-09-08  ndp-opendap  <ndp@opendap.org>
@@ -783,7 +783,7 @@
 
 	HFVHANDLER-267, for CF-option, add the support of mapping
 	64-bit integer var(including its attributes) and group/root
-	64-bit integer attrbutes to DAP4 for generic HDF5 files.
+	64-bit integer attributes to DAP4 for generic HDF5 files.
 	Previously they are ignored since DAP2 doesn't support 64-bit
 	integer and CF option uses the DAP2 DDS/DAS to transform to
 	DAP4. To do: 1) Non-64-bit-integer Var that has 64-bit
@@ -951,7 +951,7 @@
 2017-12-13  Kent Yang  <myang6@hdfgroup.org>
 
 	HFVHANDLER-247, change the gctp's inv_init,inv_trans etc
-	function names so that these functions will not accidently
+	function names so that these functions will not accidentally
 	called by the same functions used in other libraries(such as
 	gdal).
 
@@ -1163,7 +1163,7 @@
 
 2017-05-15  Kent Yang  <myang6@hdfgroup.org>
 
-	Code cleanup a bit. Remove one test from the valgrind.cf.ingore.at
+	Code cleanup a bit. Remove one test from the valgrind.cf.ignore.at
 	file since the test is no longer valid.
 2017-05-15 Kent Yang <myang6@hdfgroup.org>
 
@@ -1178,7 +1178,7 @@ Date:   Mon May 15 16:54:52 2017 -0700
 
 2017-05-15 Kent Yang <myang6@hdfgroup.org>
 
-    Code cleanup a bit. Remove one test from the valgrind.cf.ingore.at
+    Code cleanup a bit. Remove one test from the valgrind.cf.ignore.at
     file since the test is no longer valid.
 
 2017-05-15 Kent Yang <myang6@hdfgroup.org>
@@ -1334,7 +1334,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2016-11-18  myang6  <myang6@hdfgroup.org>
 
-	HYRAX-260, Use BESInternalError instead of BESNotFoundError. The error message is more descriptive. The internal error messges in the HDF5 library are turned off.
+	HYRAX-260, Use BESInternalError instead of BESNotFoundError. The error message is more descriptive. The internal error messages in the HDF5 library are turned off.
 
 2016-11-17  kyang2014  <myang6@hdfgroup.org>
 
@@ -1776,7 +1776,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2016-02-22  kyang2014  <myang6@hdfgroup.org>
 
-	Assume throw will be caught immediately by the catch. This is not true in h5get.cc around line 1188. Consquently memb_name is freed twice. Anyway, need to check if memb_name is NULL and then free the buffer.
+	Assume throw will be caught immediately by the catch. This is not true in h5get.cc around line 1188. Consequently memb_name is freed twice. Anyway, need to check if memb_name is NULL and then free the buffer.
 
 2016-02-21  kyang2014  <myang6@hdfgroup.org>
 
@@ -1939,7 +1939,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2016-01-06  kyang2014  <myang6@hdfgroup.org>
 
-	Fixed few issues discovered at coverity scan on Oct.27th, 1) Error handling related to calling BESkey get_value function. Use the try, catch block to throw the error. 2) Check return value of HDF5 H5Vlen_reclaim API 3) Add a few initalization for a copy function of a class constructor.
+	Fixed few issues discovered at coverity scan on Oct.27th, 1) Error handling related to calling BESkey get_value function. Use the try, catch block to throw the error. 2) Check return value of HDF5 H5Vlen_reclaim API 3) Add a few initialization for a copy function of a class constructor.
 
 	Merge branch 'master' into hdf5_handler_local A few patched error handling added in the master
 
@@ -1993,7 +1993,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2015-12-28  Nathan Potter  <ndp@opendap.org>
 
-	Patched error handling problems in Transmitter implmentations. In particular: 1) Ensured that libdap::Error objects are converted to BESDapError objects when caught. and 2) Catch and rethrow BESError objects whenever they could be thrown so they don't get swept up as unidentified errors in a catch(...) clause.
+	Patched error handling problems in Transmitter implementations. In particular: 1) Ensured that libdap::Error objects are converted to BESDapError objects when caught. and 2) Catch and rethrow BESError objects whenever they could be thrown so they don't get swept up as unidentified errors in a catch(...) clause.
 
 2015-12-28  kyang2014  <myang6@hdfgroup.org>
 
@@ -2041,7 +2041,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2015-12-18  kyang2014  <myang6@hdfgroup.org>
 
-	HFVHANDLER-173, remove 2D lat/lon CV candidates from the regular variable vector. Use a book keeping index to avoid the comparision of var path for all 2-D variables in the file. A typical swath case may include many 2-D general variables.
+	HFVHANDLER-173, remove 2D lat/lon CV candidates from the regular variable vector. Use a book keeping index to avoid the comparison of var path for all 2-D variables in the file. A typical swath case may include many 2-D general variables.
 
 	Add a new testing file and the corresponding CDL to the testsuite
 
@@ -2166,7 +2166,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2015-10-01  Nathan Potter  <ndp@opendap.org>
 
-	Committing changes (mostly to bes.conf.in files) in support of changing ubiquitos use of BES.CacheDir, BES.CachePrefix, and BES.CacheSize to specifically reference the decompression cache (which is waht it actually is) so as to avoid cache configuration collisions with various handlers that also were utilizing teh same cache with different expectations. Now, by calling these BES keys BES.UncompressCache.dir, BES.UncompressCache.prefix, and BES.UncompressCache.size we specifically isolate the decompression cache configuration from the other caches.
+	Committing changes (mostly to bes.conf.in files) in support of changing ubiquitos use of BES.CacheDir, BES.CachePrefix, and BES.CacheSize to specifically reference the decompression cache (which is what it actually is) so as to avoid cache configuration collisions with various handlers that also were utilizing the same cache with different expectations. Now, by calling these BES keys BES.UncompressCache.dir, BES.UncompressCache.prefix, and BES.UncompressCache.size we specifically isolate the decompression cache configuration from the other caches.
 
 2015-09-30  James Gallagher  <jgallagher@opendap.org>
 
@@ -2238,7 +2238,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2015-06-23  Kent yang  <myang6@hdfgroup.org>
 
-	This check-in mainly fixes and addes features for the following: For CF option: 1) Updated the code to work with the latest GPM level 3 version 2) Added the support for ASF SEASAT, LP DAAC ASTER GED products 3) Updated the code to support latest Aquarius level 3 product 4) Fixed the bug when _Fillvalue attribute datatype is not the same as variable datatype For default option: 1) Fixed the compound data type reading and added complex tests to the testsuite
+	This check-in mainly fixes and adds features for the following: For CF option: 1) Updated the code to work with the latest GPM level 3 version 2) Added the support for ASF SEASAT, LP DAAC ASTER GED products 3) Updated the code to support latest Aquarius level 3 product 4) Fixed the bug when _Fillvalue attribute datatype is not the same as variable datatype For default option: 1) Fixed the compound data type reading and added complex tests to the testsuite
 
 2015-05-22  Nathan Potter  <ndp@opendap.org>
 
@@ -2310,9 +2310,9 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 	Committing changes (mostly to bes.conf.in files) in support of
 	changing ubiquitos use of BES.CacheDir, BES.CachePrefix, and
 	BES.CacheSize to specifically reference the decompression
-	cache (which is waht it actually is) so as to avoid cache
+	cache (which is what it actually is) so as to avoid cache
 	configuration collisions with various handlers that also were
-	utilizing teh same cache with different expectations. Now, by
+	utilizing the same cache with different expectations. Now, by
 	calling these BES keys BES.UncompressCache.dir,
 	BES.UncompressCache.prefix, and BES.UncompressCache.size we
 	specifically isolate the decompression cache configuration from
@@ -2405,7 +2405,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2015-06-23  Kent yang  <myang6@hdfgroup.org>
 
-	This check-in mainly fixes and addes features for the following:
+	This check-in mainly fixes and adds features for the following:
 	For CF option: 1) Updated the code to work with the latest GPM
 	level 3 version 2) Added the support for ASF SEASAT, LP DAAC ASTER
 	GED products 3) Updated the code to support latest Aquarius level
@@ -2487,7 +2487,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2014-10-30  Kent Yang  <myang6@hdfgroup.org>
 
-	make HDF5 hander for dap4 in the correct opendap svn location.
+	make HDF5 handler for dap4 in the correct opendap svn location.
 
 	commit dap4 dmr, dap and dap ce bescmd and baseline files
 
@@ -2616,7 +2616,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 	* HDFEOS5CFMissLLArray.cc
 	* HDFEOS5CFMissNonLLCVArray.cc
 	* HDFEOS5CFSpecialCVArray.cc:
-	edited to match the new, sane, sematics for for BaseType::read().
+	edited to match the new, sane, semantics for for BaseType::read().
 
 2013-10-14  Kent Yang <myang6@hdfgroup.org>
 
@@ -2737,7 +2737,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2012-06-07  hyoklee
 
-	corrected the required autoconf version and correted the external link.
+	corrected the required autoconf version and corrected the external link.
 
 2012-06-07  hyoklee
 
@@ -2753,7 +2753,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2012-05-25  hyoklee
 
-	Upgraded hdf5_handler to 2.0.0. More documentaiton update will come.
+	Upgraded hdf5_handler to 2.0.0. More documentation update will come.
 
 2012-05-21  hyoklee
 
@@ -2855,7 +2855,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2011-04-05  James Gallagher <jgallagher@opendap.org>
 
-	I found one line where names were changed to CF compilant names
+	I found one line where names were changed to CF compliant names
 	without the #ifdef CF protection. I added it and the issue with
 	failed tests went away.
 
@@ -3787,7 +3787,7 @@ Date:   Thu Jan 19 20:39:02 2017 -0600
 
 2006-06-30  Patrick West <pwest@ucar.edu>
 
-	In the help response added begin and end tags called handler to separate the different hander help responses and added a tag called name within the handler tag to say which handler this help is for, changed the name of the handler to hdf5 so there isn't a conflict with the hdf4 handler
+	In the help response added begin and end tags called handler to separate the different handler help responses and added a tag called name within the handler tag to say which handler this help is for, changed the name of the handler to hdf5 so there isn't a conflict with the hdf4 handler
 
 2006-06-28  Patrick West <pwest@ucar.edu>
 

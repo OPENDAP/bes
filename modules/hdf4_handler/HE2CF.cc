@@ -239,18 +239,6 @@ bool HE2CF::set_non_ecsmetadata_attrs() {
 
         attr_namestr = HDFCFUtil::get_CF_string(attr_namestr);
 
-#if 0
-        if(attr_type == DFNT_UCHAR || attr_type == DFNT_CHAR){
-            string tempstring2(attr_data);
-            string tempfinalstr= string(tempstring2.c_str());
-
-            // Using the customized escattr. Don't escape \n,\r and \t. KY 2013-10-14
-            //tempfinalstr=escattr(tempfinalstr);
-            at->append_attr(attr_namestr, "String" , HDFCFUtil::escattr(tempfinalstr));
-        }
-    
-#endif
-        
         for (int loc=0; loc < attr_count ; loc++) {
                 string print_rep = HDFCFUtil::print_attr(attr_type, loc, (void*)attr_data.data() );
                 at->append_attr(attr_namestr, HDFCFUtil::print_type(attr_type), print_rep);
@@ -425,11 +413,6 @@ void HE2CF::obtain_SD_attr_value(const string& attrname, string &cur_data) const
     }
 
     // Leave the following #if 0 #endif block.
-#if 0
-    // Remove the last nullptr character
-    //        string temp_data(attrvalue.begin(),attrvalue.end()-1);
-    //       cur_data = temp_data;
-#endif
 
     if(attrvalue[count] != '\0') 
         throw BESInternalError("The last character of the attribute buffer should be nullptr.",__FILE__,__LINE__);
@@ -961,7 +944,7 @@ HE2CF::write_attribute(const string& _gname,
     // the data field name is unique. Generally SDS name cannot be used as a key since one may have
     // the same SDS name for two different SDS objects. But in this context(HDF-EOS2 objects), it is okay.
     // KY 2012-7-3
-    // Retrive sds_id for SDS
+    // Retrieve sds_id for SDS
     // Go over all possible maps (data fields and geolocation fields)
     id =  vg_dsd_map[_fname];
     if(id > 0){
@@ -1206,7 +1189,7 @@ HE2CF::check_scale_offset(int32 _sds_id, bool is_scale) {
             }   
         }
         else {
-            // has offset, we need to make a mark for the case when scale_factor applies to a varialbe that has an integer type  
+            // has offset, we need to make a mark for the case when scale_factor applies to a variable that has an integer type  
             ignore_so = -1;
             string print_rep = HDFCFUtil::print_attr(so_dtype, 0, (void *)value.data());
             if(DFNT_FLOAT32 == so_dtype || DFNT_FLOAT64 == so_dtype) {

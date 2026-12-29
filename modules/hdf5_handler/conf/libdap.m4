@@ -128,7 +128,7 @@ AC_DEFUN([AC_CHECK_LIBDAP],
 
 # AC_CHECK_DODS([ ACTION-IF-FOUND [, ACTION-IF-NOT-FOUND]]])
 # Test for Libdap or older versions. Define DAP_CFLAGS and DAP_LIBS and
-# optionnaly DAP_ROOT
+# optionally DAP_ROOT
 
 AC_DEFUN([AC_CHECK_DODS],
 [
@@ -200,7 +200,7 @@ AC_DEFUN([AC_CHECK_DODS],
          
       AC_LANG_PUSH([C++])
       if test $ac_dods_xml2 = 'yes' -a $ac_dods_curl = 'yes'; then
-         dnl We check that linking is succesfull
+         dnl We check that linking is successful
          ac_save_LIBS=$LIBS
          ac_save_CFLAGS=$CFLAGS
          LIBS="$LIBS $DAP_LIBS"

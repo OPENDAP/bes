@@ -32,16 +32,6 @@
 
 #include <limits.h>
 
-#if 0
-#ifndef STR_FLAG
-#define STR_FLAG 1
-#endif
-
-#ifndef STR_NOFLAG
-#define STR_NOFLAG 0
-#endif
-#endif
-
 #include <libdap/Str.h>
 #include "h5get.h"
 

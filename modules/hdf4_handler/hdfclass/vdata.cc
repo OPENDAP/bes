@@ -349,47 +349,6 @@ hdfistream_vdata & hdfistream_vdata::operator>>(hdf_vdata & hv) {
 // The following code causes memory leaking when called in vgroup.cc. 
 // Since it is only used in vgroup.cc, we move the code to vgroup.cc.
 // The memory leaking is gone.
-#if 0
-bool hdfistream_vdata::isInternalVdata(int ref) const {
-	set<string, less<string> > reserved_names;
-	reserved_names.insert("RIATTR0.0N");
-
-	set<string, less<string> > reserved_classes;
-	reserved_classes.insert("Attr0.0");
-	reserved_classes.insert("RIATTR0.0C");
-	reserved_classes.insert("DimVal0.0");
-	reserved_classes.insert("DimVal0.1");
-	reserved_classes.insert("_HDF_CHK_TBL_0");
-
-	// get name, class of vdata
-	int vid;
-	if ((vid = VSattach(_file_id, ref, "r")) < 0) {
-		THROW(hcerr_vdataopen);
-	}
-	char name[hdfclass::MAXSTR];
-	char vclass[hdfclass::MAXSTR];
-	if (VSgetname(vid, name) < 0) {
-		VSdetach(vid);
-		THROW(hcerr_vdatainfo);
-	}
-	if (reserved_names.find(string(name)) != reserved_names.end()) {
-		VSdetach(vid);
-		return true;
-	}
-
-	if (VSgetclass(vid, vclass) < 0) {
-		VSdetach(vid);
-		THROW(hcerr_vdatainfo);
-	}
-
-	VSdetach(vid);
-
-	if (reserved_classes.find(string(vclass)) != reserved_classes.end())
-		return true;
-
-	return false;
-}
-#endif
 
 static void LoadField(int32 vid, int index, int32 begin, int32 end,
 		hdf_field & f) {
@@ -444,13 +403,6 @@ static void LoadField(int32 vid, int index, int32 begin, int32 end,
                         string msg = "VSread error with the field: " + f.name + " (" + long_to_string(vid) + ").";
 			throw BESInternalError(msg,__FILE__, __LINE__);
 		}
-#if 0
-		if ((VSsetfields(vid, fieldname) < 0) || (VSread(vid, (uchar8 *) data,
-				nrecs, FULL_INTERLACE) < 0)) {
-			delete[] data;
-			throw hcerr_vdataread(__FILE__, __LINE__);
-		}
-#endif
 	}
 	int stride = fieldorder;
 	for (int i = 0; i < fieldorder; ++i) {

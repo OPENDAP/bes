@@ -117,7 +117,7 @@ void HDFEOS5CFMissLLArray::read_data_NOT_from_mem_cache(bool add_cache,void*buf)
     }
 
     if (nelms <= 0) { 
-        string msg = "The number of elments is negative.";
+        string msg = "The number of elements is negative.";
         throw BESInternalError(msg,__FILE__,__LINE__);
     }
 
@@ -179,25 +179,6 @@ void HDFEOS5CFMissLLArray::read_data_NOT_from_mem_cache(bool add_cache,void*buf)
     BESDEBUG("h5", " lowright[0] is "  << lowright[0] <<endl);
     BESDEBUG("h5", " lowright[1] is "  << lowright[1] <<endl);
     
-#if 0
-    cerr<< " eos5_params[0] is "  << eos5_params[0] <<endl;
-    cerr<< " eos5_params[1] is "  << eos5_params[1] <<endl;
-    cerr<< " eos5_sphere is "  << eos5_sphere <<endl;
-    cerr<<  " eos5_zone is "  << eos5_zone <<endl;
-    cerr<< " Before calling GDij2ll, check all projection parameters. "  << endl;
-    cerr<<  " eos5_zone is "  << eos5_zone <<endl;
-    cerr<< " eos5_params[0] is "  << eos5_params[0] <<endl;
-    cerr<< " eos5_params[1] is "  << eos5_params[1] <<endl;
-    BESDEBUG("h5", " xdimsize is "  << xdimsize <<endl);
-    BESDEBUG("h5", " ydimsize is "  << ydimsize <<endl);
-    BESDEBUG("h5", " eos5_pixelreg is "  << eos5_pixelreg <<endl);
-    BESDEBUG("h5", " eos5_origin is "  << eos5_origin <<endl);
-    BESDEBUG("h5", " upleft[0] is "  << upleft[0] <<endl);
-    BESDEBUG("h5", " upleft[1] is "  << upleft[1] <<endl);
-    BESDEBUG("h5", " lowright[0] is "  << lowright[0] <<endl);
-    BESDEBUG("h5", " lowright[1] is "  << lowright[1] <<endl);
-#endif
- 
     // boolean to mark if the value can be read from the cache. 
     // Not necessary from programming point of view. Use it to
     // make the code flow clear.
@@ -236,9 +217,6 @@ void HDFEOS5CFMissLLArray::read_data_NOT_from_mem_cache(bool add_cache,void*buf)
             vector<double> var_value;
             var_value.resize(xdimsize*ydimsize);
 
-#if 0
-            //Latitude starts from 0, longitude starts from xdimsize*ydimsize*sizeof(double);
-#endif
             off_t fpos = lseek(fd,var_offset,SEEK_SET);
             if(fpos == -1) {
                 string msg = "Cannot seek the cached file offset.";
@@ -309,18 +287,6 @@ void HDFEOS5CFMissLLArray::read_data_NOT_from_mem_cache(bool add_cache,void*buf)
     BESDEBUG("h5", " The first value of lon is "  << lon[0] <<endl);
     BESDEBUG("h5", " The first value of lat is "  << lat[0] <<endl);
 
-#if 0
-    vector<size_t>pos(rank,0);
-    for (int i = 0; i< rank; i++)
-        pos[i] = offset[i];
-
-    vector<size_t>dimsizes;
-    dimsizes.push_back(ydimsize);
-    dimsizes.push_back(xdimsize);
-    int total_elms = xdimsize*ydimsize;
-#endif
-
-    
     if(CV_LON_MISS == cvartype) {
         if(total_elms == nelms)
             set_value_ll(lon.data(),total_elms);
@@ -452,7 +418,7 @@ void HDFEOS5CFMissLLArray::read_data_NOT_from_mem_cache_geo(bool add_cache,void*
     }
 
     if (nelms <= 0 || nelms >DODS_INT_MAX) {
-       string msg = "The number of elments for geographic lat/lon is negative or greater than 2G.";
+       string msg = "The number of elements for geographic lat/lon is negative or greater than 2G.";
        msg += " The variable name is " + varname + ".";
        throw BESInternalError(msg,__FILE__,__LINE__);
     }
@@ -479,7 +445,7 @@ void HDFEOS5CFMissLLArray::read_data_NOT_from_mem_cache_geo(bool add_cache,void*
 	}
 
 	if (ydimsize <=0) {
-            string msg = "The number of elments should be greater than 0.";
+            string msg = "The number of elements should be greater than 0.";
             msg += " The variable name is " + varname + ".";
 	    throw BESInternalError(msg,__FILE__,__LINE__);
         }
@@ -534,7 +500,7 @@ void HDFEOS5CFMissLLArray::read_data_NOT_from_mem_cache_geo(bool add_cache,void*
 	}
 
 	if (xdimsize <=0) {
-            string msg = "The number of elments should be greater than 0.";
+            string msg = "The number of elements should be greater than 0.";
             msg += " The variable name is " + varname + ".";
         }
 	float lon_step = (end - start) /xdimsize;

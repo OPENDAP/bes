@@ -77,9 +77,6 @@ using namespace libdap;
 
 #define prolog std::string("HDF5RequestHandler::").append(__func__).append("() - ")
 
-// The debug function to dump all the contents of a DAS table.
-void get_attr_contents(AttrTable* temp_table);
-
 // Five functions to generate a DAS cache file.
 // 1. The wrapper function to call write_das_table_to_file to generate the cache.
 void write_das_to_file(DAS*das_ptr,FILE* das_file);
@@ -623,24 +620,6 @@ void HDF5RequestHandler::hdf5_build_das_internal_no_mem_cache(const string& file
         Ancillary::read_ancillary_das( *das, filename ) ;
 
 
-#if 0
-// Dump all attribute contents
-AttrTable* top_table = das->get_top_level_attributes();
-get_attr_contents(top_table);
-
-// Dump all variable contents
-AttrTable::Attr_iter start_aiter=das->var_begin();
-AttrTable::Attr_iter it = start_aiter;
-AttrTable::Attr_iter end_aiter = das->var_end();
-while(it != end_aiter) {
-AttrTable* temp_table = das->get_table(it);
-if(temp_table!=0){
-cerr<<"var_begin"<<endl;
-temp_table->print(cerr);
-}
-++it;
-}
-#endif
         // If the memory cache is turned on
         if (das_cache) {
             // add a copy
@@ -1079,29 +1058,8 @@ bool HDF5RequestHandler::hdf5_build_data(BESDataHandlerInterface & dhi)
 
         // DDS from disk cache is not currently supported. It may be supported in the future.
         // We will leave the code as commented. 
-#if 0
-        bool dds_from_dc = false;
-        bool build_data  = true;
-#endif
 
         // The code inside the following #if 0 #endif is not used anymore. So comment out. KY 2022-12-11 
-#if 0
-        bool das_from_dc = false;
-        string dds_cache_fname;
-        string das_cache_fname;
-
-
-        // Only DAS is read from the cache. dds_from_dc is always false.
-        if(_use_disk_meta_cache == true) {
-
-            string base_filename   =  HDF5CFUtil::obtain_string_after_lastslash(filename);
-            das_cache_fname = _disk_meta_cache_path+"/" +base_filename+"_das";
-
-            if(access(das_cache_fname.c_str(),F_OK) !=-1)
-               das_from_dc = true;
-
-        }
-#endif
 
         get_dds_without_attributes_datadds(bdds, filename);
 
@@ -1490,10 +1448,6 @@ bool HDF5RequestHandler::hdf5_build_dmr_from_file(BESDataHandlerInterface & dhi,
                 obtain_eos5_dims(fileid,eos5_dim_info);
                 obtain_eos5_missing_dims(fileid,eos5_dim_info,eos5_missing_dim_names);
             }
-#if 0
-            // We may need to use the code to handle the non-eos5-null-dim case. TODO later.
-            eos5_use_dimscale_null_dims = check_eos5_dimscale_null_dims(fileid);
-#endif
         }
 
         dmr->set_name(name_path(filename));
@@ -1524,19 +1478,6 @@ bool HDF5RequestHandler::hdf5_build_dmr_from_file(BESDataHandlerInterface & dhi,
         if (_add_unlimited_dimension_dap4 == false)
             remove_unlimited_dimension_info(root_grp);
         // Leave the following block until the HDF-EOS5 is fully supported.
-#if 0
-        BESDEBUG("h5", "build_dmr - before obtain dimensions"<< endl);
-        D4Dimensions *root_dims = root_grp->dims();
-for(D4Dimensions::D4DimensionsIter di = root_dims->dim_begin(), de = root_dims->dim_end(); di != de; ++di) {
-BESDEBUG("fonc", "transform_dap4() - check dimensions"<< endl);
-BESDEBUG("fonc", "transform_dap4() - dim name is: "<<(*di)->name()<<endl);
-BESDEBUG("fonc", "transform_dap4() - dim size is: "<<(*di)->size()<<endl);
-BESDEBUG("fonc", "transform_dap4() - fully_qualfied_dim name is: "<<(*di)->fully_qualified_name()<<endl);
-//cout <<"dim size is: "<<(*di)->size()<<endl;
-//cout <<"dim fully_qualified_name is: "<<(*di)->fully_qualified_name()<<endl;
-}
-        BESDEBUG("h5", "build_dmr - after obtain dimensions"<< endl);
-#endif
 
         close_fileid(fileid);
 
@@ -1656,8 +1597,8 @@ bool HDF5RequestHandler::hdf5_build_dmr_with_IDs(BESDataHandlerInterface & dhi)
     BESDMRResponse &bes_dmr = dynamic_cast<BESDMRResponse &>(*response);
 
     // In this handler we use a different pattern since the handler specializes the DDS/DMR.
-    // First, build the DMR adding the open handle to the HDF4 dataset, then free the DMR
-    // the BES built and add this one. The HDF4DMR object will close the open dataset when
+    // First, build the DMR adding the open handle to the HDF5 file, then free the DMR
+    // the BES built and add this one. The HDF5DMR object will close the open file when
     // the BES runs the DMR's destructor.
 
     DMR *dmr = bes_dmr.get_dmr();
@@ -1877,7 +1818,7 @@ bool HDF5RequestHandler::read_das_from_disk_cache(const string & cache_filename,
             char* temp_pointer =buf.data();
 
             AttrTable*at = nullptr;
-            // recursively build DAS, the folloing code is necessary. KY 2022-12-11
+            // recursively build DAS, the following code is necessary. KY 2022-12-11
             temp_pointer = get_attr_info_from_dc(temp_pointer,das_ptr,at);
         }
         catch(...) {
@@ -1901,7 +1842,7 @@ bool HDF5RequestHandler::read_das_from_disk_cache(const string & cache_filename,
 
 }
 
-// This fucntion will NOT be used by default. Leave here for future improvement.
+// This function will NOT be used by default. Leave here for future improvement.
 bool HDF5RequestHandler::write_dds_to_disk_cache(const string& dds_cache_fname,DDS *dds_ptr) {
 
     BESDEBUG(HDF5_NAME, prolog << "Write DDS to disk cache " << dds_cache_fname << endl);
@@ -2032,14 +1973,6 @@ void write_das_table_to_file(AttrTable*temp_table,FILE* das_file) {
                 BESDEBUG(HDF5_NAME, prolog << "DAS to the disk cache, attr type is: "
                                        << temp_table->get_type(top_it) << endl);
                 // For the debugging purpose
-#if 0
-                //unsigned int num_attrs = temp_table->get_attr_num(temp_table->get_name(top_it));
-                //cerr<<"Attribute values are "<<endl;
-                //for (int i = 0; i <num_attrs;i++) 
-                //    cerr<<(*(temp_table->get_attr_vector(temp_table->get_name(top_it))))[i]<<" ";
-                //cerr<<endl;
-                //write_das_attr_info(temp_table,top_it,das_file);
-#endif
                 // Write DAS attribute info to the file
                 write_das_attr_info(temp_table,temp_table->get_name(top_it),
                                     temp_table->get_type(top_it),das_file);
@@ -2204,10 +2137,6 @@ void HDF5RequestHandler::add_das_to_dds(DDS *dds, const string &/*container_name
         // the attribute containers show up in DDX. This information is re-discovered while working on
         // https://bugs.earthdata.nasa.gov/browse/HYRAX-714 although the following code was commented
         // out long time ago. KY 2022-05-27
-#if 0
-        if (!container_name.empty())
-            das->container_name(container_name);
-#endif
         if (das_from_dc == true)
             read_das_from_disk_cache(das_cache_fname,das);       
         else
@@ -2372,40 +2301,6 @@ char* get_attr_info_from_dc(char*temp_pointer,DAS *das,AttrTable *at_par) {
     }
     return temp_pointer;
 }
-
-// The debugging function to get attribute info.
-void get_attr_contents(AttrTable*temp_table) {
-    if(temp_table !=nullptr) {
-        AttrTable::Attr_iter top_startit = temp_table->attr_begin();
-        AttrTable::Attr_iter top_endit = temp_table->attr_end();
-        AttrTable::Attr_iter top_it = top_startit;
-        while(top_it !=top_endit) {
-            AttrType atype = temp_table->get_attr_type(top_it);
-            if(atype == Attr_unknown) 
-                cerr<<"unsupported DAS attributes" <<endl;
-            else if(atype!=Attr_container) {
-           
-                   cerr<<"Attribute name is "<<temp_table->get_name(top_it)<<endl;
-                   cerr<<"Attribute type is "<<temp_table->get_type(top_it)<<endl;
-                   unsigned int num_attrs = temp_table->get_attr_num(temp_table->get_name(top_it));
-                   cerr<<"Attribute values are "<<endl;
-                   for (unsigned int i = 0; i <num_attrs;i++)
-                        cerr<<(*(temp_table->get_attr_vector(temp_table->get_name(top_it))))[i]<<" ";
-                   cerr<<endl;
-            }
-            else {
-                cerr<<"Coming to the attribute container.  "<<endl;
-                cerr<<"container  name is "<<(*top_it)->name <<endl;
-                AttrTable* sub_table = temp_table->get_attr_table(top_it);
-                cerr<<"container table name is "<<sub_table->get_name() <<endl;
-                get_attr_contents(sub_table);
-            }
-            ++top_it;
-        }
-
-    }
-}
-
 
 void HDF5RequestHandler::add_attributes(BESDataHandlerInterface &dhi) {
 

@@ -81,13 +81,13 @@ default, generic, and hdfeos2 for convenience.
 
    http://opendap.org/download/hyrax
 
-3) Download and install the latest "hdf4_handler" RPM from
+2) Download and install the latest "hdf4_handler" RPM from
 
    http://hdfeos.org/software/hdf4_handler.php#download
 
-4) (Optional) Configure the handler after reading the section 3 below.
+3) (Optional) Configure the handler after reading the section 3 below.
 
-5) (Re)start the BES server.
+4) (Re)start the BES server.
  
    %/usr/bin/besctl (re)start
 

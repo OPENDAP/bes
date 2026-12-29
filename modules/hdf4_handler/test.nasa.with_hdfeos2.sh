@@ -7,7 +7,7 @@
 # 
 # Please read section 7.2 in INSTALL document to know what this script does.
 # 
-# This script assumes that the latest libdap, bes, hdf4, and hdfeo2 software 
+# This script assumes that the latest libdap, bes, hdf4, and hdfeos2 software 
 # are installed under /hdfdap/hyrax directory.
 
 # Set up the local test environment.

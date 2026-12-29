@@ -815,7 +815,7 @@ bool HDF5Array::m_array_of_reference(hid_t dset_id) {
 
 	file_space_id = H5Dget_space(dset_id);
         if (file_space_id < 0) {
-            string msg = "Fail to obtain reference dataset file space for varaible " + var_path + ".";
+            string msg = "Fail to obtain reference dataset file space for variable " + var_path + ".";
             throw BESInternalError(msg,__FILE__,__LINE__);
         }
 
@@ -834,14 +834,14 @@ bool HDF5Array::m_array_of_reference(hid_t dset_id) {
         }
 
         if (H5Dread(dset_id,H5T_STD_REF,mem_space_id,file_space_id,H5P_DEFAULT,&rbuf[0])<0) {
-            string msg = "Fail to obtain read of eference dataset for the variable " + var_path + ".";
+            string msg = "Fail to obtain read of reference dataset for the variable " + var_path + ".";
             throw BESInternalError(msg,__FILE__,__LINE__);
         }
 
         H5Sclose(mem_space_id);
         H5Sclose(file_space_id);
 
-        // Now we need to retrieve the reference info. fot the nelms elements.
+        // Now we need to retrieve the reference info. for the nelms elements.
         vector<string> v_str;
 
         H5R_type_t ref_type = H5Rget_type((const H5R_ref_t *)&rbuf[0]);
@@ -933,12 +933,6 @@ bool HDF5Array::m_array_of_reference(hid_t dset_id) {
                             string msg = "H5Sget_select_elem_pointlist() failed. This is related to the variable " + var_path + ".";
 			    throw BESInternalError(msg,__FILE__,__LINE__);
 			}
-
-#if 0
-			for (int j = 0; j < npoints * ndim; j++) {
-                            "h5", "=read() npoints buf[0] =" << buf[j] <<endl;
-			}
-#endif
 
 			for (int64_t j = 0; j < (int) npoints; j++) {
 			    // Name of the dataset.

@@ -72,16 +72,10 @@ typedef struct DS {
     /// Name of HDF5 group or dataset
     char name[DODS_NAMELEN];
     /// HDF5 data set id
-#if 0
-    //hid_t dset;
-#endif
     /// HDF5 data type id
     /// For variable length int/float, the type is the basetype.
     hid_t type;
     /// HDF5 data space id
-#if 0
-    //hid_t dataspace;
-#endif
     /// Number of dimensions
     int ndims;
     /// Size of each dimension

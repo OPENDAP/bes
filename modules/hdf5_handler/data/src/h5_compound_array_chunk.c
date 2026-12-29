@@ -52,15 +52,6 @@ main(void)
             s1[j].c[i] = i+j+3;
      }
 
-#if 0
-        sf.a = -9999.9;
-        for (i = 0; i<3;i++)
-            sf.b[i] = INT16_MAX-i;
-        for (i = 0; i<2;i++)
-            sf.c[i] = 999.9-i*100;
-#endif
-
-    
     /*
  *      * Create the data space.
  *           */
@@ -88,10 +79,6 @@ main(void)
     hid_t plist_id = H5Pcreate(H5P_DATASET_CREATE);
     //H5Pset_fill_value(plist_id, s1_tid,&sf);
     H5Pset_chunk(plist_id,1,array_dims);
-#if 0
-    H5Pset_shuffle(plist_id);
-    H5Pset_deflate(plist_id,1);
-#endif
     dataset = H5Dcreate2(file, DATASETNAME, s1_tid, space, H5P_DEFAULT,plist_id,H5P_DEFAULT);
 
     /*

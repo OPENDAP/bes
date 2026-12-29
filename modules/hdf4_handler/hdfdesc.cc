@@ -242,9 +242,6 @@ void map_vgroup_attr(D4Group *d4g, const string &dap4_attrname,int32 attr_type, 
 bool reserved_vgroups(const vector<char> &vgroup_class);
 
 // 3. SDS handlings
-#if 0
-void vgroup_convert_sds_objects(int32 vgroup_id,int32 file_id,int32 sdfd,D4Group* d4g,const string& filename);
-#endif
 void convert_sds(int32 file_id, int32 sdfd,int32 vgroup_id, int32 obj_ref,  D4Group* d4g,D4Group *root_grp, const string &filename, bool is_eos2_grid, bool is_eos2_grid_cf_mapping,short special_eos2_handling);
 void obtain_all_sds_refs(int32 file_id, int32 sdfd, unordered_set<int32>& sds_ref);
 void exclude_all_sds_refs_in_vgroups(int32 file_id, int32 sdfd, unordered_set<int32>&sds_ref);
@@ -290,7 +287,7 @@ void read_das(DAS & das, const string & filename);
 void read_dds(DDS & dds, const string & filename);
 
 // For the CF option
-// read_dds for HDF4 files. Some NASA non-eos2 HDF4 products are handled specifially to follow the CF conventions.
+// read_dds for HDF4 files. Some NASA non-eos2 HDF4 products are handled specifically to follow the CF conventions.
 bool read_dds_hdfsp(DDS & dds, const string & filename,int32 sdfd, int32 fileid,const HDFSP::File*h4file);
 bool read_das_hdfsp(DAS & das, const string & filename,int32 sdfd, int32 fileid,HDFSP::File**h4filepptr);
 
@@ -363,7 +360,7 @@ void read_dds_hdfeos2_grid_swath(DDS &dds, const string&filename, HDFEOS2::Datas
 
     /// I. This section retrieve Swath dimension map info.
 
-    // Declare dim. map entry. The defination of dimmap_entry can be found at HDFCFUtil.h. 
+    // Declare dim. map entry. The definition of dimmap_entry can be found at HDFCFUtil.h. 
     vector<struct dimmap_entry> dimmaps;
 
     //The extra dim map file name(lat/lon of swath with dim. map can be found in a separate HDF file.
@@ -734,15 +731,6 @@ void read_dds_hdfeos2_grid_swath(DDS &dds, const string&filename, HDFEOS2::Datas
                             fieldname = "Latitude";
                         else
                             fieldname = "Longitude";
-#if 0                        
-cerr<<"hdfdesc: newfieldname is "<<(*it_f)->getNewName() <<endl;
-cerr<<"hdfdesc: dim0size "<<dim0size <<endl;
-cerr<<"hdfdesc: dim1size "<<dim1size <<endl;
-cerr<<"hdfdesc: dim0offset "<<dim0offset <<endl;
-cerr<<"hdfdesc: dim1offset "<<dim1offset <<endl;
-cerr<<"hdfdesc: dim0inc "<<dim0inc <<endl;
-cerr<<"hdfdesc: dim1inc "<<dim1inc <<endl;
-#endif
 
                         HDFEOS2ArraySwathGeoMultiDimMapField * ar = nullptr;
 
@@ -773,7 +761,7 @@ cerr<<"hdfdesc: dim1inc "<<dim1inc <<endl;
                         // Use Swath dimension map
                         if((*it_f)->UseDimMap()) {
 
-                            // Have an extra HDF-EOS file for latitude and longtiude
+                            // Have an extra HDF-EOS file for latitude and longitude
                             if(!modis_geofilename.empty()) {
 
                                 if (false == geofile_has_dimmap) {
@@ -1125,9 +1113,6 @@ bool read_das_hdfhybrid(DAS & das, const string & filename,int32 sdfd, int32 fil
                 // original names even their original name includes special characters.  KY 2014-02-12
                 // The function to escape the special characters is moved to the libdap. So the handler just needs to pass the attribute values.
                 // KY 2023-10-5
-#if 0
-                at->append_attr(attr->getNewName(), "String" , (attr->getNewName()=="fullpath")?tempfinalstr:HDFCFUtil::escattr(tempfinalstr));
-#endif
                 at->append_attr(attr->getNewName(), "String" , tempfinalstr);
             }
             else {
@@ -1221,20 +1206,6 @@ void read_dds_use_eos2lib(DDS & dds, const string & filename,int32 sdfd,int32 fi
     }
 
 // leave this code block for performance comparison.
-#if 0
-    // first map HDF-EOS2 objects to DDS
-    if(true == read_dds_hdfeos2(dds, filename)){
-
-        //  Map non-EOS2 objects to DDS
-        if(true == read_dds_hdfhybrid(dds,filename))
-            return;
-    }
-
-    // Map HDF4 objects in pure HDF4 files to DDS
-    if(read_dds_hdfsp(dds, filename)){
-        return;
-    }
-#endif
 
     // Call the default mapping of HDF4 to DDS. It should never reach here.
     // We add this line to ensure the HDF4 objects mapped to DDS even if the above routines return false.
@@ -1310,10 +1281,6 @@ void parse_ecs_metadata(DAS &das,const string & metaname, const string &metadata
 
     if (arg.status() == false) {
         INFO_LOG("HDF-EOS parse error while processing a " + metadata  + " HDFEOS attribute. (2)");
-#if 0
-// for debugging
-                           << arg.error()->get_error_message() << endl;
-#endif
     }
 
     hdfeos_delete_buffer(buf);
@@ -1459,19 +1426,6 @@ int read_das_hdfeos2(DAS & das, const string & filename,int32 sdfd,int32 fileid,
     // MOD13C2's structMetadata has wrong values. It couldn't pass the parser. 
     // So we want to turn it off. KY 2010-8-10
     bool tempstrflag = false;
-
-#if 0
-    // AMSR_E may stop using "SCALE_FACTOR", so the following "if block" is empty. Still leave it here for future reference. KY 2022-06-16
-    // Product name(AMSR_E) that needs to change attribute from "SCALE FACTOR" to scale_factor etc. to follow the CF conventions
-    if (f->getSwaths().empty() == false) {
-        string temp_fname = basename(filename);
-        string temp_prod_prefix = "AMSR_E";
-        if ((temp_fname.size() > temp_prod_prefix.size()) && 
-            (0 == (temp_fname.compare(0,temp_prod_prefix.size(),temp_prod_prefix)))) {
-        }
-
-    }
-#endif
 
     // Obtain information to identify MEaSURES VIP. This product needs to be handled properly.
     bool gridname_change_valid_range = false;
@@ -1949,20 +1903,6 @@ void read_das_use_eos2lib(DAS & das, const string & filename,
 
 
 // Leave the original code that don't pass the file pointers.
-#if 0
-    // First map HDF-EOS2 attributes to DAS
-    if(true == read_das_hdfeos2(das, filename)){
-        
-        // Map non-EOS2 attributes to DAS
-        if (true == read_das_hdfhybrid(das,filename))
-            return;
-    }
-
-    // Map HDF4 attributes in pure HDF4 files to DAS
-    if(true == read_das_hdfsp(das, filename)){
-        return;
-    }
-#endif
 
     // Call the default mapping of HDF4 to DAS. It should never reach here.
     // We add this line to ensure the HDF4 attributes mapped to DAS even if the above routines return false.
@@ -2037,7 +1977,7 @@ bool read_das_hdfsp(DAS & das, const string & filename, int32 sdfd, int32 fileid
     // Define a file pointer
     HDFSP::File *f = nullptr;
     try {
-        // Obtain all the necesary information from HDF4 files.
+        // Obtain all the necessary information from HDF4 files.
         f = HDFSP::File::Read(filename.c_str(), sdfd,fileid);
     } 
     catch (HDFSP::Exception &e)
@@ -2106,7 +2046,7 @@ bool read_das_hdfsp(DAS & das, const string & filename, int32 sdfd, int32 fileid
         if((sp_attr->getName().compare(0, 12, "CoreMetadata" )== 0) ||
             (sp_attr->getName().compare(0, 12, "coremetadata" )== 0)){
 
-            // We assume that CoreMetadata.0, CoreMetadata.1, ..., CoreMetadata.n attribures
+            // We assume that CoreMetadata.0, CoreMetadata.1, ..., CoreMetadata.n attributes
             // are processed in the right order during HDFSP::Attribute vector iteration.
             // Otherwise, this won't work.
             string tempstring(sp_attr->getValue().begin(),sp_attr->getValue().end());
@@ -2136,7 +2076,7 @@ bool read_das_hdfsp(DAS & das, const string & filename, int32 sdfd, int32 fileid
 
                 string tempstring(sp_attr->getValue().begin(),sp_attr->getValue().end());
 
-                // Turn off TRMM "swath" verison 6 level 2 productsCERES  data since it may choke JAVA clients KY 2010-7-9
+                // Turn off TRMM "swath" version 6 level 2 productsCERES  data since it may choke JAVA clients KY 2010-7-9
                 if(f->getSPType() != TRMML2_V6 && 
                    f->getSPType() != CER_AVG && 
                    f->getSPType() != CER_ES4 && 
@@ -2147,7 +2087,7 @@ bool read_das_hdfsp(DAS & das, const string & filename, int32 sdfd, int32 fileid
             }
         }        
         else {
-            //  Process gloabal attributes
+            //  Process global attributes
             AttrTable *at = das.get_table("HDF_GLOBAL");
             if (!at)
                 at = das.add_table("HDF_GLOBAL", new AttrTable);
@@ -2190,7 +2130,7 @@ bool read_das_hdfsp(DAS & das, const string & filename, int32 sdfd, int32 fileid
         if (arg.status() == false) {
             ERROR_LOG("Parse error while processing a CoreMetadata attribute. (2)");
 #if 0
-        //        << arg.error()->get_error_message() << endl;
+           cerr<< arg.error()->get_error_message() << endl;
 #endif
         }
 
@@ -2213,9 +2153,6 @@ bool read_das_hdfsp(DAS & das, const string & filename, int32 sdfd, int32 fileid
         // Errors returned from here are ignored.
         if (arg.status() == false) {
             ERROR_LOG("Parse error while processing an ArchiveMetadata attribute. (2) ");
-#if 0
- //               << arg.error()->get_error_message() << endl;
-#endif
         }
 
         hdfeos_delete_buffer(buf);
@@ -2239,12 +2176,6 @@ bool read_das_hdfsp(DAS & das, const string & filename, int32 sdfd, int32 fileid
         }
 
         // Errors returned from here are ignored.
-#if 0
-        if (arg.status() == false) {
-            (*BESLog::TheLog())<< "Parse error while processing a StructMetadata attribute. (2)" << endl
-                << arg.error()->get_error_message() << endl;
-        }
-#endif
 
         hdfeos_delete_buffer(buf);
     }
@@ -2463,7 +2394,7 @@ bool read_das_hdfsp(DAS & das, const string & filename, int32 sdfd, int32 fileid
     HDFCFUtil::handle_merra_ceres_attrs_with_bes_keys(f,das,filename);
 
     // Check the EnableVdataDescAttr key. If this key is turned on, the handler-added attribute VDdescname and
-    // the attributes of vdata and vdata fields will be outputed to DAS. Otherwise, these attributes will
+    // the attributes of vdata and vdata fields will be output to DAS. Otherwise, these attributes will
     // not output to DAS. The key will be turned off by default to shorten the DAP output. KY 2012-09-18
     try {
         HDFCFUtil::handle_vdata_attrs_with_desc_key(f,das);
@@ -2491,7 +2422,7 @@ bool read_das_special_eos2(DAS &das,const string& filename,int32 sdfd,int32 file
     HDFSP::File *f = nullptr;
 
     try {
-        // Obtain all the necesary information from HDF4 files.
+        // Obtain all the necessary information from HDF4 files.
         f = HDFSP::File::Read(filename.c_str(), sdfd,fileid);
     } 
     catch (HDFSP::Exception &e)
@@ -2547,7 +2478,7 @@ bool read_das_special_eos2_core(DAS &das,const HDFSP::File* f,const string& file
 
             if (ecs_metadata == true) {
 
-                // We assume that CoreMetadata.0, CoreMetadata.1, ..., CoreMetadata.n attribures
+                // We assume that CoreMetadata.0, CoreMetadata.1, ..., CoreMetadata.n attributes
                 // are processed in the right order during HDFSP::Attribute vector iteration.
                 // Otherwise, this won't work.
                 string tempstring(attr->getValue().begin(),attr->getValue().end());
@@ -2566,7 +2497,7 @@ bool read_das_special_eos2_core(DAS &das,const HDFSP::File* f,const string& file
                 (attr->getName().compare(0, 14, "structmetadata" )== 0))
               ; // Ignore StructMetadata for performance
         else {
-            //  Process gloabal attributes
+            //  Process global attributes
             AttrTable *at = das.get_table("HDF_GLOBAL");
             if (!at)
                 at = das.add_table("HDF_GLOBAL", new AttrTable);
@@ -2608,10 +2539,6 @@ bool read_das_special_eos2_core(DAS &das,const HDFSP::File* f,const string& file
             // Errors returned from here are ignored.
             if (arg.status() == false) {
                 ERROR_LOG("Parse error while processing a CoreMetadata attribute. (2)");
-#if 0
-                //for debugging
-                << arg.error()->get_error_message() << endl;
-#endif
             }
     
             hdfeos_delete_buffer(buf);
@@ -3639,9 +3566,9 @@ int check_special_eosfile(const string & filename, string& grid_name,int32 sdfd)
             ret_val = 1;
 #if 0
         else {// Check if this is an HDF-EOS2 file but not using HDF-EOS2 at all.
-             // We turn off this for the time being because 
-             // 1) We need to make sure this is a grid file not swath or point file. 
-             // It will be time consuming to identify grids or swaths and hurts the performance for general case.    
+             // We turn off this for the time being because
+             // 1) We need to make sure this is a grid file not swath or point file.
+             // It will be time consuming to identify grids or swaths and hurts the performance for general case.
              // 2) No real NASA files exist. We will handle them later.
              // KY 2014-01-29
              ;
@@ -3650,7 +3577,7 @@ int check_special_eosfile(const string & filename, string& grid_name,int32 sdfd)
 
             // Go through the SDS object
             for (sds_index = 0; sds_index < n_sds; sds_index++) {
-        
+
                 sds_id = SDselect (sdid, sds_index);
                 if (sds_id == FAIL) {
                     SDend(sdid);
@@ -3668,8 +3595,8 @@ int check_special_eosfile(const string & filename, string& grid_name,int32 sdfd)
 
 
                 for (int dim_index = 0; dim_index<sds_rank; dim_index++) {
-            
-                    int32 sds_dimid = SDgetdimid(sds_id,dim_index);          
+
+                    int32 sds_dimid = SDgetdimid(sds_id,dim_index);
                     if(sds_dimid == FAIL) {
                         SDendaccess(sds_id);
                         SDend(sdid);
@@ -3696,6 +3623,7 @@ int check_special_eosfile(const string & filename, string& grid_name,int32 sdfd)
                 ret_val = 4;
         }
 #endif
+
     }
 
     return ret_val;
@@ -4182,7 +4110,7 @@ static void build_descriptions(DDS & dds, DAS & das,
 }
 
 // These two Functor classes are used to look for EOS attributes with certain
-// base names (is_named) and to accumulate values in in different hdf_attr
+// base names (is_named) and to accumulate values in different hdf_attr
 // objects with the same base names (accum_attr). These are used by
 // merge_split_eos_attributes() to do just that. Some HDF EOS attributes are
 // longer than HDF 4's 32,000 character limit. Those attributes are split up
@@ -4203,12 +4131,6 @@ struct accum_attr {
         // and assume that they are in order.
         BESDEBUG("h4",  "attr.name: " << attr.name << endl);
         if (attr.name.find(d_named) != string::npos) {
-#if 0
-            string stuff;
-            stuff.assign(attr.values.data(), attr.values.size());
-            cerr << "Attribute chunk: " << attr.name << endl;
-            cerr << stuff << endl;
-#endif
             accum.append(attr.values.number_type(), attr.values.data(),
                 attr.values.size());
             return accum;
@@ -4243,11 +4165,9 @@ merge_split_eos_attributes(vector < hdf_attr > &attr_vec,
                                 attributes, accum_attr(attr_name));
 
         // When things go south, check out the hdf_genvec...
-        // BEDEBUG seems not providing a way to handle the following debugging info.
-        // I can define a vector and call attributes.print(s_m), then use
-        // BESDEBUG to output the debugging info. The downside is that whether BESDEBUG 
-        // is called, a vector of s_m will always be generated and a chunk of memory is
-        // always used. So don't change this for the time being. KY 2012-09-13
+        // This uses DBG() instead of BESDEBUG: with BESDEBUG, the vector s_m would
+        // always be built (using memory) even when debugging is off, while DBG()
+        // compiles away unless DODS_DEBUG is defined. KY 2012-09-13
         DBG(vector < string > s_m;
             attributes.print(s_m);
             cerr << "Accum struct MD: (" << s_m.size() << ") "
@@ -4393,7 +4313,6 @@ static void Vgroup_descriptions(DDS & dds, DAS & das,
                 // TODO: Make this an exception? jhrg 8/19/11
                 // Don't make an exception. Possibly you will meet other valid tags. Need to know if it
                 // is worth to tackle this. KY 09/13/12
-                // cerr << "unknown tag: " << tag << " ref: " << ref << endl;
                 break;
             }// switch (tag) 
         } //     for (uint32 i = 0; i < vg->tags.size(); i++) 
@@ -4550,10 +4469,6 @@ void AddHDFAttr(DAS & das, const string & varname,
                 // tell lexer to scan attribute string
                 void *buf = hdfeos_string(attv[j].c_str());
 
-                // cerr << "About to print attributes to be parsed..." << endl;
-                // TODO: remove when done!
-                // cerr << "attv[" << j << "]" << endl << attv[j].c_str() << endl;
-
                 parser_arg arg(at);
                 // HDF-EOS attribute parsing is complex and some errors are
                 // tolerated. Thus, if the parser proper returns an error,
@@ -4564,8 +4479,6 @@ void AddHDFAttr(DAS & das, const string & varname,
                 //
                 // Also, HDF-EOS files should be read using the new HDF-EOS
                 // features and not this older parser. jhrg 8/18/11
-                //
-                // TODO: How to log (as opposed to using BESDEBUG)?
                 if (hdfeosparse(&arg) != 0){
                     hdfeos_delete_buffer(buf);
                     throw Error("HDF-EOS parse error while processing a " + container_name + " HDFEOS attribute.");
@@ -4581,15 +4494,6 @@ void AddHDFAttr(DAS & das, const string & varname,
             }
             else {
                 // Special characters are handled in libdap4. So the following code block is commented out. KY 2022-11-16
-#if 0
-                if (attrtype == "String")
-#ifdef ATTR_STRING_QUOTE_FIX
-                    attv[j] = escattr(attv[j]);
-                     
-#else
-                attv[j] = "\"" + escattr(attv[j]) + "\"";
-#endif
-#endif
 
                 if (atp->append_attr(hav[i].name, attrtype, attv[j]) == 0)
                     THROW(dhdferr_addattr);
@@ -4620,13 +4524,6 @@ void AddHDFAttr(DAS & das, const string & varname,
     for (int i = 0; i < (int) anv.size(); ++i) {        // for each annotation
         // Special characters are handled in libdap4. So the following code block is commented out. KY 2022-11-16
         an = anv[i];
-#if 0
-#ifdef ATTR_STRING_QUOTE_FIX
-        an = escattr(anv[i]);     // quote strings
-#else
-        an = "\"" + escattr(anv[i]) + "\"";     // quote strings
-#endif
-#endif
         if (atp->append_attr(string("HDF_ANNOT"), "String", an) == 0)
             THROW(dhdferr_addattr);
     }
@@ -5150,22 +5047,6 @@ void read_dmr_vlone_groups(D4Group *root_grp, int32 file_id, int32 sdfd, const s
         throw BESInternalError("Error in the check_eos2_grid(). ",__FILE__, __LINE__);
     }
 //HDF-EOS2 DEBUG
-#if 0
-for(const auto& eg:eos2_grid_lls) {
-    cout<<"grid name: "<<eg.grid_name <<endl;
-if (eg.oned_latlon==true) 
-    cout<<"1d latlon "<<endl;
-else
-    cout<<"2d latlon "<<endl;
-    cout<<"xdim: "<< eg.xdim <<endl;
-    cout<<"ydim: "<< eg.ydim <<endl;
-}
-for(const auto& eg:eos2_grids_info) {
-    cout<<"eg.proj_code:  "<< eg.projcode << endl;
-
-
-}
-#endif
 #endif
     
     ref_array.resize(num_lonevg);
@@ -5284,35 +5165,6 @@ bool reserved_vgroups(const vector<char>& vgroup_class) {
   return false;
 
 }
-
-#if 0
-void vgroup_convert_sds_objects(int32 vgroup_id, int32 file_id, int32 sdfd, D4Group *d4g, const string &filename) {
-
-    int num_gobjects = 0; 
-    int32 obj_tag = 0; 
-    int32 obj_ref = 0;
-
-    num_gobjects = Vntagrefs(vgroup_id);
-    if (num_gobjects == FAIL) {
-        close_vgroup_fileids(file_id,sdfd,vgroup_id); 
-        throw BESInternalError("Error in obtaining vgroup class name.",__FILE__, __LINE__);
-    }
-
-    for( int i = 0;i<num_gobjects;i++) { 
-            
-        if (Vgettagref(vgroup_id,i,&obj_tag,&obj_ref)==FAIL) {
-            close_vgroup_fileids(file_id,sdfd,vgroup_id); 
-            throw BESInternalError("Fail to obtain object tag and ref. of Vgroup members.",__FILE__, __LINE__);
-        }
- 
-        if (obj_tag == DFTAG_NDG || obj_tag == DFTAG_SDG) {
-            convert_sds(file_id, sdfd,vgroup_id, obj_ref, d4g,filename);
-        }
-    }
-
-}
-#endif
-
 
 void convert_vgroup_objects(int32 vgroup_id,int32 file_id,int32 sdfd,D4Group *d4g,D4Group *root_grp, const string &vgroupname, const string& filename, bool is_eos2_grid, bool is_eos2_grid_cf_mapping, short  special_eos2_handling) {
     BESDEBUG("h4"," Start convert_vgroup_objects"<<endl);
@@ -5794,7 +5646,7 @@ void convert_sds(int32 file_id, int32 sdfd, int32 vgroup_id, int32 obj_ref, D4Gr
     if (is_eos2_grid) {
 
         // If this SDS belongs to an HDF-EOS2 grid. We need to add the coordinates attributes to ensure the CF tools 
-        // to correctly display the data. Not absolutely necessary but highly desireable and useful for end users. 
+        // to correctly display the data. Not absolutely necessary but highly desirable and useful for end users. 
         // So add it.
         string d4_grp_path = d4g->FQN();
     
@@ -6059,7 +5911,7 @@ print_dap4_attr(int32 type, int loc, void *vals)
             rep << showpoint;
             // setprecision seeme to cause the one-bit error when 
             // converting from float to string. Watch whether this
-            // is an isue.
+            // is an issue.
             rep << setprecision(10);
             rep << *(gp.fp+loc);
             string tmp_rep_str = rep.str();
@@ -6672,9 +6524,6 @@ void add_ps_cf_grid_mapping_attrs(libdap::BaseType *var, const eos2_grid_info_t 
     // CF: straight_vertical_longitude_from_pole
     add_var_dap4_attr(var,"straight_vertical_longitude_from_pole", attr_float64_c, s_vert_lon_pole.str());
     // Not using to_string here because it adds trailing zeros at the end. 
-#if 0
-    add_var_dap4_attr(var,"straight_vertical_longitude_from_pole", attr_float64_c, to_string(vert_lon_pole));
-#endif
 
     ostringstream s_lat_true_scale;
     s_lat_true_scale << lat_true_scale;
@@ -6786,11 +6635,6 @@ bool add_sp_hdf4_trmm_info(D4Group *d4_grp, const string& filename, const D4Attr
         auto ar_lat_unique = make_unique<HDFDMRArray_SPLL>(filename, lat_start, lat_res, lat_name,ar_bt_lat);
         auto ar_lat = ar_lat_unique.release();
 
-#if 0
-        auto ar_lat_unique = make_unique<HDFArray>(lat_name,filename,ar_bt_lat);
-        auto ar_lat = ar_lat_unique.release();
-#endif
-    
         // Dimensions
         ar_lat->append_dim_ll(lat_size,lat_name);
         dims_transform_to_dap4(ar_lat,d4_grp,true);
@@ -6798,32 +6642,6 @@ bool add_sp_hdf4_trmm_info(D4Group *d4_grp, const string& filename, const D4Attr
         // Attributes
         add_var_dap4_attr(ar_lat,"units",attr_str_c,"degrees_north");
     
-#if 0
-        // Retrieve lat/lon starting point and step information.
-        string grid_header_value = d4_attr->value(0);
-        int lat_size_gh = 0;
-        int lon_size_gh = 0;
-        float lat_start = 0;
-        float lon_start = 0;
-        float lat_res = 0;
-        float lon_res = 0;
-        
-        vector<char> grid_header_value_vc(grid_header_value.begin(),grid_header_value.end());
-        HDFCFUtil::parser_trmm_v7_gridheader(grid_header_value_vc,lat_size_gh,lon_size_gh,
-                                         lat_start,lon_start,lat_res,lon_res,false);
-
-        if(lat_size != lat_size_gh || lon_size != lon_size_gh) {
-            err_msg = "Either the latitude size is not the same as the size retrieved from the gridheader";
-            err_msg = " or the longitude size is not the same as the size retrieved from the gridheader\n";
-            err_msg = "The lat_size is " + to_string(lat_size) + '\n';
-            err_msg = "The lat_size retrieved from the header is " + to_string(lat_size_gh) + '\n';
-            err_msg = "The lon_size is " + to_string(lon_size) + '\n';
-            err_msg = "The lon_size retrieved from the header is " + to_string(lon_size_gh) + '\n';
-            ret_value = false;
-            
-        }
-#endif
-
         // Add special HDF4 latlon predefined attribute sp_h4_ll that includes the lat name.
         string sp_h4_value = "lat " + to_string(lat_start) + ' '+to_string(lat_res);
         add_var_dap4_attr(ar_lat,"sp_h4_ll",attr_str_c,sp_h4_value);
@@ -6836,10 +6654,6 @@ bool add_sp_hdf4_trmm_info(D4Group *d4_grp, const string& filename, const D4Attr
         auto ar_lon_unique = make_unique<HDFDMRArray_SPLL>(filename,  lon_start,lon_res, lon_name,ar_bt_lon);
         auto ar_lon = ar_lon_unique.release();
 
-#if 0
-        auto ar_lon_unique = make_unique<HDFArray>(lon_name,filename,ar_bt_lon);
-        auto ar_lon = ar_lon_unique.release();
-#endif
         ar_lon->append_dim_ll(lon_size,lon_name);
         dims_transform_to_dap4(ar_lon,d4_grp,true);
 

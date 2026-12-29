@@ -13,14 +13,14 @@ What's new for Hyrax 1.16.3
 CF option:
 1. Enhance the support of handling HDF-EOS2 swath multiple dimension map pairs.
 The enhancement includes the support of multiple swaths.
-This fix solves the MOD09/MYD09 issue docoumented in HFRHANDLER-332.
+This fix solves the MOD09/MYD09 issue documented in HFRHANDLER-332.
 
 Note for this enhancement:
 1) Limitations
   (1) The Latitude and Longitude must be 2 dimensional arrays.
   (2) The number of dimension maps must be an even number in a swath.
   (3) The handling of MODIS level 1B is still kept as the old way.
-  (4) When there is a one pair of dimension maps in a swath and the
+  (4) When there is one pair of dimension maps in a swath and
       the geo-dimensions defined in the dimension maps are only used
       by 2-D Latitude and Longitude fields, we still keep the old way.
 
@@ -163,7 +163,7 @@ Updated for version 3.12.1(April 29 2016, Hyrax 1.13.1))
      (1) Remove the character dot(.) when the _FillValue is NaN.
      In the previous version, the character dot(.) was added at the end of NaN. This prevents the NetCDF Java clients to access the DAS. 
      (2) Correct the (0,360) longitude value when the HDF-EOS2 EnableEOSGeoCacheFile is turned on. 
-     Some HDF-EOS2 products make the longitude range from 0 to 360. When the HDF-EOS2 lat/lon cache is on, the longtiude values were not retrieved
+     Some HDF-EOS2 products make the longitude range from 0 to 360. When the HDF-EOS2 lat/lon cache is on, the longitude values were not retrieved
      correctly in the previous versions. This was discovered by testing an AMSR-E product when updating the testsuite for the handler.
   
   [Known Issues]
@@ -178,7 +178,7 @@ Updated for version 3.12.1(April 29 2016, Hyrax 1.13.1))
      the handler just documents this as an known issue. 
 
   2) Note for version 3.12.0: no new features or bug fixes for version 3.12.0. Only several warnings are removed. 
-  The version was accidently bumped from 3.11.7 to 3.12.0.
+  The version was accidentally bumped from 3.11.7 to 3.12.0.
   
 Updated for version 3.11.7 (15 September 2015,Hyrax 1.13.0,1.12.2,1.12.1)
   New Features:
@@ -565,7 +565,7 @@ product cannot be handled.)
 6.3 Non-printable vdata (unsigned) character type data will not appear in DAS.
  If vdata char type column has a non-printable value like '\\005', it will not 
  appear in DAS when vdata is mapped to attribute because the BES key, 
- H4.EnableVdata_toAttr, is enabled. See the file USAGE for the usage of the key.
+ H4.EnableVdata_to_Attr, is enabled. See the file USAGE for the usage of the key.
 
 6.4 Vdata with string type is handled in character-by-character basis in 2D 
 array. 

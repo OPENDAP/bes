@@ -261,28 +261,6 @@ HE5Checker::set_grids_missing_pixreg_orig(HE5Parser* p) const
     BESDEBUG("h5", "HE5Checker::set_missing_values(Grid Size=" 
          << p->grid_list.size() << ")" << endl);
     for(auto &g: p->grid_list) {
-#if 0 
-// Unnecessary 
-        unsigned int j = 0;
-        for(j=0; j < g.dim_list.size(); j++) {
-            HE5Dim d = g.dim_list.at(j);
-            cout << "Grid Dim Name=" << d.name;
-            cout << " Size=" << d.size << endl;
-        }
-        for(j=0; j < g.data_var_list.size(); j++) {
-            HE5Var v = g.data_var_list.at(j);
-            unsigned int k = 0;
-            for(k=0; k < v.dim_list.size(); k++) {
-                HE5Dim d = v.dim_list.at(k);
-                cout << "Grid Var Dim Name=" << d.name << endl;
-            }
-        }
-        if(g.projection == -1){
-            flag = true;
-            "h5", "Grid projection is not set or the projection code is wrong. Name=" << g.name
-                 << endl;
-        }
-#endif
 
         if (HE5_HDFE_MISSING == g.pixelregistration) 
             g.pixelregistration = HE5_HDFE_CENTER;

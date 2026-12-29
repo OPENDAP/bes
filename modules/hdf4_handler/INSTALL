@@ -1,8 +1,8 @@
 Installing the HDF4 handler for the OPeNDAP server.
 
-Hyrax 1.13.2 to 1.16.5
+Hyrax 1.13.2 and later
 
-Since the hyrax 1.13.2, HDF5 handler is just treated as a BES module. A standalone
+Since Hyrax 1.13.2, the HDF4 handler is just treated as a BES module. A standalone
 RPM and library is not necessary. Please check the INSTALL under the BES on how
 to install the BES including the HDF4 and HDF5 handlers.
 
@@ -31,7 +31,7 @@ before reporting problems. Thanks.
     Red Hat or CentOS) it was necessary to build HDF4. To do so I ran
     configure as './configure --with-pic --disable-fortran --disable-netcdf'
 
-   If hdf4_handler reports an error  or  fileout_nectdf module dumps an netcdf 
+   If hdf4_handler reports an error or the fileout_netcdf module dumps a netCDF
    file with size 0, please configure and build the HDF4 library with
    './configure --with-pic --disable-netcdf' option.
 
@@ -74,7 +74,7 @@ before reporting problems. Thanks.
    Type `./configure' at the system prompt. On some systems you may have to
    type `sh configure.' If you want this part of the server to install
    someplace other than /usr/local/bin, use --prefix to change the prefix
-   from the default "/use/local/."
+   from the default "/usr/local/."
 
 2. Type `make' to build the HDF4 handler.
 
@@ -95,9 +95,9 @@ before reporting problems. Thanks.
 5. If you want to build your own RPM using '--with-hdfeos2' option, please 
    refer to hdf4_handler.spec.cf file.
 
-6. Building from Our SVN Repository
+6. Building from Our Git Repository
 
-  If you are building from a SVN checkout, run 'autoreconf --verbose'
+  If you are building from a Git checkout, run 'autoreconf --verbose'
   before './configure; make'. If you try to run autoconf, etc., by
   hand and wind up with build files that don't work, use 'autoreconf
   --force --install --verbose'. Once autoreconf has made the configure
@@ -107,8 +107,7 @@ before reporting problems. Thanks.
 7. Optional Testing
   
   After you build the handler with 'make' command, you can test the build
-  with 'make check'. 'make check' may fail due to the double escaping bug in 
-  libdap. (See https://scm.opendap.org/trac/ticket/2016)
+  with 'make check'.
 
 7.1 If you want to test generic handler with sample files in the testsuite,
 please follow the steps below.
@@ -117,7 +116,7 @@ please follow the steps below.
 
 7.1.2 Change the bes.conf.in file so that it can have EnableCF=true.
 
- %cp bes-testsuite/bes.conf.with_hdfeos2.in bes-testsuite/bes.conf.in
+ %cp bes-testsuite/bes.with_hdfeos2.conf.in bes-testsuite/bes.conf.in
 
 7.1.3 Change the autotest script file so that it can compare outputs against
  a  different set of expected outputs.
@@ -125,7 +124,7 @@ please follow the steps below.
   %cp bes-testsuite/hdf4_handlerTest.cf.at \
       bes-testsuite/hdf4_handlerTest.at
 
-7.1.4 Confgiure, build, and test.
+7.1.4 Configure, build, and test.
 
   %./configure --with-hdf4=/hdfdap/local && make && make check
 
@@ -174,7 +173,7 @@ follow the steps below.
 REQUIREMENTS
 
   o You need the libdap library version 3.13.1 to build and install this
-    software. If you're using Linux, this means either building form source
+    software. If you're using Linux, this means either building from source
     or using the libdap and libdap-devel RPM packages.
 
   o If you're planning on using this with the OPeNDAP 4 Data Server (Hyrax),
@@ -192,12 +191,12 @@ REQUIREMENTS
 
 NOTES
 
-  o This handler uses a configuration parameter, set in the bes.conf file, to
-    control where copies of some metadata objects built by the server are 
-    cached. By default this cache is in /tmp - you are encouraged to change
-    that. Set the location using the 'HDF4.CacheDir' parameter. For example,
-    if you have set the BES.CacheDir parameter to /var/run/bes/cache you might
-    set HDF4.CacheDir to /var/run/bes/hdf4_cache. 
+  o This handler uses configuration parameters, set in the h4.conf file, to
+    control where some objects built by the server are cached. The
+    latitude/longitude cache is set with the 'HDF4.Cache.latlon.path',
+    'HDF4.Cache.latlon.prefix' and 'HDF4.Cache.latlon.size' parameters, and
+    the metadata cache with the 'H4.Cache.metadata.path' parameter. The
+    examples in h4.conf use /tmp - you are encouraged to change that.
 
   o DEBUGGING AIDS
 
@@ -206,17 +205,16 @@ NOTES
 
     - DBG: simple program instrumentation -- see the file debug.h distributed
       with libdap (which is installed in the libdap header directory; use
-      'config-libdap --cflags' and look at the value if -I).
+      'dap-config --cflags' and look at the value of -I).
 
     - DBG2: more elaborate program instrumentation -- by convention this is
-      used for output that is half a page or more, while DEBUG is used for
+      used for output that is half a page or more, while DBG is used for
       single line output.
 
-    - To build with program instrumentation use `--enable-debug=<level>'
-      where <level> is 1 or 2.
+    - To turn on DBG output in a source file, define DODS_DEBUG (and
+      DODS_DEBUG2 for DBG2) before libdap's debug.h is included in that file.
+      By default, DBG and DBG2 are *not* enabled.
 
-    - By default, both debug and dbnew are *not* enabled. Thus, if you want
-      to build a straight version of the libraries and test code, use
-      `./configure'. If you want the extra features, use:
-
-      ./configure --enable-dbnew --enable-debug=2
+    - The handler also uses BESDEBUG() with the debug context "h4". Start
+      the BES with, for example, besctl start -d "cerr,h4" to see these
+      messages.

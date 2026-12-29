@@ -80,7 +80,7 @@ libhdf5_module_la_LDFLAGS = $(AM_LDFLAGS) -avoid-version -module
 libhdf5_module_la_LIBADD = $(LIBADD)
 
 EXTRA_DIST = he5das.yy he5dds.yy he5das.lex he5dds.lex OSX_Resources \
-	data data.nasa COPYING h5.conf.in test.nasa.sh
+	data  COPYING h5.conf.in test.nasa.sh
 
 if !DAP_BUILTIN_MODULES
 EXTRA_DIST += hdf5_handler.spec

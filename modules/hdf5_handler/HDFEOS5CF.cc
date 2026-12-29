@@ -360,60 +360,6 @@ void EOS5File::Handle_Unsupported_Others(bool include_attr)
 {
 
     remove_netCDF_internal_attributes(include_attr);
-#if 0
-    if(true == include_attr) {
-        for (auto irv = this->vars.begin();
-             irv != this->vars.end(); ++irv) {
-                for (auto ira = (*irv)->attrs.begin();
-                     ira != (*irv)->attrs.end();) {
-                    if((*ira)->name == "CLASS") {
-                        string class_value = Retrieve_Str_Attr_Value(*ira,(*irv)->fullpath);
-
-                        // Compare the attribute "CLASS" value with "DIMENSION_SCALE". We only compare the string with the size of
-                        // "DIMENSION_SCALE", which is 15.
-                        if (0 == class_value.compare(0,15,"DIMENSION_SCALE")) {
-                            delete((*ira));
-                            ira = (*irv)->attrs.erase(ira);
-                        }
-#if 0
-                        else if(1) {// Add a BES key,also delete
-
-                        }
-#endif
-                        else {
-                            ++ira;
-                        }
-                    }
-                    //else if((*ira)->name == "NAME" && 1) {// Add a BES Key later if necessary
-                    else if((*ira)->name == "NAME") {// Add a BES Key 
-                        string name_value = Retrieve_Str_Attr_Value(*ira,(*irv)->fullpath);
-                        if( 0 == name_value.compare(0,(*irv)->name.size(),(*irv)->name)) {
-                            delete((*ira));
-                            ira =(*irv)->attrs.erase(ira);
-                        }
-                        else {
-                            string netcdf_dim_mark= "This is a netCDF dimension but not a netCDF variable";
-                            if( 0 == name_value.compare(0,netcdf_dim_mark.size(),netcdf_dim_mark)) {
-                                delete((*ira));
-                                ira =(*irv)->attrs.erase(ira);
-                            }
-                            else {
-                                ++ira;
-                            }
-                        }
-
-                    }
-                    else if((*ira)->name == "_Netcdf4Dimid") {
-                        delete((*ira));
-                        ira =(*irv)->attrs.erase(ira);
-                    }
-
-                    else {
-                        ++ira;
-                    }
-                }
-            }
-#endif
     if(true == include_attr) {
         for (auto irv = this->cvars.begin(); irv != this->cvars.end(); ++irv) {
             for (auto ira = (*irv)->attrs.begin(); ira != (*irv)->attrs.end();) {
@@ -435,23 +381,6 @@ void EOS5File::Handle_Unsupported_Others(bool include_attr)
                     delete(*ira);
                     ira=(*irv)->attrs.erase(ira);
                     //"NAME" attribute causes the file netCDF-4 failed.
-#if 0
-                    string name_value = Retrieve_Str_Attr_Value(*ira,(*irv)->fullpath);
-                    if( 0 == name_value.compare(0,(*irv)->name.size(),(*irv)->name)) {
-                        delete(*ira);
-                        ira =(*irv)->attrs.erase(ira);
-                    }
-                    else {
-                        string netcdf_dim_mark= "This is a netCDF dimension but not a netCDF variable";
-                        if( 0 == name_value.compare(0,netcdf_dim_mark.size(),netcdf_dim_mark)) {
-                            delete(*ira);
-                            ira =(*irv)->attrs.erase(ira);
-                        }
-                        else {
-                            ++ira;
-                        }
-                    }
-#endif
                 }
                 else if((*ira)->name == "_Netcdf4Dimid") {
                     delete(*ira);
@@ -474,28 +403,6 @@ void EOS5File::Handle_Unsupported_Others(bool include_attr)
 
         // netCDF Java lifts the string size restriction for attributes. So comment out for the time being. KY 2018/08/10
         if (true == HDF5RequestHandler::get_drop_long_string()) {
-#if 0
-            for (auto ira = this->root_attrs.begin(); ira != this->root_attrs.end(); ++ira) {
-                if (H5FSTRING == (*ira)->dtype || H5VSTRING == (*ira)->dtype) {
-                    if ((*ira)->getBufSize() > NC_JAVA_STR_SIZE_LIMIT) {
-                        this->add_ignored_droplongstr_hdr();
-                        this->add_ignored_grp_longstr_info("/", (*ira)->name);
-                    }
-                }
-            }
-
-            for (auto irg = this->groups.begin(); irg != this->groups.end(); ++irg) {
-                for (auto ira = (*irg)->attrs.begin(); ira != (*irg)->attrs.end(); ++ira) {
-                    if (H5FSTRING == (*ira)->dtype || H5VSTRING == (*ira)->dtype) {
-                        if ((*ira)->getBufSize() > NC_JAVA_STR_SIZE_LIMIT) {
-                            this->add_ignored_droplongstr_hdr();
-                            this->add_ignored_grp_longstr_info((*irg)->path, (*ira)->name);
-                        }
-                    }
-
-                }
-            }
-#endif
             for (auto irv = this->vars.begin(); irv != this->vars.end(); ++irv) {
                 if (true == Check_DropLongStr((*irv), nullptr)) {
                     string ecsmeta_grp = "/HDFEOS INFORMATION";
@@ -506,25 +413,7 @@ void EOS5File::Handle_Unsupported_Others(bool include_attr)
                         this->add_ignored_var_longstr_info((*irv), nullptr);
                     }
                 }
-#if 0
-                for (auto ira = (*irv)->attrs.begin(); ira != (*irv)->attrs.end(); ++ira) {
-                    if (true == Check_DropLongStr((*irv), (*ira))) {
-                        this->add_ignored_droplongstr_hdr();
-                        this->add_ignored_var_longstr_info((*irv), (*ira));
-                    }
-                }
-#endif
             }
-#if 0
-            for (auto irv = this->cvars.begin(); irv != this->cvars.end(); ++irv) {
-                for (auto ira = (*irv)->attrs.begin(); ira != (*irv)->attrs.end(); ++ira) {
-                    if (true == Check_DropLongStr((*irv), (*ira))) {
-                        this->add_ignored_droplongstr_hdr();
-                        this->add_ignored_var_longstr_info((*irv), (*ira));
-                    }
-                }
-            }
-#endif
         }
     }
 
@@ -746,11 +635,6 @@ void EOS5File:: Adjust_EOS5DimSize_List(vector<HE5Dim>& eos5objdimlist,const vec
         if(updated_dimlist.size() == eos5objdimlist.size())// Finish updating the eos5objdimlist
             break;
     }
-#if 0
-for(unsigned int k = 0; k <eos5objdimlist.size();k++) {
-    cerr<<"eos5 obj dim name is "<<eos5objdimlist[k].name << " Size is "<< eos5objdimlist[k].size << endl;
-}
-#endif
 }
 
 
@@ -1010,92 +894,6 @@ void EOS5File::Add_EOS5File_Info(HE5Parser * strmeta_info, bool grids_mllcv)
     } // "for(int i=0; i < strmeta_info->za_list.size(); i++)"
 
 // Debugging info,leave it here. They are very useful.
-#if 0
-    for (auto irg = this->eos5cfgrids.begin();
-        irg != this->eos5cfgrids.end(); ++irg) {
-
-        cerr<<"grid name "<<(*irg)->name <<endl;
-        cerr<<"eos5_pixelreg"<<(*irg)->eos5_pixelreg <<endl;
-        cerr<<"eos5_origin"<<(*irg)->eos5_pixelreg <<endl;
-        cerr<<"point_lower "<<(*irg)->point_lower <<endl;
-        cerr<<"xdimsize "<<(*irg)->xdimsize <<endl;
-
-        if((*irg)->has_g2dlatlon) cerr<<"has g2dlatlon"<<endl;
-        if((*irg)->has_2dlatlon) cerr<<"has 2dlatlon"<<endl;
-        if((*irg)->has_1dlatlon) cerr<<"has 1dlatlon"<<endl;
-        if((*irg)->has_nolatlon) cerr<<"has no latlon" <<endl;
-        if(this->grids_multi_latloncvs) cerr<<"having multiple lat/lon from structmeta" <<endl;
-        else cerr<<"no multiple lat/lon from structmeta" <<endl;
-
-// Dimension names
-        "h5","number of dimensions "<<(*irg)->dimnames.size() <<endl;
-        for (auto irv = (*irg)->dimnames.begin();
-            irv != (*irg)->dimnames.end(); ++irv)
-        cerr<<"dim names" <<*irv <<endl;
-
-// mapping size to name
-        for (auto im1 = (*irg)->dimsizes_to_dimnames.begin();
-            im1 !=(*irg)->dimsizes_to_dimnames.end();++im1) {
-            cerr<<"size to name "<< (int)((*im1).first) <<"=> "<<(*im1).second <<endl;
-        }
-
-// mapping dime names to 1d varname
-        for (auto im2 = (*irg)->dnames_to_1dvnames.begin();
-            im2 !=(*irg)->dnames_to_1dvnames.end();++im2) {
-            cerr<<"dimanme to 1d var name "<< (*im2).first <<"=> "<<(*im2).second <<endl;
-        }
-    }
-
-//Swath
-    for (auto irg = this->eos5cfswaths.begin();
-        irg != this->eos5cfswaths.end(); ++irg) {
-
-        cerr<<"swath name "<<(*irg)->name <<endl;
-        if((*irg)->has_nolatlon) cerr<<"has no latlon" <<endl;
-        if((*irg)->has_1dlatlon) cerr<<"has 1dlatlon"<<endl;
-        if((*irg)->has_2dlatlon) cerr<<"has 2dlatlon"<<endl;
-
-// Dimension names
-        for (auto irv = (*irg)->dimnames.begin();
-            irv != (*irg)->dimnames.end(); ++irv)
-        cerr<<"dim names" <<*irv <<endl;
-
-// mapping size to name
-        for (auto im1 = (*irg)->dimsizes_to_dimnames.begin();
-            im1 !=(*irg)->dimsizes_to_dimnames.end();++im1) {
-            cerr<<"size to name "<< (int)((*im1).first) <<"=> "<<(*im1).second <<endl;
-        }
-
-// mapping dime names to 1d varname
-        for (auto im2 = (*irg)->dnames_to_geo1dvnames.begin();
-            im2 !=(*irg)->dnames_to_geo1dvnames.end();++im2) {
-            cerr<<"dimname to 1d varname "<< (*im2).first <<"=> "<<(*im2).second <<endl;
-        }
-    }
-
-    for (auto irg = this->eos5cfzas.begin();
-        irg != this->eos5cfzas.end(); ++irg) {
-
-        cerr<<"za name now"<<(*irg)->name <<endl;
-
-// Dimension names
-        for (auto irv = (*irg)->dimnames.begin();
-            irv != (*irg)->dimnames.end(); ++irv)
-        cerr<<"dim names" <<*irv <<endl;
-
-// mapping size to name
-        for (auto im1 = (*irg)->dimsizes_to_dimnames.begin();
-            im1 !=(*irg)->dimsizes_to_dimnames.end();++im1) {
-            cerr<<"size to name "<< (int)((*im1).first) <<"=> "<<(*im1).second <<endl;
-        }
-
-// mapping dime names to 1d varname
-        for (auto im2 = (*irg)->dnames_to_1dvnames.begin();
-            im2 !=(*irg)->dnames_to_1dvnames.end();++im2) {
-            cerr<<"dimname to 1d varname "<< (*im2).first <<"=> "<<(*im2).second <<endl;
-        }
-    }
-#endif 
 
 }
 
@@ -1249,10 +1047,6 @@ void EOS5File::Obtain_Var_NewName(Var *var) const
     case GRID: {
         eos5typestr = "/GRIDS/";
         string eos5_groupname = Obtain_Var_EOS5Type_GroupName(var, vartype);
-#if 0
-        // var->newname = ((1 == num_grids)?var->name:
-        //  eos5typestr + eos5_groupname + fslash_str + var->name);
-#endif
         var->newname = eos5typestr + eos5_groupname + fslash_str + var->name;
     }
         break;
@@ -1260,20 +1054,12 @@ void EOS5File::Obtain_Var_NewName(Var *var) const
     case SWATH: {
         eos5typestr = "/SWATHS/";
         string eos5_groupname = Obtain_Var_EOS5Type_GroupName(var, vartype);
-#if 0
-        //  var->newname = ((1 == num_swaths)?var->name:
-        //  eos5typestr + eos5_groupname + fslash_str + var->name);
-#endif
         var->newname = eos5typestr + eos5_groupname + fslash_str + var->name;
     }
         break;
     case ZA: {
         eos5typestr = "/ZAS/";
         string eos5_groupname = Obtain_Var_EOS5Type_GroupName(var, vartype);
-#if 0
-        //  var->newname = ((1 == num_zas)?var->name:
-        //  eos5typestr + eos5_groupname + fslash_str + var->name);
-#endif
         var->newname = eos5typestr + eos5_groupname + fslash_str + var->name;
     }
         break;
@@ -1314,19 +1100,13 @@ EOS5Type EOS5File::Get_Var_EOS5_Type(const Var* var) const
 
 }
 
-// Add dimension information from the parseing info.
+// Add dimension information from the parsing info.
 void EOS5File::Add_Dim_Name(HE5Parser *strmeta_info) 
 {
 
     BESDEBUG("h5", "Coming to Add_Dim_Name"<<endl);
     for (const auto &var:this->vars) {
         Obtain_Var_Dims(var, strmeta_info);
-#if 0
-        for (auto ird = (*irv)->dims.begin();
-            ird != (*irv)->dims.end();++ird) {
-            cerr<<"dim name right after change "<<(*ird)->newname <<endl;
-        }
-#endif
 
     }
 }
@@ -1777,11 +1557,6 @@ void EOS5File::Handle_CVar()
     // If this file is augmented.
     bool is_augmented = Check_Augmentation_Status();
 
-#if 0
-    if(is_augmented) cerr<<"The file is augmented "<<endl;
-    else cerr<<"The file is not augmented "<<endl;
-#endif
-
     // Handle coordinate variables for grids.
     if (this->eos5cfgrids.empty() == false)
         Handle_Grid_CVar(is_augmented);
@@ -1789,17 +1564,6 @@ void EOS5File::Handle_CVar()
         Handle_Swath_CVar(is_augmented);
     if (this->eos5cfzas.empty() == false) 
         Handle_Za_CVar(is_augmented);
-
-#if 0
-    for (auto irv = this->cvars.begin();
-        irv != this->cvars.end(); irv++) {
-        cerr<<"EOS5CVar name "<<(*irv)->name <<endl;
-        cerr<<"EOS5CVar dimension name "<< (*irv)->cfdimname <<endl;
-        cerr<<"EOS5CVar new name "<<(*irv)->newname <<endl;
-        cerr<<"EOS5CVar type is  "<<(*irv)->cvartype <<endl;
-//cerr<<"EOS5CVar dtype is "<<(*irv)->dtype <<endl;
-    }
-#endif
 
 }
 
@@ -1867,11 +1631,6 @@ bool EOS5File::Check_Augmentation_Status() const
 
     int total_num_eos5grp = this->eos5cfgrids.size() + this->eos5cfswaths.size() + this->eos5cfzas.size();
 
-#if 0
-//cerr<< "total_num_eos5grp "<<total_num_eos5grp <<endl;
-//"h5","num_aug_eos5grp "<< num_aug_eos5grp <<endl;
-#endif 
-
     if (num_aug_eos5grp == total_num_eos5grp) aug_status = true;
     return aug_status;
 
@@ -1879,34 +1638,6 @@ bool EOS5File::Check_Augmentation_Status() const
 
 // This method is not used. Still keep it now since it may be useful in the future. KY 2012-3-09
 // Don't remove the #if 0 #endif block. 
-#if 0
-bool EOS5File::Check_Augmented_Var_Attrs(Var *var)  {
-
-    // We will check whether the attribute "CLASS" and the attribute "REFERENCE_LIST" exist.
-    // For the attribute "CLASS", we would like to check if the value is "DIMENSION_SCALE".
-    bool has_dimscale_class = false;
-    bool has_reflist = false;
-    for (auto ira = var->attrs.begin(); ira != var->attrs.end(); ++ira) {
-        if ("CLASS" == (*ira)->name) {
-            Retrieve_H5_Attr_Value(*ira,var->fullpath);
-            string class_value((*ira)->value.begin(),(*ira)->value.end());
-            if ("DIMENSION_SCALE"==class_value)
-            has_dimscale_class = true;
-        }
-
-        if ("REFERENCE_LIST" == (*ira)->name)
-        has_reflist = true;
-        if (true == has_reflist && true == has_dimscale_class)
-        break;
-    }
-
-    if (true == has_reflist && true == has_dimscale_class)
-    return true;
-    else
-    return false;
-
-}
-#endif
 
 // Check if the variable candidate exists for the augmented case.
 // The augmented variables have path like /HDFEOS/GRIDS/HIRDLS/nTimes
@@ -2118,10 +1849,6 @@ void EOS5File::Handle_Single_Nonaugment_Grid_CVar(EOS5CFGrid* cfgrid)
     bool use_own_latlon = false;
     if (true == cfgrid->has_1dlatlon)
         use_own_latlon = Handle_Single_Nonaugment_Grid_CVar_OwnLatLon(cfgrid, tempvardimnamelist);
-#if 0
-    if(use_own_latlon) "h5","using 1D latlon"<<endl;
-    else "h5","use_own_latlon is false "<<endl;
-#endif
 
     if (false == use_own_latlon) {
         bool use_eos5_latlon = false;
@@ -2226,11 +1953,6 @@ bool EOS5File::Handle_Single_Nonaugment_Grid_CVar_OwnLatLon(const EOS5CFGrid *cf
 
     }
 
-#if 0
-    for (its = tempvardimnamelist.begin(); its != tempvardimnamelist.end(); ++its)
-    "h5","tempvardim "<<*its <<endl;
-#endif
-
     return (find_latydim == true && find_lonxdim == true);
 }
 
@@ -2245,11 +1967,6 @@ bool EOS5File::Handle_Single_Nonaugment_Grid_CVar_EOS5LatLon(const EOS5CFGrid *c
     bool find_ydim = false;
     bool find_xdim = false;
     set<string>::iterator its;
-
-#if 0
-    for (its = tempvardimnamelist.begin(); its != tempvardimnamelist.end(); ++its)
-    cerr<<"dim names "<<(*its) <<endl;
-#endif
 
     string ydim_full_path;
     string xdim_full_path;
@@ -2440,7 +2157,7 @@ void EOS5File::Handle_NonLatLon_Grid_CVar(EOS5CFGrid *cfgrid, set<string>& tempv
         } // if (cfgrid->dnames_to_1dvnames.find(*its) !=cfgrid->dnames_to_1dvnames.end())
     } // for (its = tempvardimnamelist.begin(); its != tempvardimnamelist.end(); ++its)
 
-    // Remove the dimension name that finds the cooresponding variables from the tempvardimlist.
+    // Remove the dimension name that finds the corresponding variables from the tempvardimlist.
     for (auto irv = this->cvars.begin(); irv != this->cvars.end(); ++irv) {
         its = tempvardimnamelist.find((*irv)->cfdimname);
         if (its != tempvardimnamelist.end()) tempvardimnamelist.erase(its);
@@ -2590,7 +2307,7 @@ void EOS5File::Handle_Swath_CVar(bool isaugmented)
             ++irs;
         }
         // If number of dimension latitude/longitude is >2 or no lat/lon, 
-        // no cooridnate variables will be generated.
+        // no coordinate variables will be generated.
         // We will simply remove this swath from the vector eos5cfswaths.
         // In the future, we may consider supporting non "Latitude", "Longitude" naming swaths. 
         // KY 2011-1-20
@@ -2611,10 +2328,6 @@ void EOS5File::Handle_Single_1DLatLon_Swath_CVar(EOS5CFSwath *cfswath, bool is_a
     string EOS5SWATHPATH = "/HDFEOS/SWATHS/";
     string fslash_str = "/";
     string THIS_EOS5SWATHPATH = EOS5SWATHPATH + cfswath->name + fslash_str;
-#if 0
-    for (auto its = tempvardimnamelist.begin(); its != tempvardimnamelist.end(); ++its)
-    cerr<<"Dimension name befor latitude " << *its << endl;
-#endif
 
     // Find latitude and assign to the coordinate variable
     // (*irv)->fullpath.size() > THIS_EOS5SWATHPATH.size() is necessary to handle the augmented variables. 
@@ -2661,11 +2374,6 @@ void EOS5File::Handle_Single_1DLatLon_Swath_CVar(EOS5CFSwath *cfswath, bool is_a
         if (true == find_lat_dim) break;
     }
 
-#if 0
-    for (its = tempvardimnamelist.begin(); its != tempvardimnamelist.end(); ++its)
-    cerr<<"Dimension name afte latitude " << *its << endl;
-#endif
-
     Handle_NonLatLon_Swath_CVar(cfswath, tempvardimnamelist);
 
     // Remove the added variables during the augmentation process
@@ -2673,11 +2381,6 @@ void EOS5File::Handle_Single_1DLatLon_Swath_CVar(EOS5CFSwath *cfswath, bool is_a
         for (auto irv = this->vars.begin(); irv != this->vars.end();) {
 
             if (SWATH == Get_Var_EOS5_Type(*irv)) {
-#if 0
-                string my_swath_short_path = (*irv)->fullpath.substr(EOS5SWATHPATH.size());
-                size_t first_fslash_pos = my_swath_short_path.find_first_of("/");
-                string my_swath_name = my_swath_short_path.substr(0,first_fslash_pos);
-#endif
                 // Need to find the swath for this variable
                 string my_swath_name = Obtain_Var_EOS5Type_GroupName(*irv, SWATH);
 
@@ -2715,11 +2418,6 @@ void EOS5File::Handle_Single_2DLatLon_Swath_CVar(EOS5CFSwath *cfswath, bool is_a
     string THIS_EOS5SWATHPATH = EOS5SWATHPATH + cfswath->name + fslash_str;
     bool find_lat = false;
     bool find_lon = false;
-
-#if 0
-    for (its = tempvardimnamelist.begin(); its != tempvardimnamelist.end(); ++its)
-    cerr<<"Dimension name befor latitude " << *its << endl;
-#endif
 
     // Find latitude and assign to the coordinate variable
     for (auto irv = this->vars.begin(); irv != this->vars.end();) {
@@ -2809,11 +2507,6 @@ void EOS5File::Handle_Single_2DLatLon_Swath_CVar(EOS5CFSwath *cfswath, bool is_a
         if (true == find_lon) break;
     }
 
-#if 0
-    for (its = tempvardimnamelist.begin(); its != tempvardimnamelist.end(); ++its)
-    cerr<<"Dimension name afte latitude " << *its << endl;
-#endif
-
     Handle_NonLatLon_Swath_CVar(cfswath, tempvardimnamelist);
 
     // Remove the added variables during the augmentation process
@@ -2892,7 +2585,7 @@ void EOS5File::Handle_NonLatLon_Swath_CVar(EOS5CFSwath *cfswath, set<string>& te
         } // if (cfswath->dnames_to_geo1dvnames.find(*its) ....
     } // for (its = tempvardimnamelist.begin()...
 
-    // Remove the dimension name that finds the cooresponding variables from the tempvardimlist.
+    // Remove the dimension name that finds the corresponding variables from the tempvardimlist.
     for (const auto &cvar:this->cvars) {
         its = tempvardimnamelist.find(cvar->cfdimname);
         if (its != tempvardimnamelist.end()) tempvardimnamelist.erase(its);
@@ -2902,7 +2595,7 @@ void EOS5File::Handle_NonLatLon_Swath_CVar(EOS5CFSwath *cfswath, set<string>& te
     // Currently TES needs to be handled carefully
     Handle_Special_NonLatLon_Swath_CVar(cfswath, tempvardimnamelist);
 
-    // Remove the dimension name that finds the cooresponding variables from the tempvardimlist.
+    // Remove the dimension name that finds the corresponding variables from the tempvardimlist.
     for (const auto &cvar:this->cvars) {
         its = tempvardimnamelist.find(cvar->cfdimname);
         if (its != tempvardimnamelist.end()) tempvardimnamelist.erase(its);
@@ -2967,7 +2660,7 @@ void EOS5File::Handle_Special_NonLatLon_Swath_CVar(EOS5CFSwath *cfswath, const s
         // against CF conventions. However, the popular tools are not happy with the duplicate dimension names 
         // in a variable.
         // Though may not cover 100% cases, searching the string after the last forward slash and see if
-        // it contains nLevels should catch 99% memebers of  the "nLevels" family. We will then create the
+        // it contains nLevels should catch 99% members of  the "nLevels" family. We will then create the
         // corresponding coordinate variables.
 
         // 2.1. Check if we have the dimension name called "nLevels" for this swath
@@ -3062,16 +2755,6 @@ void EOS5File::Adjust_Var_Dim_NewName_Before_Flattening() const
 
     for (const auto &cvar:this->cvars)
         Adjust_Per_Var_Dim_NewName_Before_Flattening(cvar, mixed_eos5typefile, num_grids, num_swaths, num_zas);
-#if 0
-    for (auto irv = this->cvars.begin();
-        irv != this->cvars.end(); ++irv) {
-        cerr<<"eos5svar var new name "<<(*irv)->newname <<endl;
-        for (auto ird = (*irv)->dims.begin();
-            ird !=(*irv)->dims.end(); ++ird) {
-            cerr<<"eos5svar dimension new name "<<(*ird)->newname <<endl;
-        }
-    }
-#endif
     // If (lat,lon) is shared for grids, more consideration for the names
     Adjust_SharedLatLon_Grid_Var_Dim_Name();
 
@@ -3254,10 +2937,6 @@ void EOS5File::Handle_Obj_NameClashing(bool include_attr)
     if (true == include_attr) {
         Handle_EOS5CVar_AttrNameClashing();
     }
-#if 0
-    //if (this->cvars.size() >0) 
-    //  Handle_DimNameClashing();
-#endif
 }
 
 // Handle EOS5 coordinate variable name clashing
@@ -3295,10 +2974,6 @@ template<class T> void EOS5File::EOS5Handle_General_NameClashing(set<string>&obj
     map<int, int> cl_to_ol;
     int ol_index = 0;
     int cl_index = 0;
-
-#if 0
-    typename vector<T*>::iterator irv;
-#endif
 
     for (auto irv = objvec.begin(); irv != objvec.end(); ++irv) {
 
@@ -3345,9 +3020,6 @@ void EOS5File::Handle_DimNameClashing()
     // First: Generate the dimset/dimvar based on coordinate variables.
     for (const auto &cvar:this->cvars) {
         for (const auto &dim:cvar->dims) {
-#if 0
-            //setret = dimnameset.insert((*ird)->newname);
-#endif
             setret = dimnameset.insert(dim->name);
             if (setret.second) vdims.push_back(dim);
         }
@@ -3359,18 +3031,10 @@ void EOS5File::Handle_DimNameClashing()
 
     for (const auto &var:this->vars) {
         for (const auto &dim:var->dims) {
-#if 0
-            //setret = dimnameset.insert((*ird)->newname);
-#endif
             setret = dimnameset.insert(dim->name);
             if (setret.second) vdims.push_back(dim);
         }
     }
-
-#if 0
-    for (auto ird=vdims.begin();ird!=vdims.end();++ird)
-    cerr<<"dimension name "<<(*ird)->name <<endl;
-#endif
 
     // For some cases, dimension names are provided but there are no corresponding coordinate
     // variables. For now, we will assume no such cases.
@@ -3462,7 +3126,7 @@ void EOS5File::Adjust_Aura_Attr_Value() const
     Handle_Aura_Special_Attr();
 
     // Handle Time. This is just for Aura files. 
-    // This is for speical NASA requests only for Aura. 
+    // This is for special NASA requests only for Aura. 
     // We need to pay attention if things get changed later.
     string time_cf_units_value = "seconds since 1993-01-01";
     for (const auto &var:this->vars) {
@@ -3548,10 +3212,6 @@ void EOS5File::Handle_EOS5CVar_Unit_Attr() const
                     if ((lat_cf_unit_attrvalue != units_value)
                         && ((cvar->name == "Latitude") || ((this->eos5cfzas.empty() == false) && (cvar->name == "nLats")))) {
                         units_value = lat_cf_unit_attrvalue;
-#if 0
-//cerr<<"coming to obtain the correct units_value: "<<units_value <<endl;
-//cerr<<"cvar name is "<<cvar->newname <<endl;
-#endif
                         attr->value.resize(units_value.size());
                         if (H5FSTRING == attr->dtype) attr->fstrsize = units_value.size();
                         // strsize is used by both fixed and variable length strings.
@@ -3767,9 +3427,6 @@ void EOS5File::Add_Supplement_Attrs(bool add_path)
                             orig_dimname_list = orig_dimname;
                         else
                             orig_dimname_list = orig_dimname_list + " " + orig_dimname;
-#if 0
-//                        orig_dimname_list = orig_dimname_list + " ";
-#endif
                     }
                     Add_Str_Attr(attr, attrname, orig_dimname_list);
                 }
@@ -3851,79 +3508,7 @@ void EOS5File::Handle_Coor_Attr()
 }
 
 // This function is from the original requirement of NASA, then
-// NASA changes the requirment. Still leave it here for future usage.
-#if 0
-void EOS5File::Adjust_Special_EOS5CVar_Name()  {
-
-    int num_grids =this->eos5cfgrids.size();
-    int num_swaths = this->eos5cfswaths.size();
-    int num_zas = this->eos5cfzas.size();
-
-    bool mixed_eos5typefile = false;
-
-    // Check if this file mixes grid,swath and zonal average
-    if (((num_grids > 0) && (num_swaths > 0)) ||
-        ((num_grids > 0) && (num_zas > 0)) ||
-        ((num_swaths >0) && (num_zas > 0)))
-    mixed_eos5typefile = true;
-
-    if (false == mixed_eos5typefile) {
-
-        // Grid is very special since all grids may share the same lat/lon.
-        // so we also consider this case.
-
-        if ((1 == num_swaths) || ( 1 == num_zas) ||
-            (1 == num_grids) || ((num_grids >1) && (this->grids_multi_latloncvs))) {
-
-            string unit_attrname = "units";
-            string nonll_cf_level_attralue ="level";
-            string lat_cf_unit_attrvalue ="degrees_north";
-            string lon_cf_unit_attrvalue ="degrees_east";
-
-            for (auto irv = this->cvars.begin();
-                irv != this->cvars.end(); irv++) {
-                switch((*irv)->eos_type) {
-                    case CV_EXIST:
-                    case CV_MODIFY:
-                    case CV_LAT_MISS:
-                    case CV_LON_MISS:
-                    {
-                        for(vector <Attribute*>::iterator ira = (*irv)->attrs.begin();
-                            ira != (*irv)->attrs.end(); ira++) {
-                            if ((*ira)->name ==unit_attrname) {
-                                if ((*ira)->value.size() > 0) {
-                                    string units_value((*ira)->value.begin(),(*ira)->value.end());
-                                    if (lat_cf_unit_attrvalue ==units_value) (*irv)->newname = "lat";
-                                    if (lon_cf_unit_attrvalue ==units_value) (*irv)->newname = "lon";
-                                }
-                            }
-                        }
-                    }
-                    break;
-                    case CV_NONLATLON_MISS:
-                    {
-                        for(vector <Attribute*>::iterator ira = (*irv)->attrs.begin();
-                            ira != (*irv)->attrs.end(); ira++) {
-                            if ((*ira)->name ==unit_attrname) {
-                                if ((*ira)->value.size() > 0) {
-                                    string units_value((*ira)->value.begin(),(*ira)->value.end());
-                                    if (nonll_cf_level_attralue ==units_value) {
-                                        (*irv)->newname = "lev";
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    break;
-                    default:
-                    throw1("Non-supported coordinate variable type");
-                }
-            }
-        }
-    }
-}
-#endif
+// NASA changes the requirement. Still leave it here for future usage.
 
 // Create missing coordinate variables. Some NASA files don't provide coordinate
 // variables for some dimensions. To make the visualization tools plot the data,
@@ -3996,7 +3581,7 @@ void EOS5File::Create_Added_Var_NewName_FullPath(EOS5Type eos5type, const string
     }
 }
 
-// Handle special variables, various speical cases are handled here.
+// Handle special variables, various special cases are handled here.
 void EOS5File::Handle_SpVar() 
 {
 
@@ -4027,10 +3612,6 @@ void EOS5File::Handle_SpVar()
                         for (auto irv2 = this->cvars.begin(); irv2 != this->cvars.end();
                             irv2++) {
                             if ((*irv2)->cvartype == CV_NONLATLON_MISS) {
-#if 0
-                                //cerr<<"the duplicate cf dimension name "<<(*irv2)->cfdimname <<endl;
-                                //if((*irv2)->cfdimname == (*ircv)->cfdimname) {
-#endif
                                 // Obtain the fake CV that has the duplicate dimension.
                                 if ((*irv2)->cfdimname == (*itmm).second) {
 
@@ -4051,71 +3632,6 @@ void EOS5File::Handle_SpVar()
     }
 
     // No need to loop through the variables. We just need to loop through the coordinate variables and check cfdimname.
-#if 0
-    // For the EOS case, Loop through every variable that has a  >=2 rank,
-    for (auto irv = this->vars.begin();
-        irv != this->vars.end(); ++irv) {
-
-        // Check if having the duplicate dimensions.
-        if((*irv)->rank >=2) {
-            // Loop through the dimensions
-            for (auto ird = (*irv)->dims.begin();
-                ird != (*irv)->dims.end(); ++ ird) {
-                pair<multimap<string,string>::iterator,multimap<string,string>::iterator> mm_er_ret;
-                multimap<string,string>::iterator itmm;
-                for (itmm = dimname_to_dupdimnamelist.begin(); itmm!=dimname_to_dupdimnamelist.end();++itmm) {
-//cerr<<"the original dim. name is "<<(*itmm).first <<endl;
-//cerr<<"the duplicate dim. name is "<<(*itmm).second <<endl;
-//if((*irv)->name == "RetrievalAveragingKernelMatrixDay")
-                    cerr<<"duplicate dimension name of a variable is "<<(*ird)->name <<endl;
-                    // Find the duplicated dim name in the dimname_to_dupdimnamelist,
-                    // Now retrieve the dim. name and loop through all CV_EXIST variable to see if
-                    // one CV_EXIST variable has a dimension of which name is the dim. name.
-                    // If yes, loop through all CV_NONLLMISS variables and find the CV variable that has the
-                    // duplicate dim. name. If found, replace this variable's information(except name and newname) with the
-                    // fullpath of the CV_EXIST variable. In this way, the duplicate CV variable will read
-                    // correctly the existing CV values and other information. This is the most complicate process.
-
-//                        if((*itmm).second == HDF5CFUtil::obtain_string_after_lastslash((*ird)->name)) {
-                    if((*itmm).second == (*ird)->name) {
-                        cerr<<"coming to find the duplicate dim. name "<<endl;
-                        for (auto ircv = this->cvars.begin(); ircv != this->cvars.end(); ircv++) {
-                            if((*ircv)->cvartype == CV_EXIST) {
-                                cerr<<"cf dim. name is "<<(*ircv)->cfdimname <<endl;
-                                // Find the original dimension(the coordinate variable)
-                                if((*ircv)->cfdimname == (*itmm).first) {
-                                    // Loop through the cv again,this time just check CV_NONLATLON_MISS
-                                    for (auto irv2 = this->cvars.begin();
-                                        irv2 != this->cvars.end(); irv2++) {
-                                        if((*irv2)->cvartype == CV_NONLATLON_MISS) {
-                                            // Obtain the fake CV that has the duplicate dimension.
-                                            if((*irv2)->cfdimname == (*itmm).second) {
-                                                string dup_var_name = (*irv2)->newname;
-                                                Replace_Var_Info_EOS((*ircv),(*irv2));
-                                                (*irv2)->newname = dup_var_name;
-                                                (*irv2)->getDimensions()[0]->newname = dup_var_name;
-                                            }
-
-                                        }
-                                    }
-
-                                }
-
-                            }
-
-                        }
-
-                    }
-
-                }
-
-            }
-
-        }
-    }
-
-}
-#endif
 }
 
 // Handle special variable attributes
@@ -4138,15 +3654,12 @@ void EOS5File::Handle_SpVar_Attr()
                     if ((*ircv)->cfdimname == (*itmm).first) {
 
                         // Loop through the cv again,this time just check CV_NONLATLON_MISS
-                        // The duplciated CV must be CV_NONLATLON_MISS.
+                        // The duplicated CV must be CV_NONLATLON_MISS.
                         for (auto irv2 = this->cvars.begin(); irv2 != this->cvars.end();
                             irv2++) {
                             if ((*irv2)->cvartype == CV_NONLATLON_MISS) {
 
                                 // Obtain the fake CV that has the duplicate dimension.
-#if 0
-                                //if((*irv2)->cfdimname == (*ircv)->cfdimname) 
-#endif
                                 if ((*irv2)->cfdimname == (*itmm).second) Replace_Var_Attrs_EOS((*ircv), (*irv2));
 
                             }
@@ -4189,10 +3702,6 @@ void EOS5File::Handle_SpVar_DMR()
                         for (auto irv2 = this->cvars.begin(); irv2 != this->cvars.end();
                             irv2++) {
                             if ((*irv2)->cvartype == CV_NONLATLON_MISS) {
-#if 0
-                                //cerr<<"the duplicate cf dimension name "<<(*irv2)->cfdimname <<endl;
-                                //if((*irv2)->cfdimname == (*ircv)->cfdimname) {
-#endif
                                 // Obtain the fake CV that has the duplicate dimension.
                                 if ((*irv2)->cfdimname == (*itmm).second) {
 
@@ -4251,15 +3760,3 @@ void EOS5File::Replace_Var_Attrs_EOS(const EOS5CVar *src, EOS5CVar*target)
     File::Replace_Var_Attrs(src, target);
 
 }
-
-#if 0
-void
-EOS5File:: add_ignored_info_attrs(bool is_grp,bool is_first) {
-
-}
-void
-EOS5File:: add_ignored_info_objs(bool is_dim_related, bool is_first) {
-
-}
-#endif
-

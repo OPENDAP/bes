@@ -100,7 +100,7 @@ void HDF5VlenAtomicArray::read_vlen_internal(bool vlen_index) {
         H5Tclose(vlen_type);
         H5Dclose(dset_id);
         H5Fclose(file_id);
-        string msg = "Only support float or intger variable-length datatype, the variable name is " + vlen_var_path +".";
+        string msg = "Only support float or integer variable-length datatype, the variable name is " + vlen_var_path +".";
         throw InternalErr(__FILE__,__LINE__, msg);
     }
 
@@ -146,7 +146,7 @@ void HDF5VlenAtomicArray::read_vlen_internal(bool vlen_index) {
         H5Tclose(vlen_type);
         H5Dclose(dset_id);
         H5Fclose(file_id);
-        string msg = "Only support array of float or intger variable-length datatype,";
+        string msg = "Only support array of float or integer variable-length datatype,";
         msg += "the vlen variable name is " + vlen_var_path + ".";
         throw BESInternalError(msg,__FILE__,__LINE__);
     }
