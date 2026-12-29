@@ -3,6 +3,7 @@
 // This file is part of the BES
 
 // Copyright (c) 2026 OPeNDAP, Inc.
+// Author: Samuel Lloyd <slloyd@opendap.org>
 //
 // This library is free software; you can redistribute it and/or
 // modify it under the terms of the GNU Lesser General Public

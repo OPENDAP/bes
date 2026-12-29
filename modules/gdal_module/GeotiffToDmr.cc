@@ -3,6 +3,9 @@
 // Implementation of the GeotiffToDmr tool (declarations in GeotiffToDmr.h,
 // main() in GeotiffToDmrMain.cc, unit tests in unit-tests/).
 //
+// Copyright (c) 2026 OPeNDAP, Inc.
+// Author: Samuel Lloyd <slloyd@opendap.org>
+//
 // Generate the DAP4 DMR for a GeoTIFF using the OPeNDAP BES GDAL handler
 // (bes/modules/gdal_module), by driving `besstandalone` (roadmap Option A).
 //

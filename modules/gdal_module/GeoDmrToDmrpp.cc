@@ -166,7 +166,7 @@ string printable(const string &text) {
     out.reserve(text.size());
     for (const char c : text) {
         const auto u = static_cast<unsigned char>(c);
-        if ((u < 0x20 && c != '\t') || u == 0x7f) {
+        if ((std::iscntrl(c) && c != '\t') || u == 0x7f) {
             const char *const hex = "0123456789abcdef";
             out += "\\x";
             out += hex[u >> 4];

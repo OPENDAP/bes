@@ -4,6 +4,9 @@
 // GeoTIFF by running besstandalone with the BES GDAL handler. See
 // GeotiffToDmr.cc for how a file is processed. Everything is declared here
 // so the functions can be unit-tested (unit-tests/GeotiffToDmrTest.cc).
+//
+// Copyright (c) 2026 OPeNDAP, Inc.
+// Author: Samuel Lloyd <slloyd@opendap.org>
 
 #ifndef GEOTIFF_TO_DMR_H_
 #define GEOTIFF_TO_DMR_H_
