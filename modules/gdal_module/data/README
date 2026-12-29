@@ -1,3 +1,63 @@
 
 # I found these samples at ftp://ftp.remotesensing.org/pub/geotiff/samples/.
 https://download.osgeo.org/geotiff/samples/spot/chicago/
+# GeoDmrToDmrpp fixtures (cea_*.tif)
+#
+# Made with GDAL 3.8.4 from a 300 x 301 crop of cea.tif, for the GeoDmrToDmrpp
+# tests in ../tests/testsuite.at. Each covers a TIFF layout a DMR++ can
+# describe; the input DMRs (GeotiffToDmr's) are in
+# ../tests/GeoDmrToDmrpp/<file>.dmr. 301 rows make the last strip (16 rows per
+# strip) short and the bottom tiles partial; 300 columns make the right tiles
+# partial. To remake them:
+#
+#   gdal_translate -srcwin 7 11 300 301 cea.tif base.tif
+#   gdal_translate -co TILED=YES -co BLOCKXSIZE=128 -co BLOCKYSIZE=128 -co COMPRESS=DEFLATE base.tif cea_tiled_deflate.tif
+#   gdal_translate -co COMPRESS=LZW -co BLOCKYSIZE=16 base.tif cea_lzw.tif
+#   gdal_translate -co COMPRESS=LZW -co PREDICTOR=2 -co BLOCKYSIZE=16 base.tif cea_lzw_pred2.tif
+#   gdal_translate -ot UInt16 -scale 0 255 0 60000 -co COMPRESS=DEFLATE -co BLOCKYSIZE=16 base.tif cea_uint16_deflate.tif
+#   gdal_translate -ot Int16 -scale 0 255 -2000 2000 -co ENDIANNESS=BIG -co TILED=YES -co BLOCKXSIZE=128 \
+#       -co BLOCKYSIZE=64 -co COMPRESS=DEFLATE -co PREDICTOR=2 base.tif cea_int16_be_tiled_deflate_pred2.tif
+#   gdal_translate -ot Float32 -scale 0 255 -1.5 2.5 -co TILED=YES -co BLOCKXSIZE=128 -co BLOCKYSIZE=128 \
+#       -co COMPRESS=LZW -co PREDICTOR=3 base.tif cea_float32_tiled_lzw_pred3.tif
+#   gdal_translate -ot Float32 -scale 0 255 -1.5 2.5 -co ENDIANNESS=BIG -co COMPRESS=DEFLATE -co PREDICTOR=3 \
+#       -co BLOCKYSIZE=16 base.tif cea_float32_be_deflate_pred3.tif
+#   gdal_translate -co BIGTIFF=YES -co TILED=YES -co BLOCKXSIZE=128 -co BLOCKYSIZE=128 base.tif cea_bigtiff_tiled.tif
+#   gdal_translate -ot Int16 -a_nodata -9999 -srcwin -64 -64 428 429 -co TILED=YES -co BLOCKXSIZE=64 \
+#       -co BLOCKYSIZE=64 -co SPARSE_OK=TRUE -co COMPRESS=DEFLATE base.tif cea_int16_sparse.tif
+#
+# cea_int16_sparse.tif: the window reaches 64 pixels past the crop on every
+# side, and GDAL does not write tiles that hold only the no-data value, so
+# those tiles have offset 0 and size 0.
+#
+# Then, for each file: GeotiffToDmr -o ../tests/GeoDmrToDmrpp/<file>.dmr <file>
+
+# GeoDmrToDmrpp Phase 3 fixtures (cea3_planar_*.tif)
+#
+# Three bands in separate planes (PlanarConfiguration=2), from the same
+# 300 x 301 crop (base.tif above). The bands must differ, or a band read from
+# the wrong plane would still match, so each is base.tif scaled differently:
+# band 1 as is, band 2 inverted, band 3 squeezed into 40..200.
+#
+#   gdalbuildvrt -separate base3.vrt base.tif base.tif base.tif
+#   gdal_translate -scale_1 0 255 0 255 -scale_2 0 255 255 0 -scale_3 0 255 40 200 \
+#       -co INTERLEAVE=BAND -co COMPRESS=DEFLATE -co BLOCKYSIZE=16 base3.vrt cea3_planar_deflate.tif
+#   gdal_translate -ot Int16 -scale_1 0 255 -2000 2000 -scale_2 0 255 2000 -2000 -scale_3 0 255 -30000 30000 \
+#       -co INTERLEAVE=BAND -co ENDIANNESS=BIG -co TILED=YES -co BLOCKXSIZE=128 -co BLOCKYSIZE=128 \
+#       -co COMPRESS=LZW -co PREDICTOR=2 base3.vrt cea3_planar_int16_be_tiled_lzw_pred2.tif
+#
+# cea3_planar_sparse.tif: a different tile is all no-data (0) in band 2 and in
+# band 3, so GDAL does not write it in that band's plane. With numpy:
+#
+#   gdal_translate -scale_1 0 255 0 255 -scale_2 0 255 255 0 -scale_3 0 255 40 200 \
+#       -of ENVI -co INTERLEAVE=BSQ base3.vrt planes.bsq
+#   python3 -c "
+#   import numpy as np
+#   a = np.fromfile('planes.bsq', dtype=np.uint8).reshape(3, 301, 300)
+#   a[a == 0] = 1             # only the tiles below hold the no-data value
+#   a[1, 0:128, 128:256] = 0  # band 2: tile row 0, column 1
+#   a[2, 256:301, 0:128] = 0  # band 3: tile row 2, column 0 (partial)
+#   a.tofile('planes.bsq')"
+#   gdal_translate -a_nodata 0 -co INTERLEAVE=BAND -co TILED=YES -co BLOCKXSIZE=128 -co BLOCKYSIZE=128 \
+#       -co COMPRESS=DEFLATE -co SPARSE_OK=TRUE planes.bsq cea3_planar_sparse.tif
+#
+# Then, for each file: GeotiffToDmr -o ../tests/GeoDmrToDmrpp/<file>.dmr <file>

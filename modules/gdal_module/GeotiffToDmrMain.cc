@@ -1,6 +1,9 @@
 // GeotiffToDmrMain.cc
 //
 // main() for the GeotiffToDmr tool. The work is done in GeotiffToDmr.cc.
+//
+// Copyright (c) 2026 OPeNDAP, Inc.
+// Author: Samuel Lloyd <slloyd@opendap.org>
 
 #include <algorithm>
 #include <exception>

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<Dataset xmlns="http://xml.opendap.org/ns/DAP/4.0#" xmlns:dmrpp="http://xml.opendap.org/dap/dmrpp/1.0.0#" dapVersion="4.0" dmrVersion="removed" name="cea3_planar_int16_be_tiled_lzw_pred2.tif" dmrpp:href="OPeNDAP_DMRpp_DATA_ACCESS_URL" dmrpp:version="removed">
+    <Dimension name="northing" size="301"/>
+    <Dimension name="easting" size="300"/>
+    <Float64 name="northing">
+        <Dim name="/northing"/>
+        <dmrpp:missingdata>removed_missing_data</dmrpp:missingdata>
+    </Float64>
+    <Float64 name="easting">
+        <Dim name="/easting"/>
+        <dmrpp:missingdata>removed_missing_data</dmrpp:missingdata>
+    </Float64>
+    <Int16 name="band_1">
+        <Dim name="/northing"/>
+        <Dim name="/easting"/>
+        <Attribute name="PhotometricInterpretation" type="String">
+            <Value>Gray</Value>
+        </Attribute>
+        <Map name="/northing"/>
+        <Map name="/easting"/>
+        <dmrpp:chunks compressionType="tiffpred:2:1:128 lzw" byteOrder="BE">
+            <dmrpp:chunkDimensionSizes>128 128</dmrpp:chunkDimensionSizes>
+            <dmrpp:chunk offset="741" nBytes="17265" chunkPositionInArray="[0,0]"/>
+            <dmrpp:chunk offset="18006" nBytes="17705" chunkPositionInArray="[0,128]"/>
+            <dmrpp:chunk offset="35711" nBytes="7168" chunkPositionInArray="[0,256]"/>
+            <dmrpp:chunk offset="42879" nBytes="16427" chunkPositionInArray="[128,0]"/>
+            <dmrpp:chunk offset="59306" nBytes="17672" chunkPositionInArray="[128,128]"/>
+            <dmrpp:chunk offset="76978" nBytes="6972" chunkPositionInArray="[128,256]"/>
+            <dmrpp:chunk offset="83950" nBytes="5983" chunkPositionInArray="[256,0]"/>
+            <dmrpp:chunk offset="89933" nBytes="6178" chunkPositionInArray="[256,128]"/>
+            <dmrpp:chunk offset="96111" nBytes="2944" chunkPositionInArray="[256,256]"/>
+        </dmrpp:chunks>
+    </Int16>
+    <Int16 name="band_2">
+        <Dim name="/northing"/>
+        <Dim name="/easting"/>
+        <Map name="/northing"/>
+        <Map name="/easting"/>
+        <dmrpp:chunks compressionType="tiffpred:2:1:128 lzw" byteOrder="BE">
+            <dmrpp:chunkDimensionSizes>128 128</dmrpp:chunkDimensionSizes>
+            <dmrpp:chunk offset="99055" nBytes="17232" chunkPositionInArray="[0,0]"/>
+            <dmrpp:chunk offset="116287" nBytes="17719" chunkPositionInArray="[0,128]"/>
+            <dmrpp:chunk offset="134006" nBytes="7183" chunkPositionInArray="[0,256]"/>
+            <dmrpp:chunk offset="141189" nBytes="16430" chunkPositionInArray="[128,0]"/>
+            <dmrpp:chunk offset="157619" nBytes="17653" chunkPositionInArray="[128,128]"/>
+            <dmrpp:chunk offset="175272" nBytes="6959" chunkPositionInArray="[128,256]"/>
+            <dmrpp:chunk offset="182231" nBytes="5975" chunkPositionInArray="[256,0]"/>
+            <dmrpp:chunk offset="188206" nBytes="6174" chunkPositionInArray="[256,128]"/>
+            <dmrpp:chunk offset="194380" nBytes="2935" chunkPositionInArray="[256,256]"/>
+        </dmrpp:chunks>
+    </Int16>
+    <Int16 name="band_3">
+        <Dim name="/northing"/>
+        <Dim name="/easting"/>
+        <Map name="/northing"/>
+        <Map name="/easting"/>
+        <dmrpp:chunks compressionType="tiffpred:2:1:128 lzw" byteOrder="BE">
+            <dmrpp:chunkDimensionSizes>128 128</dmrpp:chunkDimensionSizes>
+            <dmrpp:chunk offset="197315" nBytes="18288" chunkPositionInArray="[0,0]"/>
+            <dmrpp:chunk offset="215603" nBytes="18694" chunkPositionInArray="[0,128]"/>
+            <dmrpp:chunk offset="234297" nBytes="7418" chunkPositionInArray="[0,256]"/>
+            <dmrpp:chunk offset="241715" nBytes="17737" chunkPositionInArray="[128,0]"/>
+            <dmrpp:chunk offset="259452" nBytes="18686" chunkPositionInArray="[128,128]"/>
+            <dmrpp:chunk offset="278138" nBytes="7276" chunkPositionInArray="[128,256]"/>
+            <dmrpp:chunk offset="285414" nBytes="6473" chunkPositionInArray="[256,0]"/>
+            <dmrpp:chunk offset="291887" nBytes="6578" chunkPositionInArray="[256,128]"/>
+            <dmrpp:chunk offset="298465" nBytes="3024" chunkPositionInArray="[256,256]"/>
+        </dmrpp:chunks>
+    </Int16>
+    <Attribute name="GLOBAL" type="Container">
+        <Attribute name="Northernmost_Northing" type="Float64">
+            <Value>4255224.300295376</Value>
+        </Attribute>
+        <Attribute name="Southernmost_Northing" type="Float64">
+            <Value>4237157.637063435</Value>
+        </Attribute>
+        <Attribute name="Easternmost_Easting" type="Float64">
+            <Value>-10066.37073057205</Value>
+        </Attribute>
+        <Attribute name="Westernmost_Easting" type="Float64">
+            <Value>-28073.01182553017</Value>
+        </Attribute>
+        <Attribute name="GeoTransform" type="String">
+            <Value>-28073.01182553017 60.02213698319374 0 4255224.300295376 0 -60.02213698319374</Value>
+        </Attribute>
+        <Attribute name="Metadata" type="Container">
+            <Attribute name="AREA_OR_POINT" type="String">
+                <Value>Area</Value>
+            </Attribute>
+        </Attribute>
+        <Attribute name="spatial_ref" type="String">
+            <Value>PROJCS[&quot;unnamed&quot;,GEOGCS[&quot;NAD27&quot;,DATUM[&quot;North_American_Datum_1927&quot;,SPHEROID[&quot;Clarke 1866&quot;,6378206.4,294.978698213898,AUTHORITY[&quot;EPSG&quot;,&quot;7008&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;6267&quot;]],PRIMEM[&quot;Greenwich&quot;,0],UNIT[&quot;degree&quot;,0.0174532925199433,AUTHORITY[&quot;EPSG&quot;,&quot;9122&quot;]],AUTHORITY[&quot;EPSG&quot;,&quot;4267&quot;]],PROJECTION[&quot;Cylindrical_Equal_Area&quot;],PARAMETER[&quot;standard_parallel_1&quot;,33.75],PARAMETER[&quot;central_meridian&quot;,-117.333333333333],PARAMETER[&quot;false_easting&quot;,0],PARAMETER[&quot;false_northing&quot;,0],UNIT[&quot;metre&quot;,1,AUTHORITY[&quot;EPSG&quot;,&quot;9001&quot;]],AXIS[&quot;Easting&quot;,EAST],AXIS[&quot;Northing&quot;,NORTH]]</Value>
+        </Attribute>
+    </Attribute>
+</Dataset>
