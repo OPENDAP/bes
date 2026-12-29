@@ -67,6 +67,7 @@ class NgapOwnedContainer : public BESContainer {
 
     static std::string d_data_source_location;
     static bool d_support_source_prefix;
+    static bool d_support_s3_prefix;
     static bool d_inject_data_url;
 
     static int d_cmr_cache_size_items;  // max number of entries

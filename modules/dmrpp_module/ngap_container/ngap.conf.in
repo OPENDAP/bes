@@ -30,3 +30,6 @@ NGAP.UseOPeNDAPBucket = false
 # set this to true to substitute data URLs in the DMR++ for the template href value.
 # Default is true.
 NGAP.inject_data_urls = true
+
+# Set this to true to support direct S3 access by object name.
+NGAP.UseS3AccessByObjectName = true

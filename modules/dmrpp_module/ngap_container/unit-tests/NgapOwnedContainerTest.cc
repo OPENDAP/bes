@@ -35,6 +35,7 @@
 #include "TheBESKeys.h"
 
 #include "NgapOwnedContainer.h"
+#include "NgapNames.h"
 
 #include "run_tests_cppunit.h"
 #include "test_config.h"
@@ -588,6 +589,30 @@ public:
         CPPUNIT_ASSERT_MESSAGE("The container attributes should be 'as-string'", attrs == "as-string");
     }
 
+
+    void test_access_s3_direct_disabled() {
+        TEST_NAME;
+
+        bool saved_d_support_s3_prefix = NgapOwnedContainer::d_support_s3_prefix;
+        NgapOwnedContainer::d_support_s3_prefix = false;
+
+        NgapOwnedContainer container;
+        // The REST path will become ngap_owned/d_int.h5. This exists in the S3 bucket
+        // s3-module-test-bucket that DMRPP_TEST_BUCKET_OPENDAP_AWS points toward. jhrg 5/17/24
+        container.set_real_name("/s3/" + string(DMRPP_TEST_BUCKET_OPENDAP_AWS) + "/ngap_owned/d_int.h5");
+
+        CPPUNIT_ASSERT_MESSAGE("The container type should be 'dmrpp'",
+                               container.access() == "" && container.get_container_type() == "dmrpp");
+
+        string dmrpp;
+        CPPUNIT_ASSERT_THROW_MESSAGE(
+            "This should throw an exception",
+            dmrpp = container.alt_access(),
+            BESNotFoundError);
+
+        NgapOwnedContainer::d_support_s3_prefix = saved_d_support_s3_prefix;
+    }
+
     void test_filter_response_injects_s3_data_urls() {
         TEST_NAME;
 
@@ -754,6 +779,7 @@ public:
     CPPUNIT_TEST(test_alt_access);
     CPPUNIT_TEST(test_access_s3);
     CPPUNIT_TEST(test_access_s3_direct);
+    CPPUNIT_TEST(test_access_s3_direct_disabled);
 
     CPPUNIT_TEST(test_filter_response_injects_s3_data_urls);
     CPPUNIT_TEST(test_filter_response_injects_s3_data_urls_even_if_empty);
