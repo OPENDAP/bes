@@ -151,9 +151,9 @@ jobs:
           # - export RUNTESTFLAGS="-v"
           export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
           echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
-          export PKG_CONFIG_PATH="$TRAVIS_BUILD_DIR/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+          export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$PKG_CONFIG_PATH"
           echo "PKG_CONFIG_PATH - $PKG_CONFIG_PATH" >&2
-          ls -l $TRAVIS_BUILD_DIR/install/lib/pkgconfig
+          ls -l $prefix/lib/pkgconfig
           autoreconf --force --install --verbose
           ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
           make -j16
@@ -169,9 +169,9 @@ jobs:
         - export BES_BUILD=distcheck
         - export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
         - echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
-        - export PKG_CONFIG_PATH="$TRAVIS_BUILD_DIR/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+        - export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$PKG_CONFIG_PATH"
         - echo "PKG_CONFIG_PATH - $PKG_CONFIG_PATH" >&2
-        - ls -l $TRAVIS_BUILD_DIR/install/lib/pkgconfig
+        - ls -l $prefix/lib/pkgconfig
         - autoreconf --force --install --verbose
         - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
         - ./travis/mk_local.sh distcheck
@@ -275,7 +275,7 @@ deploy:
     local_dir: $TRAVIS_BUILD_DIR/package
     on:
       all_branches: true
-      condition: $BES_BUILD =~ ^rocky8|rocky9|srcdist$
+      condition: $BES_BUILD =~ ^(rocky8|rocky9|srcdist)$
   # Push docker images to Docker Hub
   - provider: script
     script: bash ${TRAVIS_BUILD_DIR}/travis/deploy-to-docker-hub.sh
