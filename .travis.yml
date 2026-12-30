@@ -152,6 +152,7 @@ jobs:
           # - export RUNTESTFLAGS="-v"
           export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
           echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
+          export PKG_CONFIG_PATH="$TRAVIS_BUILD_DIR/install/lib/pkgconfig:$PKG_CONFIG_PATH"
           autoreconf --force --install --verbose
           ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
           make -j16
