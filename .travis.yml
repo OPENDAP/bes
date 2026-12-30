@@ -130,9 +130,8 @@ before_script:
 stages:
   - name: build-and-test
   - name: scan
-    if:  branch = never #branch = master
+    if:  branch = master
   - name: build-docker
-    if: branch = never #remove 
   - name: hyrax-olfs-trigger
     if: type != pull_request OR branch =~ ^(.*-test-deploy)$
     # A way to skip a stage. jhrg 1/26/23
@@ -193,7 +192,7 @@ jobs:
         - cp bes-$SOURCE_VERSION.tar.gz bes-snapshot.tar.gz
 
     # build-docker
-    - stage: build-docker
+    - stage: never #build-docker
       name: "Build docker image bes_core:-el9"
       script:
         - |
@@ -222,21 +221,21 @@ jobs:
           docker tag ${SNAPSHOT_IMAGE_TAG} ${BUILD_VERSION_TAG}
 
     # scan
-    - stage: scan
+    - stage: never #scan
       name: "scan bes"
       script:
       - export BES_BUILD=sonar-bes-framework
       - ./travis/sonar_scan_and_gate.sh opendap-bes sonar-bes-framework.properties
 
     # scan
-    - stage: scan
+    - stage: never #scan
       name: "scan bes-modules-1"
       script:
         - export BES_BUILD=sonar-bes-modules
         - ./travis/sonar_scan_and_gate.sh opendap-bes-modules sonar-bes-modules-1.properties
 
     # scan
-    - stage: scan
+    - stage: never # scan
       name: "scan bes-hdf-handlers"
       script:
         - export BES_BUILD=sonar-bes-hdf-handlers
