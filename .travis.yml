@@ -144,8 +144,7 @@ jobs:
     - stage: build-and-test
       name: "check"
       script:
-        # We use fail on error (set -e) for building and
-        # starting the bes.
+        # We use fail on error (set -e) for building and starting the bes.
         - |
           set -e
           export BES_BUILD=main
@@ -164,7 +163,7 @@ jobs:
           besctl stop
 
     # build-and-test
-    - stage: never #build-and-test
+    - stage: build-and-test
       name: "distcheck"
       script:
         - export BES_BUILD=distcheck
@@ -176,7 +175,7 @@ jobs:
 
 
     # build-and-test
-    - stage: never #build-and-test
+    - stage: build-and-test
       name: "dist"
       script:
         - export BES_BUILD=srcdist
@@ -192,7 +191,7 @@ jobs:
         - cp bes-$SOURCE_VERSION.tar.gz bes-snapshot.tar.gz
 
     # build-docker
-    - stage: never #build-docker
+    - stage: build-docker
       name: "Build docker image bes_core:-el9"
       script:
         - |
@@ -221,21 +220,21 @@ jobs:
           docker tag ${SNAPSHOT_IMAGE_TAG} ${BUILD_VERSION_TAG}
 
     # scan
-    - stage: never #scan
+    - stage: scan
       name: "scan bes"
       script:
       - export BES_BUILD=sonar-bes-framework
       - ./travis/sonar_scan_and_gate.sh opendap-bes sonar-bes-framework.properties
 
     # scan
-    - stage: never #scan
+    - stage: scan
       name: "scan bes-modules-1"
       script:
         - export BES_BUILD=sonar-bes-modules
         - ./travis/sonar_scan_and_gate.sh opendap-bes-modules sonar-bes-modules-1.properties
 
     # scan
-    - stage: never # scan
+    - stage: scan
       name: "scan bes-hdf-handlers"
       script:
         - export BES_BUILD=sonar-bes-hdf-handlers
