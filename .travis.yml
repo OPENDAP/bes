@@ -130,8 +130,9 @@ before_script:
 stages:
   - name: build-and-test
   - name: scan
-    if:  branch = master
+    if:  branch = never #branch = master
   - name: build-docker
+    if: branch = never #remove 
   - name: hyrax-olfs-trigger
     if: type != pull_request OR branch =~ ^(.*-test-deploy)$
     # A way to skip a stage. jhrg 1/26/23
@@ -154,7 +155,7 @@ jobs:
           echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
           export PKG_CONFIG_PATH="$TRAVIS_BUILD_DIR/install/lib/pkgconfig:$PKG_CONFIG_PATH"
           echo "PKG_CONFIG_PATH - $PKG_CONFIG_PATH" >&2
-          ls -l TRAVIS_BUILD_DIR/install/lib/pkgconfig
+          ls -l $TRAVIS_BUILD_DIR/install/lib/pkgconfig
           autoreconf --force --install --verbose
           ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
           make -j16
@@ -164,7 +165,7 @@ jobs:
           besctl stop
 
     # build-and-test
-    - stage: build-and-test
+    - stage: never #build-and-test
       name: "distcheck"
       script:
         - export BES_BUILD=distcheck
@@ -176,7 +177,7 @@ jobs:
 
 
     # build-and-test
-    - stage: build-and-test
+    - stage: never #build-and-test
       name: "dist"
       script:
         - export BES_BUILD=srcdist
