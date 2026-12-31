@@ -66,7 +66,7 @@ env:
     - TESTSUITEFLAGS=-j7
     # Set to "-test-deploy" to use the hyrax-dependencies test-deploy builds; "" for normal.
     # Used here (install:) and in travis/build-rhel-docker.sh. jhrg 12/31/26
-    - DEPS_SUFFIX=-test-deploy
+    - DEPS_SUFFIX=
     # Change this when libdap version numbers change
     - LIBDAP_RPM_VERSION=3.22.1-0
     # AWS_ACCESS_KEY_ID
