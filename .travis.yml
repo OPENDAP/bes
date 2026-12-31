@@ -95,7 +95,7 @@ env:
 before_install:
   # - gem install bundler
   # Use pipx on Ubuntu noble. jhrg 12/31/26
-  - pipx install --user awscli
+  - pipx install awscli
   - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
   - export PATH="$JAVA_HOME/bin:$PATH"
   - java -version
