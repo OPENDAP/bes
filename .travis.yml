@@ -64,6 +64,9 @@ env:
     # jhrg 12/2/25
     - CONFIGURE_OPTIONS=--disable-ncml
     - TESTSUITEFLAGS=-j7
+    # Set to "-test-deploy" to use the hyrax-dependencies test-deploy builds; "" for normal.
+    # Used here (install:) and in travis/build-rhel-docker.sh. jhrg 12/31/26
+    - DEPS_SUFFIX=-test-deploy
     # Change this when libdap version numbers change
     - LIBDAP_RPM_VERSION=3.22.1-0
     # AWS_ACCESS_KEY_ID
@@ -97,13 +100,13 @@ before_install:
 
 # hyrax-dependencies-build.tar.gz includes/makes the build directory
 install:
-  - aws s3 cp s3://opendap.travis.build/hyrax-dependencies-build.tgz $TRAVIS_BUILD_DIR
-  - tar -C $HOME -xzvf $TRAVIS_BUILD_DIR/hyrax-dependencies-build.tgz
+  - aws s3 cp s3://opendap.travis.build/hyrax-dependencies-build${DEPS_SUFFIX}.tgz $TRAVIS_BUILD_DIR
+  - tar -C $HOME -xzvf $TRAVIS_BUILD_DIR/hyrax-dependencies-build${DEPS_SUFFIX}.tgz
   # Hack to fix libcurl.la files that are in the hyrax-dependencies build. 
   # These files are not needed and cause problems with the bes build. The real fix
   # is in hyrax-dependencies. jhrg 12/30/26
-  - grep -l libcurl.la $prefix/deps/lib/.la $prefix/lib/.la || true
-  - sed -i 's|/usr/lib/x86_64-linux-gnu/libcurl.la|-lcurl|g' $prefix/deps/lib/*.la
+  # - grep -l libcurl.la $prefix/deps/lib/.la $prefix/lib/.la || true
+  # - sed -i 's|/usr/lib/x86_64-linux-gnu/libcurl.la|-lcurl|g' $prefix/deps/lib/*.la
   - aws s3 cp s3://opendap.travis.build/libdap-build.tar.gz $TRAVIS_BUILD_DIR
   - tar -C $HOME -xzvf $TRAVIS_BUILD_DIR/libdap-build.tar.gz
 
