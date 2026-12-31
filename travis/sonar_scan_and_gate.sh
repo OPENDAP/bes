@@ -65,7 +65,13 @@ function main() {
 
     set -e
 
+    export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
+    echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
+    export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$PKG_CONFIG_PATH"
+    echo "PKG_CONFIG_PATH - $PKG_CONFIG_PATH" >&2
+
     autoreconf --force --install --verbose
+    
     ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix="$prefix" --with-dependencies="$prefix/deps" --enable-developer --enable-coverage
     build-wrapper-linux-x86-64 --out-dir bw-output make -j16
 
