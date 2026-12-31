@@ -31,10 +31,10 @@ a module. For more detail, see [BES Modules](BES_Modules.md) and [BES Framework]
 For guidance on adding new modules, see [Creating New Modules](BES_Creating_New_Modules.md).
 
 The BES does not contain (much) software that implements the DAP2/4 protocols. Instead, it
-uses the libdap4 library for that. See [github.com/opendap/libdap4](github.com/opendap/libdap4).
+uses the libdap4 library for that. See [github.com/opendap/libdap4](https://github.com/opendap/libdap4).
 
 The BES does not implement the WEB API for DAP2/4, instead the OLFS (OPeNDAP Lightweight Front-end Server)
-is used to do that. See [github.com/opendap/olfs](github.com/opendap/olfs).
+is used to do that. See [github.com/opendap/olfs](https://github.com/opendap/olfs).
 
 The BES framework is designed to be extensible and can be used to combine reading various
 kinds of data with building different kinds of responses. The framework is designed to
