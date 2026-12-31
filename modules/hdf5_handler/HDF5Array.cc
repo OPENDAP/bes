@@ -1615,7 +1615,7 @@ void HDF5Array::do_h5_array_type_read_base_atomic_whole_data(H5T_class_t array_c
         auto src = (void *) (values.data() + values_offset);
         memcpy(val_int8.data(), src, at_nelms);
 
-        vector<short> val_short;
+        vector<short> val_short(at_nelms);
         for (int64_t i = 0; i < at_nelms; i++)
             val_short[i] = (short) val_int8[i];
 

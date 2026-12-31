@@ -4477,7 +4477,7 @@ GMFile:: Add_GPM_Attrs()  {
                 comment = "Number of tachometer readings.";
             else if(cvar->name == "nsamt"){
                 comment = "Number of sample types. ";
-                comment = +"The types are: total science GSDR, earthview,hot load, cold sky.";
+                comment += "The types are: total science GSDR, earthview,hot load, cold sky.";
             }
             else if(cvar->name == "nndiode")
                 comment = "Number of noise diodes.";

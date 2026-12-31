@@ -100,13 +100,7 @@ bool HDFSequence::read_tagref(int32 /*tag*/, int32 ref, int &err)
             return false;
         }
     }
-    // Return false when no more data are left to be read. Note that error is
-    // also false (i.e., no error occurred). 02/06/98 jhrg
-    if (row >= vd.fields[0].vals[0].size()) {
-        set_read_p(true);
-        err = 0;                // everything is OK
-        return true;            // Indicate EOF
-    }
+
     // is this an empty Vdata.
     // I'm not sure that it should be an error to read from an empty vdata.
     // It maybe that valid files have empty vdatas when they are first
@@ -114,6 +108,14 @@ bool HDFSequence::read_tagref(int32 /*tag*/, int32 ref, int &err)
     if (vd.fields.size() <= 0 || vd.fields[0].vals.size() <= 0) {
         err = 1;
         return false;
+    }
+
+    // Return false when no more data are left to be read. Note that error is
+    // also false (i.e., no error occurred). 02/06/98 jhrg
+    if (row >= vd.fields[0].vals[0].size()) {
+        set_read_p(true);
+        err = 0;                // everything is OK
+        return true;            // Indicate EOF
     }
 
     LoadSequenceFromVdata(this, vd, row++);

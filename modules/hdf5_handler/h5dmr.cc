@@ -2375,7 +2375,7 @@ void handle_relative_path_cvname_internal(const D4Group *d4_grp, string &coord_n
         var_back_st_pos--;
 
     // To find the coordinate variable path, we need to search backward and then reduce the number of "../".
-    for (size_t i =var_back_st_pos; i >=0;i--) {
+    for (int i =var_back_st_pos; i >=0;i--) {
         if (grp_fqn[i] == '/') {
             sep_count--;
             if(sep_count == 0) {

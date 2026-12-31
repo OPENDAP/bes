@@ -990,6 +990,7 @@ void obtain_gm_attr_value(hid_t s_root_id, const char* s_attr_name, string & s_a
         msg += string(s_attr_name);
         H5Aclose(s_attr_id);
         H5Gclose(s_root_id);
+        throw BESInternalError(msg,__FILE__, __LINE__);
     }
                
     hid_t attr_space = -1;
