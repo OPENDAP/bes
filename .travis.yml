@@ -8,9 +8,9 @@
 # Now uses hyrax-dependencies and libdap binaries stored in an AWS S3 bucket
 # that were built using other builds. jhrg 2.24.18
 #
-# Try using Ubuntu Focal
+# Try using Ubuntu numpat
 
-dist: focal       # focal is the default, jammy and noble are supported now. jhrg 10/16/25
+dist: noble       # focal is the default, jammy and noble are supported now. jhrg 12/29/26
 
 # Added vm size upgrade. This costs extra $s
 vm:
@@ -46,6 +46,7 @@ addons:
       - libtirpc3
       - libtirpc-dev
       #
+      - pipx
       - gcovr
       - grep
       - libfl-dev   # needed for focal, but not xenial. jhrg 1/18/24
@@ -59,12 +60,21 @@ env:
     # NB: This value of $prefix must be shared between the hyrax-deps, libdap and bes builds.
     - prefix=$HOME/install
     - PATH=$prefix/bin:$prefix/deps/bin:$PATH
+    # Used by the build, besctl and the sonar scan. Safe globally: deps/lib holds no
+    # shared libssl/libcrypto/libcurl/libxml2/libsqlite3 that would shadow system copies
+    # used by aws, dpl, sonar-scanner, etc. The ${VAR:+:$VAR} form avoids a trailing ':'
+    # (which LD_LIBRARY_PATH treats as the current directory). jhrg 12/31/26
+    - LD_LIBRARY_PATH=$prefix/deps/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+    - PKG_CONFIG_PATH=$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
     # Should the BES build with the NCML handler? This is here to round up build errors. Set this
     # to the 'configure' script option (--disable-ncml) to disable it.
     # jhrg 12/2/25
     - CONFIGURE_OPTIONS=--disable-ncml
     - TESTSUITEFLAGS=-j7
-    # Change this when libdap version numbers change
+    # Set to "-test-deploy" to use the hyrax-dependencies test-deploy builds; "" for normal.
+    # Used here (install:) and in travis/build-rhel-docker.sh. jhrg 12/31/26
+    - DEPS_SUFFIX=
+    # This value will be overwritten by the before_script. jhrg 12/31/26
     - LIBDAP_RPM_VERSION=3.22.1-0
     # AWS_ACCESS_KEY_ID
     # user == travis-bes
@@ -83,22 +93,17 @@ env:
     - CMAC_ON="yes"
 
 before_install:
-  - gem install bundler
-  - pip install --user awscli
-  # fix for Java 17 install for Sonar from Travis CI support. jhrg 1/23/24
-  # see the apt-get package install above. jhrg 10/17/25
+  # - gem install bundler
+  # Use pipx on Ubuntu noble. jhrg 12/31/26
+  - pipx install awscli
   - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
   - export PATH="$JAVA_HOME/bin:$PATH"
-  # curl -s "https://get.sdkman.io" | bash
-  # source "$HOME/.sdkman/bin/sdkman-init.sh"
-  # sdk install java 17.0.2-open
-  # sdk use java 17.0.2-open
   - java -version
 
 # hyrax-dependencies-build.tar.gz includes/makes the build directory
 install:
-  - aws s3 cp s3://opendap.travis.build/hyrax-dependencies-build.tgz $TRAVIS_BUILD_DIR
-  - tar -C $HOME -xzvf $TRAVIS_BUILD_DIR/hyrax-dependencies-build.tgz
+  - aws s3 cp s3://opendap.travis.build/hyrax-dependencies-build${DEPS_SUFFIX}.tgz $TRAVIS_BUILD_DIR
+  - tar -C $HOME -xzvf $TRAVIS_BUILD_DIR/hyrax-dependencies-build${DEPS_SUFFIX}.tgz
   - aws s3 cp s3://opendap.travis.build/libdap-build.tar.gz $TRAVIS_BUILD_DIR
   - tar -C $HOME -xzvf $TRAVIS_BUILD_DIR/libdap-build.tar.gz
 
@@ -134,7 +139,7 @@ stages:
   - name: build-docker
   - name: hyrax-olfs-trigger
     if: type != pull_request OR branch =~ ^(.*-test-deploy)$
-    # A way to skip a stage. jhrg 1/26/23
+  # A way to skip a stage. jhrg 1/26/23
   - name: never
     if: branch = never
 
@@ -144,18 +149,16 @@ jobs:
     - stage: build-and-test
       name: "check"
       script:
-        # We use fail on error (set -e) for building and
-        # starting the bes.
+        # We use fail on error (set -e) for building and starting the bes.
         - |
           set -e
           export BES_BUILD=main
           # - export RUNTESTFLAGS="-v"
-          export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
-          echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
+          ls -l $prefix/lib/pkgconfig
           autoreconf --force --install --verbose
           ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
           make -j16
-          make install  
+          make install
           besctl start
           ./travis/mk_local.sh check
           besctl stop
@@ -165,8 +168,7 @@ jobs:
       name: "distcheck"
       script:
         - export BES_BUILD=distcheck
-        - export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
-        - echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
+        - ls -l $prefix/lib/pkgconfig
         - autoreconf --force --install --verbose
         - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
         - ./travis/mk_local.sh distcheck
@@ -270,7 +272,7 @@ deploy:
     local_dir: $TRAVIS_BUILD_DIR/package
     on:
       all_branches: true
-      condition: $BES_BUILD =~ ^rocky8|rocky9|srcdist$
+      condition: $BES_BUILD =~ ^(rocky8|rocky9|srcdist)$
   # Push docker images to Docker Hub
   - provider: script
     script: bash ${TRAVIS_BUILD_DIR}/travis/deploy-to-docker-hub.sh

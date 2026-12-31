@@ -142,7 +142,7 @@ AC_DEFUN([AC_CHECK_LIBDAP],
 
 # AC_CHECK_DODS([ ACTION-IF-FOUND [, ACTION-IF-NOT-FOUND]]])
 # Test for Libdap or older versions. Define DAP_CFLAGS and DAP_LIBS and
-# optionnaly DAP_ROOT
+# optionally DAP_ROOT
 
 AC_DEFUN([AC_CHECK_DODS],
 [

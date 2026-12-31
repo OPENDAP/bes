@@ -65,7 +65,10 @@ function main() {
 
     set -e
 
+    # LD_LIBRARY_PATH and PKG_CONFIG_PATH are set in .travis.yml env.global. jhrg 12/31/26
+
     autoreconf --force --install --verbose
+    
     ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix="$prefix" --with-dependencies="$prefix/deps" --enable-developer --enable-coverage
     build-wrapper-linux-x86-64 --out-dir bw-output make -j16
 

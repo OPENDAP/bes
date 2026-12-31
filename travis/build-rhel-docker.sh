@@ -38,7 +38,8 @@ function loggy(){
     echo  "$@" | awk '{ print "# build-rhel-docker() - "$0;}'  >&2
 }
 
-HYRAX_DEPENDENCIES_TARBALL="hyrax-dependencies-${OS}.tgz"
+DEPS_SUFFIX=${DEPS_SUFFIX:-""}  # e.g., "-test-deploy"; set in .travis.yml
+HYRAX_DEPENDENCIES_TARBALL="hyrax-dependencies-${OS}${DEPS_SUFFIX}.tgz"
 LIBDAP_RPM_FILENAME="libdap-$LIBDAP_RPM_VERSION.$DIST.x86_64.rpm"
 LIBDAP_DEVEL_RPM_FILENAME="libdap-devel-$LIBDAP_RPM_VERSION.$DIST.x86_64.rpm"
 DOCKER_DEV_FLAGS=${DOCKER_DEV_FLAGS:-""}
