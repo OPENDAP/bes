@@ -59,6 +59,12 @@ env:
     # NB: This value of $prefix must be shared between the hyrax-deps, libdap and bes builds.
     - prefix=$HOME/install
     - PATH=$prefix/bin:$prefix/deps/bin:$PATH
+    # Used by the build, besctl and the sonar scan. Safe globally: deps/lib holds no
+    # shared libssl/libcrypto/libcurl/libxml2/libsqlite3 that would shadow system copies
+    # used by aws, dpl, sonar-scanner, etc. The ${VAR:+:$VAR} form avoids a trailing ':'
+    # (which LD_LIBRARY_PATH treats as the current directory). jhrg 12/31/26
+    - LD_LIBRARY_PATH=$prefix/deps/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+    - PKG_CONFIG_PATH=$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
     # Should the BES build with the NCML handler? This is here to round up build errors. Set this
     # to the 'configure' script option (--disable-ncml) to disable it.
     # jhrg 12/2/25
@@ -67,7 +73,7 @@ env:
     # Set to "-test-deploy" to use the hyrax-dependencies test-deploy builds; "" for normal.
     # Used here (install:) and in travis/build-rhel-docker.sh. jhrg 12/31/26
     - DEPS_SUFFIX=
-    # Change this when libdap version numbers change
+    # This value will be overwritten by the before_script. jhrg 12/31/26
     - LIBDAP_RPM_VERSION=3.22.1-0
     # AWS_ACCESS_KEY_ID
     # user == travis-bes
@@ -86,16 +92,11 @@ env:
     - CMAC_ON="yes"
 
 before_install:
-  - gem install bundler
-  - pip install --user awscli
-  # fix for Java 17 install for Sonar from Travis CI support. jhrg 1/23/24
-  # see the apt-get package install above. jhrg 10/17/25
+  # - gem install bundler
+  # Use pipx on Ubuntu noble. jhrg 12/31/26
+  - pipx install --user awscli
   - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
   - export PATH="$JAVA_HOME/bin:$PATH"
-  # curl -s "https://get.sdkman.io" | bash
-  # source "$HOME/.sdkman/bin/sdkman-init.sh"
-  # sdk install java 17.0.2-open
-  # sdk use java 17.0.2-open
   - java -version
 
 # hyrax-dependencies-build.tar.gz includes/makes the build directory
@@ -152,15 +153,11 @@ jobs:
           set -e
           export BES_BUILD=main
           # - export RUNTESTFLAGS="-v"
-          export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
-          echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
-          export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$PKG_CONFIG_PATH"
-          echo "PKG_CONFIG_PATH - $PKG_CONFIG_PATH" >&2
           ls -l $prefix/lib/pkgconfig
           autoreconf --force --install --verbose
           ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer
           make -j16
-          make install  
+          make install
           besctl start
           ./travis/mk_local.sh check
           besctl stop
@@ -170,10 +167,6 @@ jobs:
       name: "distcheck"
       script:
         - export BES_BUILD=distcheck
-        - export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
-        - echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
-        - export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$PKG_CONFIG_PATH"
-        - echo "PKG_CONFIG_PATH - $PKG_CONFIG_PATH" >&2
         - ls -l $prefix/lib/pkgconfig
         - autoreconf --force --install --verbose
         - ./configure $CONFIGURE_OPTIONS --disable-dependency-tracking --prefix=$prefix --with-dependencies=$prefix/deps --enable-developer

@@ -65,10 +65,7 @@ function main() {
 
     set -e
 
-    export LD_LIBRARY_PATH="/home/travis/install/deps/lib:$LD_LIBRARY_PATH"
-    echo "LD_LIBRARY_PATH - $LD_LIBRARY_PATH" >&2
-    export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$PKG_CONFIG_PATH"
-    echo "PKG_CONFIG_PATH - $PKG_CONFIG_PATH" >&2
+    # LD_LIBRARY_PATH and PKG_CONFIG_PATH are set in .travis.yml env.global. jhrg 12/31/26
 
     autoreconf --force --install --verbose
     
