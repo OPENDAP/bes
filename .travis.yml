@@ -46,6 +46,7 @@ addons:
       - libtirpc3
       - libtirpc-dev
       #
+      - pipx
       - gcovr
       - grep
       - libfl-dev   # needed for focal, but not xenial. jhrg 1/18/24
