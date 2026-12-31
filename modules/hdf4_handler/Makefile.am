@@ -19,7 +19,7 @@ AM_LFLAGS = -8
 if DAP_BUILTIN_MODULES
 AM_CPPFLAGS = $(HDF4_CFLAGS) $(HDFEOS2_CPPFLAGS) -I$(top_srcdir)/modules/hdf4_handler/hdfclass \
 -I$(top_srcdir)/dispatch -I$(top_srcdir)/dap $(DAP_CFLAGS) $(HDF4_CPPFLAGS)
-LIBADD = hdfclass/libhdfclass.la $(HDFEOS2_LDFLAGS) $(HDFEOS2_LIBS) $(HDF4_LDFLAG) $(HDF4_LIBS) \
+LIBADD = hdfclass/libhdfclass.la $(HDFEOS2_LDFLAGS) $(HDFEOS2_LIBS) $(HDF4_LDFLAGS) $(HDF4_LIBS) \
 $(DAP_SERVER_LIBS) $(DAP_CLIENT_LIBS)
 # Maybe we don't need this anymore. jhrg 11/30/14
 # CC = $(HDF4_CC)

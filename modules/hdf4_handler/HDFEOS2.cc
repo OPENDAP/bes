@@ -3528,8 +3528,9 @@ void Dataset::ReadAttributes(int32 (*inq)(int32, char *, int32 *),
             // Obtain the datatype and byte count of this attribute
             if (attrinfo(this->datasetid, const_cast<char *>
                         (attr->name.c_str()), &attr->type, &count) == -1) {
+                string attr_name = attr->name;
                 delete attr;
-                throw3("attribute info", this->name, attr->name);
+                throw3("attribute info", this->name, attr_name);
             }
 
             attr->count = count/DFKNTsize(attr->type);
@@ -3543,8 +3544,9 @@ void Dataset::ReadAttributes(int32 (*inq)(int32, char *, int32 *),
             if (readattr(this->datasetid,
                          const_cast<char *>(attr->name.c_str()),
                          &attr->value[0]) == -1) {
+                string attr_name = attr->name;
                 delete attr;
-                throw3("read attribute", this->name, attr->name);
+                throw3("read attribute", this->name, attr_name);
             }
 
             // Append this attribute to attrs list.

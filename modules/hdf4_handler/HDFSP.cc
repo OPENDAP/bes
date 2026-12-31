@@ -1659,11 +1659,14 @@ SD::Read (int32 sdfd, int32 fileid)
                     attr->count = attr_value_count;
                     attr->value.resize (attr_value_count * DFKNTsize (attr->type));
                     if (SDreadattr (dimids[dimindex], attrindex, &attr->value[0]) == -1) {
+                        string temp_field_name = field->name;
+                        string temp_attr_name = attr->name;
+                        delete attr;
                         delete sd;
                         delete field;
                         SDendaccess (sds_id);
                         throw5 ("read SDS attribute failed ", "Field name ",
-                                 field->name, " Attribute name ", attr->name);
+                                 temp_field_name, " Attribute name ", temp_attr_name);
                     }
 
                     dim_info->attrs.push_back (attr);
@@ -2171,12 +2174,14 @@ SD::Read_Hybrid (int32 sdfd, int32 fileid)
             attr->count = attr_value_count;
             attr->value.resize (attr_value_count * DFKNTsize (attr->type));
             if (SDreadattr (sds_id, attrindex, &attr->value[0]) == -1) {
+                string temp_field_name = field->name;
+                string temp_attr_name = attr->name;
                 delete attr;
                 delete field;
                 delete sd;
                 SDendaccess (sds_id);
                 throw5 ("read SDS attribute failed ", "Field name ",
-                         field->name, " Attribute name ", attr->name);
+                         temp_field_name, " Attribute name ", temp_attr_name);
             }
             field->attrs.push_back (attr);
         }
@@ -2225,14 +2230,14 @@ VDATA::Read (int32 vdata_id, int32 obj_ref)
     if (num_field == -1){
         delete vdata;
         throw3 ("For vdata, VFnfields failed. ", "vdata name is ",
-                 vdata->name);
+                 vdatanamestr);
     }
 
     int32 num_record = VSelts (vdata_id);
 
     if (num_record == -1) {
         delete vdata;
-        throw3 ("For vdata, VSelts failed. ", "vdata name is ", vdata->name);
+        throw3 ("For vdata, VSelts failed. ", "vdata name is ", vdatanamestr);
     }
 
 
@@ -2511,9 +2516,9 @@ File::ReadVgattrs(int32 vgroup_id,const char*fullpath) {
 
             status_n = Vgetattr(vgroup_id,(intn)attr_index,&attr->value[0]);
             if (status_n == FAIL) {
-                if (attr!=nullptr)
-                    delete attr;
-                throw3("Vgetattr failed. ","The attribute name is ",attr->name);
+                string temp_attr_name = attr->name;
+                delete attr;
+                throw3("Vgetattr failed. ","The attribute name is ",temp_attr_name);
             }
             vg_attr->attrs.push_back(attr);
         }
@@ -5251,8 +5256,9 @@ File::PrepareOBPGL3 ()
     // No need to assign fullpath, in this case, only one SDS under one file. If finding other OBPGL3 data, will handle then.
     longitude->newname = longitude->name;
     if (0 == num_lon) {
+        string temp_lon_name = longitude->name;
         delete longitude;
-        throw3("The size of the dimension of the longitude ",longitude->name," is 0.");
+        throw3("The size of the dimension of the longitude ",temp_lon_name," is 0.");
     }
 
     auto lon_dim = new Dimension (num_lon_name, num_lon, 0);
@@ -5285,9 +5291,10 @@ File::PrepareOBPGL3 ()
     // No need to assign fullpath, in this case, only one SDS under one file. If finding other OBPGL3 data, will handle then.
     latitude->newname = latitude->name;
     if (0 == num_lat) {
+        string temp_lat_name = latitude->name;
         delete longitude;
         delete latitude;
-        throw3("The size of the dimension of the latitude ",latitude->name," is 0.");
+        throw3("The size of the dimension of the latitude ",temp_lat_name," is 0.");
     }
             
     auto lat_dim = new Dimension (num_lat_name, num_lat, 0);

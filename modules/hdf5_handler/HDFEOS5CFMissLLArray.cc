@@ -502,6 +502,7 @@ void HDFEOS5CFMissLLArray::read_data_NOT_from_mem_cache_geo(bool add_cache,void*
 	if (xdimsize <=0) {
             string msg = "The number of elements should be greater than 0.";
             msg += " The variable name is " + varname + ".";
+            throw BESInternalError(msg,__FILE__,__LINE__);
         }
 	float lon_step = (end - start) /xdimsize;
 

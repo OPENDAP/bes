@@ -51,20 +51,21 @@ HE5Checker::update_unlimited_dim_sizes(HE5Parser* p, hid_t fileid)
 {
     //Swath
     for (auto &g:p->swath_list) 
-        update_unlimited_dim_sizes_internal(fileid, g.name,g.dim_list,g.data_var_list, g.geo_var_list);
+        update_unlimited_dim_sizes_internal(fileid, g.name,g.dim_list,g.data_var_list, g.geo_var_list,0);
 
     vector<HE5Var> geo_var_list;
     // Grid
     for (auto &g:p->grid_list) 
-        update_unlimited_dim_sizes_internal(fileid, g.name,g.dim_list,g.data_var_list, geo_var_list);
+        update_unlimited_dim_sizes_internal(fileid, g.name,g.dim_list,g.data_var_list, geo_var_list,1);
 
     // ZA
     for (auto &g:p->za_list) 
-        update_unlimited_dim_sizes_internal(fileid, g.name,g.dim_list,g.data_var_list, geo_var_list);
+        update_unlimited_dim_sizes_internal(fileid, g.name,g.dim_list,g.data_var_list, geo_var_list,2);
 
 }
 
-void HE5Checker::update_unlimited_dim_sizes_internal(hid_t fileid, const string& eos5_name, vector<HE5Dim>&dim_list, const vector<HE5Var>&data_var_list, const vector<HE5Var>&geo_var_list) {
+//eos5_type: 0 - SWATH, 1 - GRID 2 - ZONAL AVERAGE
+void HE5Checker::update_unlimited_dim_sizes_internal(hid_t fileid, const string& eos5_name, vector<HE5Dim>&dim_list, const vector<HE5Var>&data_var_list, const vector<HE5Var>&geo_var_list, short eos5_type) {
 
     unordered_set<string> wrong_size_dim_names;
     unordered_map<string, string> wrong_size_dim_var_names;
@@ -97,20 +98,30 @@ void HE5Checker::update_unlimited_dim_sizes_internal(hid_t fileid, const string&
         for (const auto &wdv:wrong_size_dim_var_names) {
 
             string var_name = wdv.second;
-            string var_path = "/HDFEOS/SWATHS/" + eos5_name + "/Data Fields/" + var_name;
+            string var_path;
+            if (eos5_type == 0)
+                var_path = "/HDFEOS/SWATHS/" + eos5_name + "/Data Fields/" + var_name;
+            else if (eos5_type == 1)
+                var_path = "/HDFEOS/GRIDS/" + eos5_name + "/Data Fields/" + var_name;
+            else if (eos5_type == 2)
+                var_path = "/HDFEOS/ZAS/" + eos5_name + "/Data Fields/" + var_name;
+            else {
+                string msg = "The EOS5 type is not SWATH or GRID or ZA for the variable " + var_path;
+                throw BESInternalError(msg,__FILE__,__LINE__);
+            }
             int var_dim_index = -1;
             if (wrong_size_dim_name_to_var_dim_index.find(wdv.first) != wrong_size_dim_name_to_var_dim_index.end())
                 var_dim_index = wrong_size_dim_name_to_var_dim_index[wdv.first];
             else  {
                 string msg = "Cannot find the dimension index to search the dimension size for the variable " + var_path;
-                BESInternalError(msg,__FILE__,__LINE__);
+                throw BESInternalError(msg,__FILE__,__LINE__);
             }
             int correct_dim_size = obtain_correct_dim_size(fileid,var_path,var_dim_index);
             if (corrected_dim_name_size.find(wdv.first)==corrected_dim_name_size.end())
                 corrected_dim_name_size[wdv.first] = correct_dim_size;
             else {
                 string msg = "Cannot find the dimension name to correct the size for the variable " + var_path;
-                BESInternalError(msg,__FILE__,__LINE__);
+                throw BESInternalError(msg,__FILE__,__LINE__);
             }
         }
 
@@ -125,6 +136,7 @@ void HE5Checker::update_unlimited_dim_sizes_internal(hid_t fileid, const string&
     }
 
     // For swath, we have to search the geolocation fields.
+    // Here we still search grid or zonal average just in case some HDF-EOS5 files don't follow the conventions.
     if(geo_var_list.empty() == false) {
 
         unordered_set<string> wrong_geo_size_dim_names;
@@ -154,20 +166,30 @@ void HE5Checker::update_unlimited_dim_sizes_internal(hid_t fileid, const string&
     
             for (const auto &wdv:wrong_geo_size_dim_var_names) {
                 string var_name = wdv.second;
-                string var_path = "/HDFEOS/SWATHS/" + eos5_name + "/Geolocation Fields/" + var_name;
+                string var_path;
+                if (eos5_type == 0)
+                var_path = "/HDFEOS/SWATHS/" + eos5_name + "/Geolocation Fields/" + var_name;
+                else if (eos5_type == 1)
+                    var_path = "/HDFEOS/GRIDS/" + eos5_name + "/Geolocation Fields/" + var_name;
+                else if (eos5_type == 2)
+                    var_path = "/HDFEOS/ZAS/" + eos5_name + "/Geolocation Fields/" + var_name;
+                else {
+                    string msg = "The EOS5 type is not SWATH or GRID or ZA for the variable " + var_path;
+                    throw BESInternalError(msg,__FILE__,__LINE__);
+                }
                 int var_dim_index = -1;
                 if (wrong_geo_size_dim_name_to_var_dim_index.find(wdv.first) != wrong_geo_size_dim_name_to_var_dim_index.end())
                     var_dim_index = wrong_geo_size_dim_name_to_var_dim_index[wdv.first];
                 else  {
                     string msg = "Cannot find the dimension index to search the dimension size for the variable " + var_path;
-                    BESInternalError(msg,__FILE__,__LINE__);
+                    throw BESInternalError(msg,__FILE__,__LINE__);
                 }
                 int correct_dim_size = obtain_correct_dim_size(fileid,var_path,var_dim_index);
                 if (corrected_geo_dim_name_size.find(wdv.first)==corrected_geo_dim_name_size.end())
                     corrected_geo_dim_name_size[wdv.first] = correct_dim_size;
                 else {
                     string msg = "Cannot find the dimension name to correct the size for the variable " + var_path;
-                    BESInternalError(msg,__FILE__,__LINE__);
+                    throw BESInternalError(msg,__FILE__,__LINE__);
                 }
             }
     
@@ -189,14 +211,14 @@ int HE5Checker::obtain_correct_dim_size(hid_t file_id, const string &var_path, i
     hid_t dset_id = H5Dopen2(file_id,var_path.c_str(),H5P_DEFAULT);
     if (dset_id <0) {
         string msg = "Cannot open the HDF5 dataset " + var_path + ".";
-        BESInternalError(msg,__FILE__,__LINE__);
+        throw BESInternalError(msg,__FILE__,__LINE__);
     }
 
     hid_t space_id = H5Dget_space(dset_id);
     if (space_id <0) {
         string msg = "Cannot get the space id of the HDF5 dataset " + var_path + ".";
         H5Dclose(dset_id);
-        BESInternalError(msg,__FILE__,__LINE__);
+        throw BESInternalError(msg,__FILE__,__LINE__);
     }
 
     int ndims = H5Sget_simple_extent_ndims(space_id);
